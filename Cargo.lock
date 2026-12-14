@@ -1943,6 +1943,7 @@ version = "0.1.0"
 dependencies = [
  "engine",
  "geo",
+ "gpx",
  "legacy",
  "library",
  "miniz_oxide 0.8.9",

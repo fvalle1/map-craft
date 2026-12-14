@@ -40,6 +40,16 @@ fn build_then_plan_offline() {
     assert!(gpx.status.success());
     let xml = String::from_utf8(gpx.stdout).unwrap();
     assert!(xml.contains("<rtept") && xml.contains("Elevation unavailable"));
+    let route = gpx::parse(xml.as_bytes()).unwrap().routes.remove(0);
+    assert_eq!(route.points.len(), 2);
+    assert!(route.points.iter().all(|p| p.role == gpx::Role::Via));
+    assert!(route.points[0].path.len() > route.points.len());
+    assert_eq!(
+        route.points[0].path.first(),
+        Some(&route.points[0].point.at)
+    );
+    assert_eq!(route.points[0].path.last(), Some(&route.points[1].point.at));
+    assert!(route.points[1].path.is_empty());
     let json = plan("0,0.002", true);
     assert!(json.status.success());
     let doc = String::from_utf8(json.stdout).unwrap();

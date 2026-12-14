@@ -5,8 +5,8 @@
 //! Every `<extensions>` element is kept as an XML tree and written back unchanged. The
 //! device extensions in `docs/spec/formats/gpx-extensions.md` are also read into typed
 //! fields: route and track colour, via/shaping route points, the computed route path and
-//! track-point sensor values. Colour and route-point roles are written back from the typed
-//! fields, so editing them in the app updates the file; the others are read-only views.
+//! track-point sensor values. Colour, route-point roles and paths are written back from
+//! the typed fields. Sensor values remain read-only views.
 //!
 //! Standard GPX elements without a typed field (`magvar`, `fix`, `hdop`, metadata `author`,
 //! `bounds`, …) are kept in `other` and written back in schema order. GPX 1.0 track-point
@@ -97,7 +97,7 @@ pub enum Role {
 pub struct RoutePoint {
     pub point: Point,
     pub role: Role,
-    /// Computed path from this point towards the next, from `gpxx:rpt`. Read-only.
+    /// Computed path from this point towards the next, stored as `gpxx:rpt`.
     pub path: Vec<Coord>,
 }
 
