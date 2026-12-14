@@ -1,6 +1,6 @@
 //! GPX exchange. Parsing happens before the import is applied. Redo never
 //! reopens the input. Export is read-only and leaves both history stacks alone.
-mod convert;
+pub(crate) mod convert;
 
 use crate::{CancelToken, Command, Error, Outcome, Progress, PutItems, Task};
 use library::{ItemId, Library, ListId, View};

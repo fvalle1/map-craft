@@ -403,6 +403,7 @@ fn legacy_import_of_a_missing_folder_changes_nothing() {
 }
 
 mod exchange;
+mod tracks;
 
 #[test]
 fn reviewed_snapshot_can_skip_lists_and_undo() {
