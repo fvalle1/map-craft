@@ -4,6 +4,8 @@
 //! so the UI, `mapcraft-cli`, the command palette and MCP behave identically.
 
 mod commands;
+mod devices;
+pub use devices::device_files;
 mod engine;
 mod exchange;
 pub use exchange::ImportGpx;

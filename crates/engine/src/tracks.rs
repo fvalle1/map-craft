@@ -101,7 +101,7 @@ fn as_track(item: &Item) -> Result<Track, Error> {
         .ok_or_else(|| Error::Task("Missing track".into()))
 }
 
-fn point_count(track: &Track) -> usize {
+pub(super) fn point_count(track: &Track) -> usize {
     track.segments.iter().map(|s| s.points.len()).sum()
 }
 
@@ -247,7 +247,7 @@ fn retain_range(track: &mut Track, start: usize, end: usize) {
 /// Remove the smallest detours first. A heap entry remembers its two
 /// neighbours, so stale scores can be discarded after an adjacent removal.
 /// Endpoints never enter the heap. Memory is linear and work is O(n log n).
-fn simplify(track: &mut Track, limit: usize) -> Option<()> {
+pub(super) fn simplify(track: &mut Track, limit: usize) -> Option<()> {
     let count = point_count(track);
     let minimum: usize = track.segments.iter().map(|s| s.points.len().min(2)).sum();
     if limit < minimum {

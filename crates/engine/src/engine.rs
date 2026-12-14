@@ -75,6 +75,13 @@ impl Engine {
         match id {
             "edit.undo" => self.undo(),
             "edit.redo" => self.redo(),
+            "device.preview" | "device.send" => crate::devices::send(
+                &self.lib,
+                &self.view.selection,
+                id,
+                args,
+                self.clock.now_ms(),
+            ),
             "library.export"
             | "library.export_selection"
             | "library.export_list"

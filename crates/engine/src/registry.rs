@@ -13,6 +13,8 @@ const MENUS: &str = include_str!("../../../docs/spec/menus.md");
 const BUILTIN: &[&str] = &[
     "edit.undo",
     "edit.redo",
+    "device.preview",
+    "device.send",
     "library.export",
     "library.export_selection",
     "library.export_list",
@@ -72,6 +74,7 @@ impl Default for Registry {
         ] {
             builders.insert(id, crate::tracks::build);
         }
+        builders.insert("device.receive", build::<crate::devices::Receive>);
         Self { builders }
     }
 }
