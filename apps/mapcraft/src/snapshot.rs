@@ -36,6 +36,12 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     // Optional input replay for deterministic desktop reviews.
     let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
     let route = std::env::var_os("MAPCRAFT_SNAPSHOT_ROUTE").is_some();
+    let notifications = std::env::var_os("MAPCRAFT_SNAPSHOT_NOTICES").is_some();
+    if notifications {
+        app.notify("Imported 2 waypoints, 1 route and 1 track.".into());
+        app.notify("Exported 2 waypoints to GPX.".into());
+        app.show_notifications();
+    }
     let mut frames = 0;
     let frame = loop {
         let mut input = egui::RawInput {
@@ -81,7 +87,11 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
         for (id, delta) in &output.textures_delta.set {
             renderer.update_texture(&device, &queue, *id, delta)
         }
-        if app.settled() && (!import_dialog || frames >= 5) && (!route || frames >= 9) {
+        if app.settled()
+            && (!notifications || frames >= 5)
+            && (!import_dialog || frames >= 5)
+            && (!route || frames >= 9)
+        {
             break output;
         }
         if start.elapsed() > Duration::from_secs(90) {

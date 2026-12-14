@@ -40,6 +40,7 @@
   Label  No elevation data
   Button  Collapse Inspector [expanded=true]
   Label  Nothing selected
+  Button  Notifications [toggled=False] [expanded=false]
   Status  Centre 44.39000°, 7.55000°. Offline. Zoom 13.0
   TextInput  GPX file path
   Button  Browse…
