@@ -6,6 +6,56 @@ mod legacy_fixture;
 use std::{fs, process::Command};
 
 #[test]
+fn legacy_preview_uses_no_scratch_files_and_counts_existing_imports() {
+    let dir = std::env::temp_dir().join(format!("mapcraft-cli-preview-{}", std::process::id()));
+    let src = dir.join("source");
+    legacy_fixture::library().write(&src);
+    let file = dir.join("library #1%20.mapcraft");
+    let preview = || {
+        // Scratch directories cannot be created below this regular file.
+        let no_temp = src.join("Database/4.8/AllData.gdb");
+        let output = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+            .env("TMPDIR", &no_temp)
+            .env("TMP", &no_temp)
+            .env("TEMP", &no_temp)
+            .args(["import-legacy", "--dry-run", "--json", "--path"])
+            .arg(&src)
+            .arg("--library")
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let first = preview();
+    assert_eq!(first["new"]["tracks"], 1);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+    {
+        let lib = library::Library::open(&file).unwrap();
+        let data = legacy::read_library(&src).unwrap();
+        let plan = legacy::prepare(&data, &lib, 0).unwrap();
+        lib.transaction(|l| plan.apply(l, 0)).unwrap();
+        // The committed import is still in the live write-ahead log.
+        assert_eq!(preview()["already_imported"], first["new"]);
+    }
+    let before = fs::read(&file).unwrap();
+    {
+        let preview_lib = library::Library::open_for_preview(&file).unwrap();
+        assert!(
+            preview_lib
+                .new_list("Must not be written", None, None)
+                .is_err()
+        );
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    }
+    assert_eq!(preview()["already_imported"], first["new"]);
+    assert_eq!(fs::read(&file).unwrap(), before);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn build_then_plan_offline() {
     let dir = std::env::temp_dir().join(format!("mapcraft-cli-it-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
@@ -242,6 +292,11 @@ fn legacy_import_creates_default_only_after_preview() -> Result<(), Box<dyn std:
             .summaries(library::View::All)?
             .is_empty()
     );
+    let again = import().args(["--dry-run", "--json"]).output()?;
+    assert!(again.status.success(), "{again:?}");
+    let report: serde_json::Value = serde_json::from_slice(&again.stdout)?;
+    assert_eq!(report["new"]["tracks"], 0);
+    assert_eq!(report["already_imported"]["tracks"], 1);
     fs::remove_dir_all(root)?;
     Ok(())
 }

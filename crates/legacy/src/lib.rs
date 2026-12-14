@@ -7,6 +7,7 @@
 //!
 //! 1. [`read_library`] copies the source files to a temporary folder (the source is
 //!    never opened for writing) and parses them into plain Rust types ([`LegacyData`]).
+//!    [`preview_library`] instead works on in-memory file copies for dry runs.
 //! 2. [`prepare`] maps them onto library items, folders and lists, skipping items that an
 //!    earlier import already brought over.
 //! 3. [`Prepared::apply`] writes them; [`Prepared::undo`] removes them again. The engine
@@ -25,7 +26,8 @@ mod source;
 
 pub use import::{Counts, Prepared, SOURCE, prepare};
 pub use source::{
-    LegacyData, Track, TrackSegment, default_library_dir, locate, read_database, read_library,
+    LegacyData, Track, TrackSegment, default_library_dir, locate, preview_library, read_database,
+    read_library,
 };
 
 use serde::Serialize;

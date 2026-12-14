@@ -31,17 +31,18 @@ pub fn main(args: &[String]) -> Result<()> {
         None => legacy::default_library_dir()
             .ok_or("no default library folder on this system; pass --path <dir>")?,
     };
-    let data = legacy::read_library(&path)?;
     let mut out = io::stdout().lock();
     if dry_run {
+        let data = legacy::preview_library(&path)?;
         let lib = match &library {
-            Some(file) => Library::open(file)?,
-            None => Library::open_in_memory()?,
+            Some(file) => Library::open_for_preview(file)?,
+            None => Library::open_for_preview(&library::default_path()?)?,
         };
         let now = SystemClock.now_ms();
         let plan = legacy::prepare(&data, &lib, now)?;
         return report(&mut out, &data, &plan, json, true);
     }
+    let data = legacy::read_library(&path)?;
     let mut engine = Engine::new(
         crate::command::open_library(library.as_deref())?,
         Box::new(SystemClock),

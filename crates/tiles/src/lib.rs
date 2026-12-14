@@ -33,6 +33,7 @@ impl Tile {
 #[derive(Clone, Debug)]
 enum Location {
     Local(PathBuf),
+    Vector(Arc<render::Map>),
     Web { template: String, cache_only: bool },
 }
 #[derive(Clone, Debug)]
@@ -78,8 +79,23 @@ impl Source {
             location: Location::Local(root),
         }
     }
+    pub fn vector(path: &std::path::Path) -> io::Result<Self> {
+        let map = render::Map::open(path)?;
+        Ok(Self {
+            name: "Local vector".into(),
+            attribution: map.credit.clone(),
+            max_zoom: 22,
+            location: Location::Vector(Arc::new(map)),
+        })
+    }
+    pub fn vector_center(&self) -> Option<(f64, f64)> {
+        match &self.location {
+            Location::Vector(map) => Some((map.center.lat(), map.center.lon())),
+            _ => None,
+        }
+    }
     pub fn offline(&self) -> bool {
-        matches!(self.location, Location::Local(_))
+        matches!(self.location, Location::Local(_) | Location::Vector(_))
     }
     /// Keep a web source's identity and credits, but forbid HTTP even on cache misses.
     pub fn cache_only(mut self) -> Self {
@@ -92,13 +108,14 @@ impl Source {
     /// Cache address for a web tile. Local XYZ files bypass the cache.
     pub fn cache_key(&self, id: Tile) -> Option<u64> {
         match &self.location {
-            Location::Local(_) => None,
+            Location::Local(_) | Location::Vector(_) => None,
             Location::Web { template, .. } => Some(key(&tile_url(template, id))),
         }
     }
 
     fn load(&self, id: Tile, cache: &Mutex<Option<Cache>>) -> io::Result<RgbaImage> {
         match &self.location {
+            Location::Vector(map) => map.tile(id.z, id.x, id.y),
             Location::Local(root) => {
                 let dir = root.join(id.z.to_string()).join(id.x.to_string());
                 for ext in ["png", "jpg", "jpeg"] {

@@ -340,6 +340,7 @@ fn legacy_data() -> legacy::LegacyData {
     let waypoint = |name: &str, lat: f64| legacy::gdb::Waypoint {
         name: name.into(),
         class: 0,
+        after_proximity: None,
         at: Coord::new(lat, 7.0).unwrap(),
         comment: String::new(),
         created: Some(1_700_000_000),

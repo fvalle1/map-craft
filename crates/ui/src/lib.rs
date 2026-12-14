@@ -4,6 +4,7 @@ mod browser;
 mod camera;
 mod files;
 mod overlay;
+mod routing;
 mod sidebar;
 mod tools;
 use engine::{Engine, Tool};
@@ -11,6 +12,7 @@ use library::Library;
 mod layout;
 mod map;
 mod theme;
+mod vectors;
 pub use camera::Camera;
 pub use layout::{Layout, Panel};
 pub use theme::install_fonts;
@@ -49,8 +51,10 @@ pub struct Desktop {
     files: files::Files,
     edit: Option<(sidebar::Edit, String)>,
     layers: bool,
+    vectors: vectors::VectorMaps,
     previous: Option<Tool>,
     draft: Vec<geo::Coord>,
+    routing: routing::Routing,
     map_id: Option<egui::Id>,
     last_map_click: Option<Pos2>,
     notice: Option<String>,
@@ -109,8 +113,10 @@ impl Desktop {
             files: Default::default(),
             edit: None,
             layers: false,
+            vectors: Default::default(),
             previous: None,
             draft: Vec::new(),
+            routing: Default::default(),
             map_id: None,
             last_map_click: None,
             notice: None,
@@ -121,6 +127,9 @@ impl Desktop {
         self.notice = Some(message);
     }
     pub fn settled(&self) -> bool {
+        self.tiles_settled() && !self.routing.pending()
+    }
+    fn tiles_settled(&self) -> bool {
         self.visible > 0
             && self.ready + self.unavailable == self.visible
             && self.loader.pending() == 0
@@ -131,8 +140,10 @@ impl Desktop {
     pub fn show(&mut self, ctx: &egui::Context) {
         let t = Theme::new(ctx.style().visuals.dark_mode);
         let before = self.layout;
+        self.poll_route();
+        self.poll_vectors(ctx);
         self.file_keys(ctx);
-        if !self.files.editing() {
+        if !self.files.editing() && !self.vectors.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
@@ -246,7 +257,7 @@ impl Desktop {
                 );
                 let status = if let Some(e) = &self.error {
                     e.clone()
-                } else if !self.settled() {
+                } else if !self.tiles_settled() {
                     format!("Loading map · {} tiles", self.loader.pending())
                 } else if self.unavailable > 0 {
                     "Some tiles unavailable".into()
@@ -255,7 +266,10 @@ impl Desktop {
                 } else {
                     "Map loaded".into()
                 };
-                let summary = format!("{}     ·     Zoom {:.1}", status, self.camera.zoom());
+                let estimate = self.routing.estimate();
+                let summary = estimate.clone().unwrap_or_else(|| {
+                    format!("{}     ·     Zoom {:.1}", status, self.camera.zoom())
+                });
                 painter.text(
                     pos2(full.right() - t.gap, y),
                     Align2::RIGHT_CENTER,
@@ -267,7 +281,10 @@ impl Desktop {
                     ui,
                     ui.id().with("status"),
                     Role::Status,
-                    &format!("{pos}. {status}. Zoom {:.1}", self.camera.zoom()),
+                    &estimate.map_or_else(
+                        || format!("{pos}. {status}. Zoom {:.1}", self.camera.zoom()),
+                        |s| format!("{pos}. {s}"),
+                    ),
                 );
             });
         self.dialogs(ctx);

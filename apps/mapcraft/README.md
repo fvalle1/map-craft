@@ -30,7 +30,12 @@ detailed inspector are future work.
 | Pan | Drag, arrow keys with the map focused, or hold Space while dragging |
 | Select, pan or zoom box | V, H or Z |
 | Add a waypoint | W, then click |
-| Draw a track or place unrouted route points | T or R, then click points and press Enter or Finish |
+| Draw a track | T, then click points and press Enter or Finish |
+| Plan a hike | R, then click via points or press A at the map centre |
+| Shape a route | Drag the line or a point, or press Shift-A to shape the last leg at the map centre |
+| Add a straight leg | Option-click (Alt-click) or Option-A |
+| Remove the last route point | Backspace |
+| Save the route | Enter, double-click the destination or choose Finish |
 | Measure distance and bearing | M, then click points |
 | Cancel drawing and return to Select | Escape |
 | Select multiple items | Shift for a range or Command to toggle |
@@ -47,6 +52,21 @@ detailed inspector are future work.
 | Turn the map and return to north | [ or ], then N or the compass button |
 | Toggle sidebar, inspector and elevation | Command-Option-S, I or P respectively |
 | Step through controls and activate | Tab, Shift-Tab and Enter |
+
+## Routing on trails
+
+Build a hiking graph from a local OSM extract and pass it to the desktop app.
+
+```sh
+cargo run -p mapcraft-cli -- route build-graph region.osm.pbf -o trails.graph
+cargo run -p mapcraft -- --graph trails.graph
+```
+
+The Hiking profile snaps to trails within 200 m. The status bar estimates time
+with Tobler's function on flat terrain because this tool has no elevation data.
+If a leg fails, move a point, remove it, or choose **Keep straight** to accept
+that leg explicitly. The saved route retains every bend even when you reopen
+the library without a graph.
 
 ## Map sources and storage
 
@@ -77,10 +97,23 @@ corresponding online source and its credits using only the local tile cache.
 Missing tiles stay unavailable. This option requires `--snapshot` and cannot
 be combined with `--tiles`.
 
-To reproduce all four snapshots and AccessKit reports, run the following
+To reproduce the snapshots and AccessKit reports, run the following
 from the workspace root. The test generates synthetic local tiles, seeds an
 isolated temporary cache for both online sources, and makes no web requests.
 
 ```sh
 MAPCRAFT_SNAPSHOT_DIR="$PWD/apps/mapcraft/tests/snapshots" cargo test -p mapcraft --test it offline_snapshot
 ```
+
+### Offline vector maps
+
+Open **Layers**, paste or drop an unpacked `.gmap` folder, and choose **Open map**.
+The camera stays where it is. Use **Show coverage** to jump into the product.
+You can also start the desktop with `--gmap /path/to/region.gmap`, or supply
+`--vector-map /path/to/network.osm.pbf` for the walking network only.
+
+This preview renders standard loose TRE, RGN and Western European LBL sections
+with built-in styles. Packed IMG files, extended objects, routing labels, custom
+TYP styles and encrypted products are unsupported. Some trails, features or
+names may be missing or styled differently. The map is independent of the
+routing graph. No source map is copied into the library.
