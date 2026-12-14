@@ -64,4 +64,6 @@ Work on a branch and open a pull request. Do not merge your own pull request. Se
 
 ## License
 
-License: to be decided.
+MapCraft is free software, licensed under the GNU General Public License v3.0 or later. See [`LICENSE`](LICENSE).
+
+Copyright (C) 2026 MapCraft contributors
