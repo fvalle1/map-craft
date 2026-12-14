@@ -85,3 +85,8 @@ write the source data to the repository.
 The profile screenshot and AccessKit report in `apps/mapcraft/tests/snapshots/`
 use the same synthetic terrain and an invented walk with generated heights
 and times. The HGT grid and track tests in `crates/ui` use synthetic data.
+
+## Track editing
+The track tools screenshot and AccessKit report use the desktop test's
+invented walk, generated heights and synthetic terrain. The GPX samples in
+the engine track tests were generated for MapCraft.

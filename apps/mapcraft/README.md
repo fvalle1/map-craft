@@ -141,7 +141,9 @@ routing graph. No source map is copied into the library.
 ### Track tools
 
 Select a track in the library and press **Shift+F10**, or choose **Track tools**
-from its context menu. Enter point numbers starting at one. Both endpoints
+from its context menu. A profile selection fills in the range. The split point
+uses an interior cursor or the beginning of a range. You can also enter point
+numbers starting at one. Both endpoints
 are included when you trim or copy a range. A split keeps the chosen point in
 both halves. Simplification keeps the endpoints of every segment. Reversing
 also reverses timestamps, so recorded times stay attached to their points.

@@ -1,9 +1,9 @@
 # 025 Edit tracks from the desktop and command line
-Status: claimed
+Status: review
 Owner: Codex
 Branch: `task/025-track-tools`
-Depends on: 014 and 015 (merged). Use the 024 profile selection once available.
-Owns: `crates/engine/src/tracks.rs`, `crates/ui/src/track_tools.rs`, the shared track conversion helper in `crates/engine/src/exchange`, related module and command registrations, the item context menu and keyboard integrations, tests and a synthetic desktop snapshot.
+Depends on: 014 and 015 (merged). 024 (review).
+Owns: `crates/engine/src/tracks.rs`, `crates/ui/src/track_tools.rs`, the shared track conversion helper in `crates/engine/src/exchange`, related module and command registrations, the item context menu and keyboard integrations, the profile range copy action, track controls documentation, tests and a synthetic desktop snapshot.
 
 ## Goal
 Reverse, join, split, trim and simplify tracks with a single undo step per action.

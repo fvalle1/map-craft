@@ -65,14 +65,23 @@ impl Desktop {
             .iter()
             .map(|s| s.points.len().min(2))
             .sum::<usize>();
+        let range = self
+            .profile_range()
+            .filter(|(track, start, end)| *track == id && start <= end && *end < count);
+        let (first, last) = range
+            .filter(|(_, a, b)| a < b)
+            .map_or((1, count), |(_, a, b)| (a + 1, b + 1));
+        let split = range
+            .filter(|(_, i, _)| *i > 0 && *i < count - 1)
+            .map_or(count / 2 + 1, |(_, i, _)| i + 1);
         self.track_tools = Some(Dialog {
             name: row.item.name.clone(),
             ids,
             count,
             minimum,
-            first: 1,
-            last: count,
-            split: count / 2 + 1,
+            first,
+            last,
+            split,
             limit: 500.min(count - 1).max(minimum),
             error: None,
             focus: true,
