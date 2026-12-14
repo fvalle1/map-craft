@@ -117,11 +117,26 @@ After the common header comes the same record chain as `AllData.gdb` (`u32` leng
   In step 3 the route and the waypoint point to list 1, and the track points to list 0 (Unlisted). This matches what the user did. The new route waypoints have **no** reference at all: they are in the collection but aren't listed under "Unlisted Data". "Unlisted" is therefore not "every item outside a user list", and the importer must handle unreferenced items itself, e.g. as "Not in any list".
 - **Reference by name ✅:** a rename (step 2) rewrites the reference's name. Membership must be resolved by joining on (type, name) against `AllData.gdb`. If two items of a type share a name, the importer reports the clash and doesn't guess.
 
-To do: nested folders, and smart-list rules.
+**Step 4: folder and smart list.** A list folder "New Folder" was created and "test list" moved into it. A smart list "Last Week" was created. `AllData.gdb` was byte-identical to step 3: folders and lists live only in the `.gfi` file.
+
+- **Folders are `F` records,** in file order: the root first, then "New Folder". After the name, a folder carries:
+  - `i32` −1;
+  - `u32` 2;
+  - several `u32` fields;
+  - a `00` byte;
+  - a `u32` Unix creation time;
+  - a `00` byte.
+
+  The first `u32` of the payload is probably the **parent folder index**: −1 for the root, 0 for "New Folder" (child of the root). Folder indices would then be the folders' order in the file. The `u32` values before the time in "New Folder" (`…, 2, 1`) may name its child lists, or hold flags. **Hypothesis:** confirm with a second folder holding a different list.
+- **Smart list "Last Week" = `I` record with list id 2.** After the name: `u32` 3 (list kind?), `u32` 0, `01`, `u32` 1, `u32` 0x0b, then zeros, `u32` 0x01412275 (unknown), `u32` 0. The rule encoding is **not decoded**. It doesn't need to be for import.
+- **Smart-list members are stored ✅:** the file holds ordinary reference records with list id 2 for the route, the track and the waypoint. That's everything created this week. So the importer gets a smart list's **current members** without evaluating its rule, exactly as ux.md §13 requires (a plain list plus a note).
+- **The reference record's last byte is not always 0:** one `R` reference ends in `01`. This may be a per-membership flag; still to find out.
+
+To do: which bytes link a list to its folder; the smart-list rule encoding (optional).
 
 ## Method (how to extend this doc)
 
-Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
+Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**, **4 (folder, smart list)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
 
 1. **Use the free before/after pair:** `AllData.gdb` and `.bak` are the same size in the current library and differ in a few bytes. `cmp -l` shows which fields change on an ordinary save.
 2. **Differential observation**, which the user does in the reference app on a throwaway library (Settings ▸ Library ▸ New Library):
