@@ -128,3 +128,25 @@ fn loopback_cache_revalidates_then_reuses() {
     server.join().unwrap();
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn cache_only_source_never_requests_a_missing_tile() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let template = format!(
+        "http://{}/{{z}}/{{x}}/{{y}}.png",
+        listener.local_addr().unwrap()
+    );
+    let source = Source::web("Fixture", "MapCraft", &template, 2).cache_only();
+    assert!(!source.offline());
+    let mut loader = Loader::new(source, Arc::new(Mutex::new(None))).unwrap();
+    assert!(loader.request(ID));
+    assert_eq!(
+        wait(&mut loader).1.unwrap_err().kind(),
+        std::io::ErrorKind::NotFound
+    );
+    listener.set_nonblocking(true).unwrap();
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}

@@ -33,7 +33,7 @@ impl Tile {
 #[derive(Clone, Debug)]
 enum Location {
     Local(PathBuf),
-    Web(String),
+    Web { template: String, cache_only: bool },
 }
 #[derive(Clone, Debug)]
 pub struct Source {
@@ -54,7 +54,7 @@ impl Source {
     pub fn topo() -> Self {
         Self::web(
             "OpenTopoMap",
-            "© OpenStreetMap contributors · SRTM · © OpenTopoMap (CC BY-SA)",
+            "© OpenStreetMap contributors · SRTM · © OpenTopoMap (CC-BY-SA)",
             "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
             17,
         )
@@ -64,7 +64,10 @@ impl Source {
             name: name.into(),
             attribution: attribution.into(),
             max_zoom: max_zoom.min(22),
-            location: Location::Web(template.into()),
+            location: Location::Web {
+                template: template.into(),
+                cache_only: false,
+            },
         }
     }
     pub fn local(root: PathBuf) -> Self {
@@ -78,6 +81,22 @@ impl Source {
     pub fn offline(&self) -> bool {
         matches!(self.location, Location::Local(_))
     }
+    /// Keep a web source's identity and credits, but forbid HTTP even on cache misses.
+    pub fn cache_only(mut self) -> Self {
+        if let Location::Web { cache_only, .. } = &mut self.location {
+            *cache_only = true;
+        }
+        self
+    }
+
+    /// Cache address for a web tile. Local XYZ files bypass the cache.
+    pub fn cache_key(&self, id: Tile) -> Option<u64> {
+        match &self.location {
+            Location::Local(_) => None,
+            Location::Web { template, .. } => Some(key(&tile_url(template, id))),
+        }
+    }
+
     fn load(&self, id: Tile, cache: &Mutex<Option<Cache>>) -> io::Result<RgbaImage> {
         match &self.location {
             Location::Local(root) => {
@@ -90,16 +109,40 @@ impl Source {
                 }
                 Err(io::Error::new(io::ErrorKind::NotFound, "tile unavailable"))
             }
-            Location::Web(url) => {
-                let url = url
-                    .replace("{z}", &id.z.to_string())
-                    .replace("{x}", &id.x.to_string())
-                    .replace("{y}", &id.y.to_string());
+            Location::Web {
+                template,
+                cache_only,
+            } => {
+                let url = tile_url(template, id);
+                if *cache_only {
+                    let record = cache
+                        .lock()
+                        .ok()
+                        .and_then(|c| c.as_ref()?.get(key(&url)))
+                        .ok_or_else(|| {
+                            io::Error::new(io::ErrorKind::NotFound, "tile not cached")
+                        })?;
+                    return decode(&record.bytes);
+                }
                 download(&url, cache)
             }
         }
     }
 }
+
+fn tile_url(template: &str, id: Tile) -> String {
+    template
+        .replace("{z}", &id.z.to_string())
+        .replace("{x}", &id.x.to_string())
+        .replace("{y}", &id.y.to_string())
+}
+
+fn key(url: &str) -> u64 {
+    let mut hash = DefaultHasher::new();
+    url.hash(&mut hash);
+    hash.finish()
+}
+
 fn read_limited(input: impl Read) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     input.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
@@ -122,9 +165,7 @@ fn epoch(t: SystemTime) -> u64 {
 }
 
 fn download(url: &str, cache: &Mutex<Option<Cache>>) -> io::Result<RgbaImage> {
-    let mut hash = DefaultHasher::new();
-    url.hash(&mut hash);
-    let key = hash.finish();
+    let key = key(url);
     let mut cached = cache.lock().ok().and_then(|c| c.as_ref()?.get(key));
     let now = epoch(SystemTime::now());
     let mut request = ureq::get(url).header("User-Agent", USER_AGENT);

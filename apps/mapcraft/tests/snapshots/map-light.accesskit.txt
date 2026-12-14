@@ -1,41 +1,42 @@
-  Button  Collapse Collections
-  Button  Library
-  Button  Recently imported · 7 days
-  Button  Unlisted
-  Button  Trash
-  Button  ▾  Weekend walks
-  Button  North valley
+  Button  Select (V) [selected=true]
+  Button  Pan (H) [selected=false]
+  Button  Zoom box (Z) [selected=false]
+  Button  Waypoint (W) [selected=false]
+  Button  Route (R) [selected=false]
+  Button  Track (T) [selected=false]
+  Button  Measure (M) [selected=false]
+  Button  Data layers [expanded=false]
+  Button  Reverse scroll direction [toggled=False]
+  Button  Hide sidebar [toggled=True]
+  Button  Hide elevation profile [toggled=True]
+  Button  Hide inspector [toggled=True]
+  Button  Collapse Collections [expanded=true]
+  Button  Library [selected=true] [toggled=True]
+  Button  Recently imported · 7 days [selected=false] [toggled=False]
+  Button  Unlisted [selected=false] [toggled=False]
+  Button  Trash [selected=false] [toggled=False]
+  Button  ▾  Weekend walks [selected=false] [toggled=False] [expanded=true]
+  Button  North valley [selected=false] [toggled=False]
   Button  + List
   Button  + Folder
-  Button  Collapse Items
+  Button  Collapse Items [expanded=true]
   Button  Sort by name
   Button  Sort by type
   Button  Sort by date
   Button  Sort by distance
   Button  Sort by ascent
-  ListBoxOption  Birch spring · waypoint · 15 Jun 2025
-  ListBoxOption  Upper saddle · waypoint · 15 Jun 2025
-  ListBoxOption  Ridge traverse · route · 7.25 km · 15 Jun 2025
-  ListBoxOption  Valley walk · track · 7.22 km · +153 m · 15 Jun 2025
+  ListBoxOption  Birch spring · waypoint · 15 Jun 2025 [selected=false] [toggled=False]
+  ListBoxOption  Upper saddle · waypoint · 15 Jun 2025 [selected=false] [toggled=False]
+  ListBoxOption  Ridge traverse · route · 7.25 km · 15 Jun 2025 [selected=false] [toggled=False]
+  ListBoxOption  Valley walk · track · 7.22 km · +153 m · 15 Jun 2025 [selected=false] [toggled=False]
   Image  Map, Local tiles. Centre 44.39000, 7.55000. Zoom 13.0. North at 0 degrees. 0 items selected.
   Button  Reset north up
   Button  Zoom in
   Button  Zoom out
-  Label  1 km. MapCraft · Synthetic terrain
-  Button  Collapse Elevation profile
+  Label  1 km
+  Label  MapCraft · Synthetic terrain
+  Button  Collapse Elevation profile [expanded=true]
   Label  No elevation data
-  Button  Collapse Inspector
+  Button  Collapse Inspector [expanded=true]
   Label  Nothing selected
-  Button  Select (V)
-  Button  Pan (H)
-  Button  Zoom box (Z)
-  Button  Waypoint (W)
-  Button  Route (R)
-  Button  Track (T)
-  Button  Measure (M)
-  Button  Data layers
-  Button  Reverse scroll direction
-  Button  Toggle inspector
-  Button  Toggle elevation profile
-  Button  Toggle sidebar
-  Status  Centre   44.39000°,  7.55000°. Offline     ·     Zoom 13.0
+  Status  Centre 44.39000°, 7.55000°. Offline. Zoom 13.0

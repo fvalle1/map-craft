@@ -54,21 +54,46 @@ fn context() -> egui::Context {
     ctx
 }
 
+fn reading_order(tree: &egui::accesskit::TreeUpdate) -> Vec<&egui::accesskit::Node> {
+    let nodes = tree
+        .nodes
+        .iter()
+        .map(|(id, node)| (*id, node))
+        .collect::<std::collections::HashMap<_, _>>();
+    let mut stack = vec![tree.tree.as_ref().unwrap().root];
+    let mut result = Vec::new();
+    while let Some(id) = stack.pop() {
+        let node = nodes[&id];
+        stack.extend(node.children().iter().rev());
+        result.push(node);
+    }
+    result
+}
+
+fn tab_to(app: &mut Desktop, ctx: &egui::Context, label: &str) -> egui::accesskit::TreeUpdate {
+    for _ in 0..50 {
+        let t = frame(app, ctx, 1100., Some(Key::Tab));
+        if t.nodes
+            .iter()
+            .any(|(i, n)| *i == t.focus && n.label() == Some(label))
+        {
+            return t;
+        }
+    }
+    panic!("Tab did not reach {label}");
+}
+
 #[test]
 fn named_controls_receive_keyboard_focus_in_panel_order() {
+    use egui::accesskit::Role;
     let ctx = context();
     let mut app = Desktop::new(camera(), Source::local("unavailable".into()), None, None).unwrap();
     let tree = frame(&mut app, &ctx, 1100., None);
-    let names: Vec<_> = tree
-        .nodes
+    let order = reading_order(&tree);
+    let names: Vec<_> = order
         .iter()
-        .filter(|(_, n)| {
-            matches!(
-                n.role(),
-                egui::accesskit::Role::Image | egui::accesskit::Role::Button
-            )
-        })
-        .map(|(_, n)| n.label().unwrap().to_owned())
+        .filter(|n| matches!(n.role(), Role::Image | Role::Button))
+        .map(|n| n.label().unwrap().to_owned())
         .collect();
     let mut seen = Vec::new();
     for _ in 0..names.len() + 3 {
@@ -79,16 +104,73 @@ fn named_controls_receive_keyboard_focus_in_panel_order() {
             seen.push(l.to_owned());
         }
     }
-    for name in names {
-        assert!(seen.contains(&name), "missing {name} in {seen:?}")
-    }
-    let index = |label: &str| seen.iter().position(|name| name.contains(label)).unwrap();
     assert!(
-        index("Collections") < index("Map,")
-            && index("Map,") < index("Collapse Elevation")
-            && index("Collapse Elevation") < index("Collapse Inspector"),
-        "{seen:?}"
+        seen.starts_with(&names),
+        "Tab order {seen:?}, tree {names:?}"
     );
+    let index = |label: &str| names.iter().position(|name| name.contains(label)).unwrap();
+    let expected = [
+        "Select (V)",
+        "Pan (H)",
+        "Zoom box (Z)",
+        "Measure (M)",
+        "Data layers",
+        "Reverse scroll direction",
+        "Hide sidebar",
+        "Hide elevation profile",
+        "Hide inspector",
+        "Collections",
+        "Items",
+        "Map,",
+        "Zoom out",
+        "Collapse Elevation",
+        "Collapse Inspector",
+    ];
+    assert_eq!(names.first().unwrap(), expected.first().unwrap());
+    assert!(expected.map(index).is_sorted(), "{names:?}");
+    let last = order.iter().rfind(|n| n.label().is_some()).unwrap();
+    assert_eq!(last.role(), Role::Status);
+    assert!(!last.label().unwrap().contains("  "));
+}
+
+#[test]
+fn panel_state_and_focus_follow_keyboard_toggles() {
+    use egui::accesskit::Toggled;
+    let ctx = context();
+    let mut app = Desktop::new(camera(), Source::local("missing".into()), None, None).unwrap();
+    frame(&mut app, &ctx, 1100., None);
+    for panel in ["sidebar", "elevation profile", "inspector"] {
+        let focused = tab_to(&mut app, &ctx, &format!("Hide {panel}")).focus;
+        for (verb, state) in [("Show", Toggled::False), ("Hide", Toggled::True)] {
+            let tree = frame(&mut app, &ctx, 1100., Some(Key::Enter));
+            assert_eq!(tree.focus, focused);
+            let (_, node) = tree.nodes.iter().find(|(id, _)| *id == focused).unwrap();
+            assert_eq!(node.toggled(), Some(state));
+            assert_eq!(node.label().unwrap(), format!("{verb} {panel}"));
+        }
+    }
+}
+
+#[test]
+fn only_active_tool_is_selected_in_the_accessibility_tree() {
+    let ctx = context();
+    let mut app = Desktop::new(camera(), Source::local("missing".into()), None, None).unwrap();
+    for (key, expected) in [
+        (Key::H, "Pan (H)"),
+        (Key::Z, "Zoom box (Z)"),
+        (Key::Escape, "Select (V)"),
+    ] {
+        let tree = frame(&mut app, &ctx, 760., Some(key));
+        let tools: Vec<_> = reading_order(&tree)
+            .into_iter()
+            .take_while(|n| n.label() != Some("Data layers"))
+            .filter(|n| n.role() == egui::accesskit::Role::Button)
+            .collect();
+        assert!(tools.iter().any(|n| n.label() == Some(expected)));
+        for tool in tools {
+            assert_eq!(tool.is_selected(), Some(tool.label() == Some(expected)));
+        }
+    }
 }
 
 #[test]
@@ -103,7 +185,7 @@ fn resize_and_keyboard_collapse_preserve_camera_and_persist() {
     .unwrap();
     let ctx = context();
     frame(&mut app, &ctx, 1200., None);
-    frame(&mut app, &ctx, 1200., Some(Key::Tab));
+    tab_to(&mut app, &ctx, "Hide sidebar");
     let before = app.layout;
     frame(&mut app, &ctx, 900., Some(Key::Enter));
     assert_ne!(before, app.layout);
@@ -214,3 +296,46 @@ fn hiding_and_reopening_each_panel_keeps_the_same_view() {
 }
 
 mod library_ui;
+
+#[test]
+fn web_credits_fit_on_the_map_and_do_not_cover_the_scale() {
+    for source in [Source::streets(), Source::topo()] {
+        let credit = source.attribution.clone();
+        let ctx = context();
+        let mut app = Desktop::new(camera(), source.cache_only(), None, None).unwrap();
+        for size in [vec2(760., 480.), vec2(1070., 700.), vec2(1280., 800.)] {
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                    ..Default::default()
+                },
+                |ctx| app.show(ctx),
+            );
+            let bounds = |label: &str| {
+                let (clip, rect) = output
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        egui::Shape::Text(text) if text.galley.text() == label => Some((
+                            s.clip_rect,
+                            Rect::from_min_size(text.pos, text.galley.size()),
+                        )),
+                        _ => None,
+                    })
+                    .unwrap();
+                assert!(clip.contains_rect(rect), "{label} at {size:?} is clipped");
+                rect
+            };
+            let attribution = bounds(&credit);
+            let scale = bounds(&app.camera.scale().1);
+            assert!(scale.right() < attribution.left());
+            let tree = output.platform_output.accesskit_update.unwrap();
+            let labels = reading_order(&tree)
+                .into_iter()
+                .filter_map(|n| n.label())
+                .collect::<Vec<_>>();
+            assert!(labels.contains(&credit.as_str()));
+            assert!(labels.contains(&app.camera.scale().1.as_str()));
+        }
+    }
+}

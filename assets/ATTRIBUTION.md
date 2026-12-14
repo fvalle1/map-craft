@@ -43,3 +43,10 @@ dates and list structure in `apps/mapcraft/tests/it/main.rs` and
 
 `crates/dem/tests/it/` creates original synthetic height grids and profiles
 from constants and mathematical functions. No terrain data was downloaded.
+
+## Online source credit previews
+
+`map-osm.png` and `map-topo.png` under `apps/mapcraft/tests/snapshots/`
+show the credits for the built-in online sources. The underlying images use
+the same original synthetic terrain and library data as the local previews,
+loaded from an isolated cache. No map tiles were downloaded.
