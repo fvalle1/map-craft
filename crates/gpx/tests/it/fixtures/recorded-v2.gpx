@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written MapCraft test fixture. Values are made up. -->
+<gpx version="1.1" creator="MapCraft tests" xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:ns3="http://www.garmin.com/xmlschemas/TrackPointExtension/v2"
+     xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">
+  <trk>
+    <name>Morning walk</name>
+    <type>hiking</type>
+    <extensions><gpxx:TrackExtension><gpxx:DisplayColor>Cyan</gpxx:DisplayColor></gpxx:TrackExtension></extensions>
+    <trkseg>
+      <trkpt lat="45.5" lon="7.5"><ele>1200</ele><time>2026-06-01T07:00:00Z</time>
+        <extensions><ns3:TrackPointExtension><ns3:atemp>14.5</ns3:atemp><ns3:hr>101</ns3:hr><ns3:speed>1.25</ns3:speed><ns3:course>87.5</ns3:course></ns3:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="45.5004" lon="7.5003"><ele>1204.2</ele><time>2026-06-01T07:00:30Z</time>
+        <extensions><ns3:TrackPointExtension><ns3:hr>104</ns3:hr><ns3:cad>52</ns3:cad></ns3:TrackPointExtension></extensions></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="45.51" lon="7.51"><time>2026-06-01T07:20:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
