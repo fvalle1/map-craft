@@ -1,9 +1,9 @@
 # 028 GPX transfer through a mounted device folder
-Status: claimed
+Status: review
 Owner: Codex
 Branch: `task/028-usb-gpx`
-Depends on: 014 and 018 (merged), 025 (review)
-Owns: `crates/engine/src/devices.rs`, the transfer hooks in the registry and GPX exchange, exposing the track simplifier within the engine, `crates/ui/src/devices.rs`, File menu and keyboard integrations, the desktop and command runner device-folder options, tests, documentation and synthetic snapshots.
+Depends on: 014, 018 and 025 (merged)
+Owns: `crates/engine/src/devices.rs`, the transfer hooks in the registry and GPX exchange, exposing the track simplifier within the engine, `crates/ui/src/devices.rs`, File menu and keyboard integrations, the device sidebar entry, the desktop and command runner device-folder options, tests, documentation and synthetic snapshots.
 
 ## Goal
 Preview and transfer GPX with a mounted folder in the desktop and CLI, following UX §9.

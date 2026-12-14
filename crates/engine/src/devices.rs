@@ -237,10 +237,19 @@ pub(super) fn send(
         }
         after += tracks::point_count(track);
     }
-    let summary = format!(
-        "{} items · {before} → {after} track points · {converted} routes as tracks",
-        seen.len()
-    );
+    let mut summary = if seen.len() == 1 {
+        "1 item".to_owned()
+    } else {
+        format!("{} items", seen.len())
+    };
+    if !doc.tracks.is_empty() {
+        summary.push_str(&format!(" · {before} → {after} track points"));
+    }
+    if converted == 1 {
+        summary.push_str(" · 1 route as a track");
+    } else if converted > 1 {
+        summary.push_str(&format!(" · {converted} routes as tracks"));
+    }
     let message = if id == "device.preview" {
         format!("Preview · {summary}")
     } else {

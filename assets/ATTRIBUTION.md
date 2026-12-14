@@ -90,3 +90,9 @@ and times. The HGT grid and track tests in `crates/ui` use synthetic data.
 The track tools screenshot and AccessKit report use the desktop test's
 invented walk, generated heights and synthetic terrain. The GPX samples in
 the engine track tests were generated for MapCraft.
+
+## Mounted device GPX transfer
+
+The device preview and AccessKit report use the synthetic desktop library,
+a temporary folder and an invented device name. All GPX transfer samples
+are generated from invented data in MapCraft tests.

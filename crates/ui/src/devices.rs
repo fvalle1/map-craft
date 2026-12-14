@@ -3,10 +3,7 @@ use crate::{Desktop, Theme, node};
 use eframe::egui::{self, RichText, Ui, accesskit::Role};
 use library::ItemId;
 use serde_json::json;
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashMap, path::Path};
 
 #[derive(Default)]
 pub(super) struct Device {
@@ -131,7 +128,7 @@ impl Desktop {
                 Err(e) => sheet.error = Some(e.to_string()),
             }
         } else {
-            match engine::device_files(&PathBuf::from(&sheet.folder)) {
+            match engine::device_files(Path::new(&sheet.folder)) {
                 Ok(files) => sheet.files = files,
                 Err(e) => sheet.error = Some(e.to_string()),
             }
@@ -208,12 +205,10 @@ impl Desktop {
                     ui.label(error);
                 }
                 ui.separator();
-                ui.label(
-                    RichText::new(
-                        "GPX only. MTP and FIT are unsupported. Eject using your operating system.",
-                    )
-                    .color(t.muted),
-                );
+                let limits =
+                    "GPX only. MTP and FIT are unsupported. Eject using your operating system.";
+                let note = ui.label(RichText::new(limits).color(t.muted));
+                node(ui, note.id, Role::Label, limits);
                 ui.horizontal(|ui| {
                     if ui.button("Cancel").clicked() {
                         ui.close();
@@ -227,7 +222,7 @@ impl Desktop {
                     submit = ui
                         .add_enabled(
                             !sheet.editing && !refresh && ready,
-                            egui::Button::new(label),
+                            egui::Button::new(RichText::new(label).color(t.surface)).fill(t.accent),
                         )
                         .clicked();
                 });

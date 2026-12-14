@@ -145,6 +145,7 @@ fn offline_snapshot() -> Result<()> {
         "route-failed",
         "profile",
         "track-tools",
+        "device-send",
     ] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
@@ -182,6 +183,13 @@ fn offline_snapshot() -> Result<()> {
         if mode == "inspector" {
             cmd.env("MAPCRAFT_SNAPSHOT_INSPECTOR", "1");
         }
+        if mode == "device-send" {
+            let mount = root.join("Trail GPS");
+            fs::create_dir_all(mount.join("GPX"))?;
+            cmd.arg("--device-folder")
+                .arg(mount)
+                .env("MAPCRAFT_SNAPSHOT_SEND", "1");
+        }
         if mode == "track-tools" {
             cmd.env("MAPCRAFT_SNAPSHOT_TRACK_TOOLS", "1");
         }
@@ -202,6 +210,21 @@ fn offline_snapshot() -> Result<()> {
             for label in ["Latitude", "Longitude", "Elevation (m)", "Notes", "Cancel"] {
                 assert!(tree.contains(label), "{tree}");
             }
+        }
+        if mode == "device-send" {
+            for label in [
+                "Devices · Trail GPS",
+                "Send to device",
+                "Maximum points per track",
+                "Send routes as tracks",
+                "Preview",
+                "Send GPX",
+                "Cancel",
+            ] {
+                assert!(tree.contains(label), "{tree}");
+            }
+            assert_eq!(fs::read_dir(root.join("Trail GPS/GPX"))?.count(), 0);
+            continue;
         }
         if mode == "track-tools" {
             for label in [
