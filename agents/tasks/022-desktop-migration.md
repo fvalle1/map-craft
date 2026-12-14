@@ -1,5 +1,5 @@
 # 022 Desktop library migration and notifications
-Status: claimed
+Status: review
 Owner: app agent (Codex)
 Branch: task/022-desktop-migration (PR #51)
 Depends on: 003, 011, 014 (merged)

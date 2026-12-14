@@ -59,7 +59,11 @@ impl Desktop {
         }
         ui.ctx().accesskit_node_builder(r.id, |n| {
             n.set_toggled(toggled(self.notices.open));
-            n.set_label(label);
+            n.set_label(if self.notices.open {
+                "Notifications · Close panel".to_owned()
+            } else {
+                label
+            });
             n.set_expanded(self.notices.open);
         });
     }
@@ -79,7 +83,7 @@ impl Desktop {
             let history = &mut self.notices.messages;
             egui::Window::new("Notifications")
                 .open(&mut self.notices.open)
-                .anchor(Align2::RIGHT_BOTTOM, offset)
+                .anchor(Align2::RIGHT_TOP, vec2(-t.gap, t.bar + t.gap))
                 .collapsible(false)
                 .resizable(false)
                 .frame(egui::Frame::window(&ctx.style()).fill(t.surface))
@@ -113,12 +117,16 @@ impl Desktop {
                         ui.label("No messages yet");
                     }
                     egui::ScrollArea::vertical()
-                        .max_height(ctx.screen_rect().height() * 0.43)
+                        .max_height((ctx.screen_rect().height() * 0.5 - 140.).max(60.))
                         .show(ui, |ui| {
                             for message in history.iter() {
                                 ui.separator();
                                 ui.add_space(t.gap / 3.);
-                                ui.label(message);
+                                let r = ui.label(message);
+                                ctx.accesskit_node_builder(r.id, |n| {
+                                    n.set_role(egui::accesskit::Role::Label);
+                                    n.set_label(message.as_str());
+                                });
                                 ui.add_space(t.gap / 3.);
                             }
                         });

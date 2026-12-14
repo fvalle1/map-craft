@@ -385,3 +385,82 @@ fn switching_local_map_preserves_position_and_updates_credit() {
     );
     assert_eq!(camera(), app.camera);
 }
+
+#[test]
+fn notification_history_reopens_and_clears_from_keyboard() {
+    let mut app = Desktop::new(camera(), Source::local("empty".into()), None, None).unwrap();
+    let ctx = context();
+    app.notify("First message".into());
+    app.notify("Second message".into());
+    let step = |app: &mut Desktop, key| frame(app, &ctx, 1100., key);
+    step(&mut app, None);
+    tab_to(&mut app, &ctx, "Notifications · 2 new");
+    step(&mut app, Some(Key::Enter));
+    let visible = |tree: &egui::accesskit::TreeUpdate, label: &str| {
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label() == Some(label) || n.value() == Some(label))
+    };
+    let shown = step(&mut app, None);
+    assert!(visible(&shown, "Clear history"));
+    assert!(visible(&shown, "First message"));
+    tab_to(&mut app, &ctx, "Notifications · Close panel");
+    step(&mut app, Some(Key::Enter));
+    assert!(!visible(&step(&mut app, None), "Clear history"));
+    app.show_notifications();
+    assert!(visible(&step(&mut app, None), "Second message"));
+    tab_to(&mut app, &ctx, "Clear history");
+    step(&mut app, Some(Key::Enter));
+    assert!(visible(&step(&mut app, None), "No messages yet"));
+}
+
+#[test]
+fn opt_in_review_and_import_through_the_desktop() {
+    let Some(path) = std::env::var_os("MAPCRAFT_LEGACY_LIBRARY") else {
+        eprintln!("Skipping local desktop migration without MAPCRAFT_LEGACY_LIBRARY");
+        return;
+    };
+    let mut app = Desktop::new(camera(), Source::local("empty".into()), None, None).unwrap();
+    let ctx = context();
+    let start = std::time::Instant::now();
+    for confirm in [false, true] {
+        app.preview_migration(path.clone().into());
+        loop {
+            let tree = frame(&mut app, &ctx, 1100., None);
+            if tree
+                .nodes
+                .iter()
+                .any(|(_, n)| n.label() == Some("Keep list structure"))
+            {
+                break;
+            }
+            assert!(
+                start.elapsed() < std::time::Duration::from_secs(60),
+                "Preview not available"
+            );
+            std::thread::yield_now();
+        }
+        assert!(!app.engine().can_undo());
+        tab_to(
+            &mut app,
+            &ctx,
+            if confirm { "Import library" } else { "Cancel" },
+        );
+        frame(&mut app, &ctx, 1100., Some(Key::Enter));
+        frame(&mut app, &ctx, 1100., None);
+    }
+    while !app.engine().can_undo() {
+        frame(&mut app, &ctx, 1100., None);
+        assert!(
+            start.elapsed() < std::time::Duration::from_secs(60),
+            "Import did not complete"
+        );
+    }
+    assert!(
+        !app.engine()
+            .library()
+            .summaries(library::View::All)
+            .unwrap()
+            .is_empty()
+    );
+}
