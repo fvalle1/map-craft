@@ -1,7 +1,7 @@
 # 011 Desktop UI: window, map view and panels
-Status: claimed
-Owner: desktop UI agent
-Branch: task/011-desktop-ui
+Status: open
+Owner: —
+Branch: —
 Depends on: 001 (done). Engine wiring waits for 012; the first milestone below needs neither 010 nor 012.
 Owns: `crates/tiles`, `crates/ui`, `apps/mapcraft`
 
