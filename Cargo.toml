@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/mapcraft-cli", "crates/engine", "crates/geo", "crates/legacy", "crates/library", "crates/osm", "crates/route"]
+members = ["apps/mapcraft-cli", "crates/engine", "crates/geo", "crates/gpx", "crates/legacy", "crates/library", "crates/osm", "crates/route"]
 resolver = "3"
 
 [workspace.package]
@@ -11,6 +11,7 @@ unsafe_code = "forbid"
 
 [workspace.dependencies]
 geo = { path = "crates/geo" }
+gpx = { path = "crates/gpx" }
 osm = { path = "crates/osm" }
 route = { path = "crates/route" }
 engine = { path = "crates/engine" }

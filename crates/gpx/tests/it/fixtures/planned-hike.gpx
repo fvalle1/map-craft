@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written MapCraft test fixture. Places and values are made up. -->
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="MapCraft tests"
+     xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
+     xmlns:trp="http://www.garmin.com/xmlschemas/TripExtensions/v1"
+     xmlns:x="urn:example:unknown">
+  <metadata>
+    <name>Test hike &amp; detours</name>
+    <author><name>Fixture Author</name></author>
+    <link href="https://example.org/hike"><text>Plan</text><type>text/html</type></link>
+    <time>2026-07-01T06:30:00Z</time>
+    <bounds minlat="45.9" minlon="7.6" maxlat="46.1" maxlon="7.9"/>
+  </metadata>
+  <wpt lat="46.0123456" lon="7.7456789">
+    <ele>2450.5</ele>
+    <time>2026-07-01T08:00:00.250Z</time>
+    <magvar>1.5</magvar>
+    <name>Hut &lt;A&gt;</name>
+    <cmt>Water here</cmt>
+    <sym>Lodge</sym>
+    <fix>3d</fix>
+    <hdop>1.2</hdop>
+    <extensions>
+      <gpxx:WaypointExtension><gpxx:Proximity>50</gpxx:Proximity></gpxx:WaypointExtension>
+      <x:note kind="private">keep <x:b>me</x:b> exactly</x:note>
+    </extensions>
+  </wpt>
+  <rte>
+    <name>Over the pass</name>
+    <number>3</number>
+    <extensions>
+      <gpxx:RouteExtension><gpxx:IsAutoNamed>false</gpxx:IsAutoNamed><gpxx:DisplayColor>DarkGreen</gpxx:DisplayColor></gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="46.0" lon="7.7"><name>Start</name>
+      <extensions><trp:ViaPoint><trp:CalculationMode>ShorterDistance</trp:CalculationMode></trp:ViaPoint>
+        <gpxx:RoutePointExtension><gpxx:rpt lat="46.001" lon="7.701"/><gpxx:rpt lat="46.002" lon="7.703"/></gpxx:RoutePointExtension>
+      </extensions></rtept>
+    <rtept lat="46.01" lon="7.71"><extensions><trp:ShapingPoint/></extensions></rtept>
+    <rtept lat="46.02" lon="7.72"><name>End</name><extensions><trp:ViaPoint/></extensions></rtept>
+  </rte>
+</gpx>
