@@ -72,45 +72,56 @@ A reader MUST skip record types it doesn't know by using `length`. It MUST stop 
 
 **Step 1 check:** a waypoint "test waypoint" at N44° 23.372′ E7° 32.869′, as shown in the reference app. It decodes to 44.389538, 7.547812: exact to the displayed 0.001′. Its comment was filled automatically with the nearest address. Its times decode to the moment it was created (2026-12-14 21:04:51 UTC).
 
-## Track segments (`TrackSegments/<UUID>`)
+## Routes (`R`) and tracks (`T`): step 3
 
-- After the common header comes a `u32` LE that is probably the **point count** (`0x060c` = 1548 in a 44 953-byte file, so about 29 bytes per point).
-- Points look like a repeated structure. Each is roughly 28–29 bytes, so fields may be optional. Seen in each point:
-  - `01` + `f64` LE: plausibly **elevation in metres** (1327.96 in the sample);
-  - `01` + `u32` LE: **Unix time** (2023-06-28, increasing by a few seconds per point) ✅ for time;
-  - zero padding.
-- **Open question:** where latitude and longitude sit in each point. They weren't found as non-zero `i32` semicircles in the first points; the next probe should test whether the leading 8 bytes are lat/lon and the elevation lies elsewhere.
-- **Open question:** how a segment file is linked to its track record in `AllData.gdb`. The UUID file name presumably appears in the track record.
+Step 3 made a 3-point route through the reference app's router, a track created alongside it, and a list holding the route and the waypoint.
+
+- **Waypoints made by routing:** the route's end and via points that didn't already exist became `W` records of their own ("Lighthouse", "Via Porta Mondovì"). The 4-byte field after a waypoint's name is not always 0: values 0, 8 and 12 were seen. It is probably a waypoint class or flags.
+- **`R` route record (10 542 bytes for 3 route points):**
+  - starts with the route name (NUL-terminated);
+  - contains the **computed geometry**: about 570 `i32` semicircle pairs, i.e. the router's path between route points;
+  - contains turn instructions as text ("Turn left onto …").
+
+  The importer keeps the route points, and keeps the geometry as the route's cached path, so the route draws without re-routing. The instructions are dropped. The exact layout of route points vs geometry is **to do**.
+- **`T` track record ✅ (layout of the point list):**
+  - name (NUL-terminated), then flags;
+  - an overall bounding box (`i32` max lat, max lon, min lat, min lon);
+  - an `f64` LE that is probably the track length in metres (2888.75);
+  - a `01` + `u32` Unix time;
+  - then the **coordinates in blocks**. Each block is `u32` count (≤ 100), then `count` × (`i32` lat, `i32` lon) semicircles, then that block's bounding box. Blocks of 100 + 43 points were seen; adjacent blocks seem to share their boundary point.
+  - then `u32` **total point count** (142), then the **segment file name**: a NUL-terminated UUID string that matches `TrackSegments/<UUID>`.
+- **`TrackSegments/<UUID>`, the per-point attributes ✅:**
+  - after the common header, `u32` point count (142, matching the `T` record);
+  - then one entry per point, in the same order, with optional fields each prefixed by a `00`/`01` presence byte: elevation as `f64`, time as `u32` Unix. The rest is still to decode (depth? temperature?).
+  - **The file holds no coordinates.** Positions come from the `T` record, and the two are joined by index.
+
+  This explains why the user's real segment files showed times and elevations but no positions.
 
 ## `FolderData.gfi`
 
-The common header is followed by the same record chain as `AllData.gdb` (`u32` length, `u8` type). Step 1 (one waypoint, no lists) holds:
+After the common header comes the same record chain as `AllData.gdb` (`u32` length, `u8` type). There is **no** `EndOfFile` record.
 
 - **Record `F` (folder):**
-  - `i32` parent = −1;
-  - name `"My Collection\0"`;
+  - `i32` parent (−1 for the root);
+  - name (`"My Collection"`);
   - `i32` −1;
-  - child counts or ids (`01 00 00 00`, …);
-  - a `u32` Unix time (2026-12-14 21:04:12 UTC, when the library was created).
-- **Record `I` (list):**
-  - payload length 35;
-  - name `"Unlisted Data\0"`;
-  - `i32` −1;
-  - counts and flags (still to decode).
-- **Item references ✅:** separate records follow their list, with the same chain layout. A reference record has type `W` (the item type) and this payload:
-  - `u32` 0;
+  - a `u32` list count (1 → 2 after a list was added);
+  - more fields still to decode;
+  - a `u32` Unix creation time.
+- **Record `I` (list):** `u32` **list id**, then the name, then fields still to decode. Id 0 is "Unlisted Data", and user lists are numbered from 1 ("test list").
+- **Item references ✅:** one record per membership. The record type is the item's type letter (`W`, `R`, `T`), and the payload is:
+  - `u32` **list id**;
   - the item name, NUL-terminated;
   - `u32` 0.
 
-  Items are referenced **by (type, name)**, not by an id. The rename in step 2 rewrote the reference's name and length to match. The gfi file has **no** `EndOfFile` record: the chain simply ends at the end of the file.
+  In step 3 the route and the waypoint point to list 1, and the track points to list 0 (Unlisted). This matches what the user did. The new route waypoints have **no** reference at all: they are in the collection but aren't listed under "Unlisted Data". "Unlisted" is therefore not "every item outside a user list", and the importer must handle unreferenced items itself, e.g. as "Not in any list".
+- **Reference by name ✅:** a rename (step 2) rewrites the reference's name. Membership must be resolved by joining on (type, name) against `AllData.gdb`. If two items of a type share a name, the importer reports the clash and doesn't guess.
 
-**Importer consequence:** list membership has to be resolved by joining on (type, name) against `AllData.gdb`. If two items of a type share a name, the importer reports the clash and doesn't guess.
-
-To determine from steps 3–4: track references; list records with items; nesting; smart-list rules.
+To do: nested folders, and smart-list rules.
 
 ## Method (how to extend this doc)
 
-Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**.
+Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
 
 1. **Use the free before/after pair:** `AllData.gdb` and `.bak` are the same size in the current library and differ in a few bytes. `cmp -l` shows which fields change on an ordinary save.
 2. **Differential observation**, which the user does in the reference app on a throwaway library (Settings ▸ Library ▸ New Library):
