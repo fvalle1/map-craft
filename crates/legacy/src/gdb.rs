@@ -25,6 +25,8 @@ pub struct Waypoint {
     pub comment: String,
     /// Creation time, Unix seconds, when it could be decoded.
     pub created: Option<i64>,
+    /// Elevation in metres, when the record stores one in the layout we recognise.
+    pub elevation: Option<f64>,
     /// Stable identity of the source record, for re-imports.
     pub key: String,
 }
@@ -184,8 +186,32 @@ fn waypoint(p: &[u8]) -> Result<Waypoint, String> {
         at,
         comment,
         created: waypoint_time(p),
+        elevation: waypoint_elevation(p),
         key: String::new(),
     })
+}
+
+/// Elevation: `01` + `f64` metres, then six zero bytes, then the two time stamps (see
+/// `waypoint_time`). The byte before the `01` closes an optional field that is empty
+/// (`00`) in every observed record. Only that exact shape is trusted. An all-zero value
+/// can't be told apart from "no elevation" followed by unrelated bytes, so it is left
+/// unknown, as is any value outside the range of real terrain.
+fn waypoint_elevation(p: &[u8]) -> Option<f64> {
+    waypoint_time(p)?;
+    let n = p.len();
+    let flag = n.checked_sub(50)?;
+    if p.get(flag) != Some(&1) || p.get(flag.checked_sub(1)?) != Some(&0) {
+        return None;
+    }
+    if p.get(n - 41..n - 35)?.iter().any(|&b| b != 0) {
+        return None;
+    }
+    let bytes: [u8; 8] = p.get(flag + 1..flag + 9)?.try_into().ok()?;
+    if bytes == [0; 8] {
+        return None;
+    }
+    let v = f64::from_le_bytes(bytes);
+    (v.is_finite() && (-500.0..=9_000.0).contains(&v)).then_some(v)
 }
 
 /// The two time stamps sit at a fixed distance from the end of every observed waypoint

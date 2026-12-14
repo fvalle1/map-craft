@@ -181,7 +181,7 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
                 w.name.clone(),
                 Geometry::Waypoint {
                     at: w.at,
-                    elevation: None,
+                    elevation: w.elevation,
                 },
                 ms(w.created, now_ms),
             );

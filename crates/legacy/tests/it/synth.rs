@@ -45,13 +45,44 @@ pub fn end_record() -> Vec<u8> {
 }
 
 pub fn waypoint(name: &str, class: u32, lat: f64, lon: f64, comment: &str, time: u32) -> Vec<u8> {
+    waypoint_with(name, class, lat, lon, comment, time, &[0x42; 23]) // fields we do not decode
+}
+
+/// The bytes before the time stamps when a waypoint has an elevation (`Some`) or none.
+/// `raw` overrides the 8 value bytes, for hostile values.
+pub fn elevation_tail(ele: Option<f64>, raw: Option<[u8; 8]>) -> Vec<u8> {
+    let mut p = vec![0x42; 7];
+    match (ele, raw) {
+        (Some(v), None) => {
+            p.extend_from_slice(&[0, 1]);
+            p.extend_from_slice(&v.to_le_bytes());
+        }
+        (_, Some(bytes)) => {
+            p.extend_from_slice(&[0, 1]);
+            p.extend_from_slice(&bytes);
+        }
+        (None, None) => p.extend_from_slice(&[0xff, 0xff, 0xff, 0xff, 0, 0]),
+    }
+    p.extend_from_slice(&[0; 6]);
+    p
+}
+
+pub fn waypoint_with(
+    name: &str,
+    class: u32,
+    lat: f64,
+    lon: f64,
+    comment: &str,
+    time: u32,
+    before_times: &[u8],
+) -> Vec<u8> {
     let mut p = Vec::new();
     cstr(&mut p, name);
     u32le(&mut p, class);
     i32le(&mut p, semi(lat));
     i32le(&mut p, semi(lon));
     cstr(&mut p, comment);
-    p.extend_from_slice(&[0x42; 23]); // fields we do not decode
+    p.extend_from_slice(before_times);
     p.push(1);
     u32le(&mut p, time);
     p.extend_from_slice(&[0; 10]);
@@ -242,7 +273,15 @@ pub struct Library {
 
 pub fn library() -> Library {
     let mut data = header(b"MsRcf\0");
-    data.extend(waypoint("Alpha hut", 0, 46.1, 9.2, "A made-up hut", T0));
+    data.extend(waypoint_with(
+        "Alpha hut",
+        0,
+        46.1,
+        9.2,
+        "A made-up hut",
+        T0,
+        &elevation_tail(Some(2105.5), None),
+    ));
     data.extend(waypoint("Beta pass", 0, 46.11, 9.21, "", T0 + 60));
     data.extend(waypoint(
         "Gamma lake",
