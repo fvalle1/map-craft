@@ -189,6 +189,7 @@ fn build(
     let Some(grade) = key.options.steep else {
         return Ok(out);
     };
+    let mut budget = 1_000_000_usize;
     for path in paths {
         let project = |p| key.area.center() + key.camera.offset(p);
         for (i, (&a, &b)) in path
@@ -207,6 +208,14 @@ fn build(
             let Some((from, to)) = clip(start, stop, key.area) else {
                 continue;
             };
+            let count = if path.heights.is_empty() {
+                (from.distance(to) / 4.).ceil().clamp(1., 512.) as usize
+            } else {
+                1
+            };
+            budget = budget
+                .checked_sub(count)
+                .ok_or_else(|| io::Error::other("Too many visible segments. Zoom in."))?;
             if !path.heights.is_empty() {
                 if let Some((za, zb)) = path
                     .heights
@@ -223,7 +232,6 @@ fn build(
             } else if let Some(dem) = dem {
                 // Sample sparse route legs along the visible path. Never join
                 // across either a segment boundary or an HGT void.
-                let count = (from.distance(to) / 4.).ceil().clamp(1., 512.) as usize;
                 let mut previous = None;
                 for n in 0..=count {
                     let p = from + (to - from) * (n as f32 / count as f32);
@@ -443,10 +451,6 @@ impl Desktop {
 }
 
 fn grid(paint: &Painter, t: &Theme, camera: Camera, area: Rect) {
-    let center = camera.center();
-    let spacing = 360. * f64::from(t.gap * 9.) / camera.world();
-    let diameter = area.size().length();
-    let angle = camera.rotation();
     let mut occupied = vec![
         Rect::from_min_max(
             area.right_top() - vec2(t.control + 2. * t.gap, 0.),
@@ -457,6 +461,31 @@ fn grid(paint: &Painter, t: &Theme, camera: Camera, area: Rect) {
             area.right_bottom(),
         ),
     ];
+    for (line, label) in grid_lines(t, camera, area) {
+        paint.line_segment(line, Stroke::new(t.hairline, t.text.linear_multiply(0.4)));
+        let text = paint.layout_no_wrap(label, t.small.clone(), t.text);
+        let region = area.shrink2(text.size() * 0.5 + Vec2::splat(t.corner));
+        if !region.is_positive() {
+            continue;
+        }
+        let [a, _] = line;
+        let anchor = region.clamp(a);
+        let rect = Rect::from_center_size(anchor, text.size() + Vec2::splat(t.corner));
+        if occupied.iter().any(|other| rect.intersects(*other)) {
+            continue;
+        }
+        occupied.push(rect.expand(t.bold));
+        paint.rect_filled(rect, t.corner, t.surface);
+        paint.galley(anchor - text.size() * 0.5, text, t.text);
+    }
+}
+
+fn grid_lines(t: &Theme, camera: Camera, area: Rect) -> Vec<(Line, String)> {
+    let center = camera.center();
+    let spacing = 360. * f64::from(t.gap * 9.) / camera.world();
+    let diameter = area.size().length();
+    let angle = camera.rotation();
+    let mut lines = Vec::new();
     for longitude in [false, true] {
         let (axis, origin, scale, unit) = if longitude {
             (angle * Vec2::Y, center.lon(), 1., ["W", "E"])
@@ -489,31 +518,45 @@ fn grid(paint: &Painter, t: &Theme, camera: Camera, area: Rect) {
             let Some((a, b)) = clip(pos - d, pos + d, area) else {
                 continue;
             };
-            paint.line_segment([a, b], Stroke::new(t.hairline, t.text.linear_multiply(0.4)));
             let value = if longitude { point.lon() } else { point.lat() };
             let [negative, positive] = unit;
             let direction = if value < 0. { negative } else { positive };
             let label = format!("{:.precision$}°{direction}", value.abs());
-            let text = paint.layout_no_wrap(label, t.small.clone(), t.text);
-            let region = area.shrink2(text.size() * 0.5 + Vec2::splat(t.corner));
-            if !region.is_positive() {
-                continue;
-            }
-            let anchor = region.clamp(a);
-            let rect = Rect::from_center_size(anchor, text.size() + Vec2::splat(t.corner));
-            if occupied.iter().any(|other| rect.intersects(*other)) {
-                continue;
-            }
-            occupied.push(rect.expand(t.bold));
-            paint.rect_filled(rect, t.corner, t.surface);
-            paint.galley(anchor - text.size() * 0.5, text, t.text);
+            lines.push(([a, b], label));
         }
     }
+    lines
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grid_tracks_camera_across_the_date_line() -> Result<(), &'static str> {
+        let center = Coord::new(0., 179.999).ok_or("missing point")?;
+        let mut camera = Camera::new(center, 13.).ok_or("invalid camera")?;
+        let area = Rect::from_center_size(Pos2::ZERO, vec2(800., 500.));
+        let theme = Theme::new(false);
+        for turn in [0., 0.6] {
+            camera.turn(turn);
+            let lines = grid_lines(&theme, camera, area);
+            assert!(lines.iter().any(|(_, s)| s.ends_with('W')));
+            assert!(lines.iter().any(|(_, s)| s.ends_with('E')));
+            for ([a, b], label) in lines {
+                let delta = camera.rotation().inverse() * (a - b);
+                let error = if label.ends_with(['W', 'E']) {
+                    delta.x
+                } else {
+                    delta.y
+                };
+                assert!(error.abs() < 0.01);
+            }
+            camera.zoom_at(1., Vec2::ZERO, 19);
+            camera.pan(vec2(-16., 12.));
+        }
+        Ok(())
+    }
 
     #[test]
     fn slope_lighting_and_contours_follow_surface_orientation() {
