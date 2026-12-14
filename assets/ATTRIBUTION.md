@@ -50,3 +50,10 @@ from constants and mathematical functions. No terrain data was downloaded.
 show the credits for the built-in online sources. The underlying images use
 the same original synthetic terrain and library data as the local previews,
 loaded from an isolated cache. No map tiles were downloaded.
+
+## GPX app exchange
+
+The GPX strings in `crates/engine/tests/it/exchange.rs`,
+`crates/ui/tests/it/library_ui.rs` and `apps/mapcraft-cli/tests/it/main.rs`
+are synthetic MapCraft examples. The coordinates, names and sensor readings
+are invented. No GPS logs or personal files were used.

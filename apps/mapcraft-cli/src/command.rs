@@ -8,7 +8,9 @@ use std::path::Path;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const USAGE: &str = "  mapcraft-cli command list [--json]
-  mapcraft-cli command run <id> --library <file> [--args <json>]";
+  mapcraft-cli command run <id> --library <file> [--args <json>]
+    library.import  {\"path\":\"walk.gpx\"}  (optional list UUID)
+    library.export  {\"path\":\"out.gpx\"}   (optional list UUID or items array)";
 
 pub fn main(args: &[String]) -> Result<()> {
     match args {

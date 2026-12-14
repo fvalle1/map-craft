@@ -110,6 +110,7 @@ fn named_controls_receive_keyboard_focus_in_panel_order() {
     );
     let index = |label: &str| names.iter().position(|name| name.contains(label)).unwrap();
     let expected = [
+        "File",
         "Select (V)",
         "Pan (H)",
         "Zoom box (Z)",
@@ -163,6 +164,7 @@ fn only_active_tool_is_selected_in_the_accessibility_tree() {
         let tree = frame(&mut app, &ctx, 760., Some(key));
         let tools: Vec<_> = reading_order(&tree)
             .into_iter()
+            .skip_while(|n| n.label() != Some("Select (V)"))
             .take_while(|n| n.label() != Some("Data layers"))
             .filter(|n| n.role() == egui::accesskit::Role::Button)
             .collect();
