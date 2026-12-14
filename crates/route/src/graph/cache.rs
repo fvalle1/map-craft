@@ -104,6 +104,6 @@ impl Graph {
                 span,
             });
         }
-        Ok(graph)
+        Ok(graph.indexed())
     }
 }

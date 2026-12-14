@@ -132,9 +132,14 @@ impl Bounds {
         (self.min.lat..=self.max.lat).contains(&point.lat)
             && (self.min.lon..=self.max.lon).contains(&point.lon)
     }
-}
 
-impl Bounds {
+    pub fn union(self, other: Self) -> Self {
+        Self::new(
+            Self::new(self.min, other.min).min,
+            Self::new(self.max, other.max).max,
+        )
+    }
+
     /// Conservative metric lower bound for short segments inside this box.
     /// Ignore longitude for boxes that may wrap across the date line.
     pub fn lower_bound_m(self, p: Coord) -> f64 {

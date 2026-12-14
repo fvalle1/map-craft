@@ -4,6 +4,7 @@ use osm::Extract;
 use std::collections::{HashMap, HashSet};
 
 mod cache;
+mod index;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Span {
@@ -33,7 +34,7 @@ pub(crate) struct Snap {
 pub struct Graph {
     pub(crate) edges: Vec<Edge>,
     pub(crate) adjacent: HashMap<i64, Vec<usize>>,
-    bounds: Vec<Bounds>,
+    index: Option<index::Index>,
 }
 
 impl Graph {
@@ -101,22 +102,32 @@ impl Graph {
                 }
             }
         }
-        graph
+        graph.indexed()
+    }
+
+    fn indexed(mut self) -> Self {
+        let mut entries: Vec<_> = self
+            .edges
+            .iter()
+            .enumerate()
+            .filter_map(|(i, e)| {
+                let (&first, rest) = e.points.split_first()?;
+                let bounds = rest.iter().fold(Bounds::new(first, first), |b, &p| {
+                    b.union(Bounds::new(p, p))
+                });
+                Some((i, bounds))
+            })
+            .collect();
+        self.index = index::Index::build(&mut entries);
+        self
     }
 
     fn add(&mut self, edge: Edge) {
-        let Some(&first) = edge.points.first() else {
-            return;
-        };
-        let bounds = edge.points.iter().fold(Bounds::new(first, first), |b, &p| {
-            Bounds::new(Bounds::new(b.min(), p).min(), Bounds::new(b.max(), p).max())
-        });
         let index = self.edges.len();
         self.adjacent.entry(edge.a).or_default().push(index);
         if edge.a != edge.b {
             self.adjacent.entry(edge.b).or_default().push(index);
         }
-        self.bounds.push(bounds);
         self.edges.push(edge);
     }
     pub fn edge_count(&self) -> usize {
@@ -132,11 +143,18 @@ impl Graph {
         }
         let mut radius = profile.snap_radius_m;
         let mut best = None;
-        for (edge, (bounds, e)) in self.bounds.iter().zip(&self.edges).enumerate() {
-            if bounds.lower_bound_m(p) > radius || !e.attrs.permitted(profile) {
+        let mut candidates = Vec::new();
+        self.index.as_ref()?.candidates(p, radius, &mut candidates);
+        candidates.sort_unstable();
+        for edge in candidates {
+            let e = self.edges.get(edge)?;
+            if !e.attrs.permitted(profile) {
                 continue;
             }
             for (i, (&a, &b)) in e.points.iter().zip(e.points.iter().skip(1)).enumerate() {
+                if Bounds::new(a, b).lower_bound_m(p) > radius {
+                    continue;
+                }
                 let (point, t) = p.project(a, b);
                 let d = p.distance(point);
                 if d <= radius && !(areas && profile.areas.iter().any(|a| a.blocks(p, point))) {

@@ -287,3 +287,25 @@ fn cache_roundtrip_and_hostile_inputs() {
         assert!(Graph::load(&vec![i as u8; i]).is_err());
     }
 }
+
+#[test]
+fn regional_snap_index_preserves_nearest_trail_after_reload() {
+    let mut data = Extract::default();
+    for i in -120..120 {
+        data.nodes.insert(i * 2, c(f64::from(i as i32), 0.));
+        data.nodes.insert(i * 2 + 1, c(f64::from(i as i32), 10.));
+        data.ways.push(way(i, &[i * 2, i * 2 + 1], &[]));
+    }
+    let g = Graph::build(&data);
+    let mut bytes = Vec::new();
+    g.save(&mut bytes).unwrap();
+    let reloaded = Graph::load(&bytes).unwrap();
+    for row in [-120., -60., 0., 30., 119.] {
+        let goal = c(row, 4.);
+        let click = c(row + 0.35, 4.);
+        for graph in [&g, &reloaded] {
+            let snapped = graph.snap(click, &Profile::default()).unwrap();
+            assert!(goal.distance(snapped) < goal.distance(click));
+        }
+    }
+}
