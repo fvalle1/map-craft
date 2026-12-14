@@ -49,7 +49,11 @@ impl Desktop {
                 self.camera.pan(movement * 80.)
             }
         }
-        if !self.files.editing() && !self.vectors.typing && self.edit.is_none() {
+        if !self.files.editing()
+            && !self.vectors.typing
+            && !self.inspector.typing
+            && self.edit.is_none()
+        {
             let zoom = ui.input(|s| {
                 i32::from(s.key_pressed(Key::Plus) || s.key_pressed(Key::Equals))
                     - i32::from(s.key_pressed(Key::Minus))

@@ -227,7 +227,7 @@ impl Overlay {
                 continue;
             };
             let color = match kind {
-                Kind::Track => t.track,
+                Kind::Track => t.track_color(r.item.color),
                 Kind::Route => t.route,
                 Kind::Waypoint => t.pin,
             };

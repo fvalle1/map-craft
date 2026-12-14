@@ -174,6 +174,7 @@ impl Desktop {
 
     pub fn open_view(&mut self, view: View) -> Result<(), library::Error> {
         self.browser.load(&self.engine, view)?;
+        self.inspector = Default::default();
         self.engine
             .view
             .selection

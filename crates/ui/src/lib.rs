@@ -4,6 +4,7 @@ mod browser;
 mod camera;
 mod files;
 mod icons;
+mod inspector;
 mod overlay;
 mod routing;
 mod sidebar;
@@ -51,6 +52,7 @@ pub struct Desktop {
     browser: browser::Browser,
     files: files::Files,
     edit: Option<(sidebar::Edit, String)>,
+    inspector: inspector::Inspector,
     layers: bool,
     vectors: vectors::VectorMaps,
     previous: Option<Tool>,
@@ -113,6 +115,7 @@ impl Desktop {
             browser,
             files: Default::default(),
             edit: None,
+            inspector: Default::default(),
             layers: false,
             vectors: Default::default(),
             previous: None,
@@ -144,7 +147,7 @@ impl Desktop {
         self.poll_route();
         self.poll_vectors(ctx);
         self.file_keys(ctx);
-        if !self.files.editing() && !self.vectors.typing {
+        if !self.files.editing() && !self.vectors.typing && !self.inspector.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
@@ -211,33 +214,13 @@ impl Desktop {
                     )
                 }
                 if self.layout.inspector {
-                    pane(
+                    self.inspector_panel(
                         ui,
                         &t,
                         Rect::from_min_max(pos2(right, top), pos2(full.right(), bottom)),
-                        "Inspector",
-                        &self
-                            .engine
-                            .view
-                            .selection
-                            .first()
-                            .and_then(|id| self.browser.row(*id))
-                            .map_or_else(
-                                || "Nothing selected".into(),
-                                |r| {
-                                    if self.engine.view.selection.len() > 1 {
-                                        format!("{} selected", self.engine.view.selection.len())
-                                    } else {
-                                        format!(
-                                            "{}\n{}",
-                                            r.item.name.chars().take(24).collect::<String>(),
-                                            r.item.kind().as_str()
-                                        )
-                                    }
-                                },
-                            ),
-                        &mut self.layout.inspector,
                     )
+                } else {
+                    self.inspector.typing = false;
                 }
                 let painter = ui.painter();
                 painter.hline(full.x_range(), bottom, Stroke::new(t.hairline, t.line));
