@@ -8,7 +8,7 @@ use serde_json::json;
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Action {
+pub(super) enum Action {
     Import,
     Selection,
     List,
@@ -144,7 +144,7 @@ impl Desktop {
         }
     }
 
-    fn open_file(&mut self, action: Action) {
+    pub(super) fn open_file(&mut self, action: Action) {
         if !self.file_available(action) {
             self.notify(
                 match action {
