@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/mapcraft", "apps/mapcraft-cli", "crates/dem", "crates/engine", "crates/geo", "crates/gpx", "crates/legacy", "crates/library", "crates/osm", "crates/route", "crates/tiles", "crates/ui"]
+members = ["apps/mapcraft", "apps/mapcraft-cli", "crates/dem", "crates/engine", "crates/geo", "crates/gpx", "crates/legacy", "crates/library", "crates/osm", "crates/render", "crates/route", "crates/tiles", "crates/ui"]
 resolver = "3"
 
 [workspace.package]
@@ -19,6 +19,7 @@ legacy = { path = "crates/legacy" }
 library = { path = "crates/library" }
 miniz_oxide = "0.8"
 osm = { path = "crates/osm" }
+render = { path = "crates/render" }
 route = { path = "crates/route" }
 tiles = { path = "crates/tiles" }
 ui = { path = "crates/ui" }

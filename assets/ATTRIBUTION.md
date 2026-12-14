@@ -58,6 +58,15 @@ The GPX strings in `crates/engine/tests/it/exchange.rs`,
 are synthetic MapCraft examples. The coordinates, names and sensor readings
 are invented. No GPS logs or personal files were used.
 
+## Local vector map rendering
+
+The synthetic landscape, labels and loose sections under `crates/render/tests/it`
+are original test inputs. No map files are distributed. The renderer is original
+Rust informed by the public [format overview](https://imgforge.garmin.allfabox.fr/en/reference/garmin-img-format/)
+and observations of a [Freizeitkarte download](https://www.freizeitkarte-osm.de/garmin/en/westeuropa.html).
+The application displays source credits from the installed product. The OSM
+network view uses © OpenStreetMap contributors (ODbL).
+
 ## Desktop route planning
 
 The routing graphs in `crates/ui/tests/it/library_ui.rs` and

@@ -1,7 +1,7 @@
 # 020 Local vector map rendering
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: app agent (Codex)
+Branch: task/020-vector-render (PR #40)
 Depends on: 001 and 011 stage A (merged)
 Owns: `crates/render`, local vector tile sources in `crates/tiles`, desktop vector map activation and its tests
 
@@ -18,4 +18,4 @@ Draw decoded geographic features as offline tiles in the desktop app. Provide th
 - Changing the map preserves the camera. No private map data is required or committed.
 
 ## Out of scope
-Task 005 owns the .img reader, product discovery and format notes. Direct .gmap loading needs that reader and remains explicitly unavailable until integration.
+Task 005 owns the .img reader, product discovery and format notes. Loose TRE, RGN and LBL sections in unpacked products can be rendered separately. Packed .img loading needs that reader.

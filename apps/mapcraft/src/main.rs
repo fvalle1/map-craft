@@ -14,7 +14,7 @@ use tiles::{Cache, Source};
 use ui::{Camera, Desktop, install_fonts};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--graph <path>] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
+const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--graph <path>] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo | --vector-map <folder.gmap|network.osm.pbf>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
 
 fn main() -> ExitCode {
     match run() {
@@ -32,6 +32,7 @@ fn run() -> Result<()> {
     let mut graph = None;
     let mut library = None;
     let mut local = None;
+    let mut vector = None;
     let mut cached = None;
     let mut output = None;
     let mut dark = false;
@@ -46,6 +47,9 @@ fn run() -> Result<()> {
             }
             Some("--graph") => graph = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--library") => library = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
+            Some("--vector-map" | "--gmap") => {
+                vector = Some(PathBuf::from(args.next().ok_or(USAGE)?))
+            }
             Some("--tiles") => local = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--cached-map") => {
                 cached = Some(match args.next().as_deref().and_then(|s| s.to_str()) {
@@ -90,7 +94,12 @@ fn run() -> Result<()> {
     if cached.is_some() && (local.is_some() || output.is_none()) {
         return Err("--cached-map requires --snapshot and cannot be combined with --tiles".into());
     }
-    let (source, cache) = if let Some(root) = local {
+    let (source, cache) = if let Some(path) = vector {
+        if local.is_some() || cached.is_some() {
+            return Err("Choose only one base map".into());
+        }
+        (Source::vector(&path)?, None)
+    } else if let Some(root) = local {
         if !root.is_dir() {
             return Err("expected an XYZ directory".into());
         }
@@ -132,9 +141,22 @@ fn run() -> Result<()> {
     let (engine, notice) = storage::open(library.as_deref(), output.is_some())?;
     let saved = engine.view.camera;
     let center = center
+        .or_else(|| {
+            source
+                .vector_center()
+                .and_then(|(lat, lon)| Coord::new(lat, lon))
+        })
         .or_else(|| Coord::new(saved.lat, saved.lon))
         .ok_or("invalid saved centre")?;
-    let camera = Camera::new(center, zoom.unwrap_or(saved.zoom)).ok_or("invalid saved zoom")?;
+    let camera = Camera::new(
+        center,
+        zoom.unwrap_or(if source.vector_center().is_some() {
+            13.
+        } else {
+            saved.zoom
+        }),
+    )
+    .ok_or("invalid saved zoom")?;
     let mut app = Desktop::with_engine(engine, camera, source, cache, settings)?;
     if let Some(path) = graph {
         app.load_graph(&path)
