@@ -79,3 +79,9 @@ synthetic terrain. No OSM extract or personal track was used.
 The two session messages in the notifications preview are invented for the
 synthetic desktop library. The opt-in migration test does not save images or
 write the source data to the repository.
+
+## Elevation dock
+
+The profile screenshot and AccessKit report in `apps/mapcraft/tests/snapshots/`
+use the same synthetic terrain and an invented walk with generated heights
+and times. The HGT grid and track tests in `crates/ui` use synthetic data.

@@ -36,6 +36,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     // Optional input replay for deterministic desktop reviews.
     let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
     let route = std::env::var_os("MAPCRAFT_SNAPSHOT_ROUTE").is_some();
+    let profile = std::env::var_os("MAPCRAFT_SNAPSHOT_PROFILE").is_some();
     let notifications = std::env::var_os("MAPCRAFT_SNAPSHOT_NOTICES").is_some();
     let waypoint = std::env::var_os("MAPCRAFT_SNAPSHOT_INSPECTOR").is_some();
     if notifications {
@@ -95,16 +96,35 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
                 });
             }
         }
-        frames += 1;
+        if profile && (1..=7).contains(&frames) {
+            let pos = match frames {
+                1..=3 => egui::pos2(484., 237.),
+                4..=5 => egui::pos2(426., 695.),
+                _ => egui::pos2(893., 695.),
+            };
+            input.events.push(egui::Event::PointerMoved(pos));
+            if matches!(frames, 2 | 3 | 5 | 7) {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: matches!(frames, 2 | 5),
+                    modifiers: input.modifiers,
+                });
+            }
+        }
         let output = ctx.run(input, |ctx| app.show(ctx));
+        if !profile || frames != 4 || app.settled() {
+            frames += 1;
+        }
         for (id, delta) in &output.textures_delta.set {
             renderer.update_texture(&device, &queue, *id, delta)
         }
         if app.settled()
-            && (!notifications || frames >= 5)
             && (!waypoint || frames >= 6)
             && (!import_dialog || frames >= 5)
             && (!route || frames >= 9)
+            && (!profile || frames >= 10)
+            && (!notifications || frames >= 5)
         {
             break output;
         }

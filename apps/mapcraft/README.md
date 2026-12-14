@@ -82,6 +82,27 @@ If a leg fails, move a point, remove it, or choose **Keep straight** to accept
 that leg explicitly. The saved route retains every bend even when you reopen
 the library without a graph.
 
+## Elevation and replay
+
+Select one track to see its recorded heights. Move across the plot or the
+track to locate a point on both. Use Left and Right when the plot has focus.
+Drag across the profile or hold Shift while using the arrow keys to select
+a range. Click the plot to clear it. **New track** copies the range as a
+track with its segment boundaries, elevations and complete segment times.
+The source stays intact. The copy omits sensor fields and sparse timestamps.
+
+The dock reports distance, ascent, descent and mean grade. Height gaps
+break the graph and exclude those intervals from climb totals. **Grade**
+highlights slopes of at least 10% in either direction. On a track with
+complete, ordered timestamps, switch between distance and elapsed time,
+start or pause replay, and cycle through speeds from 1× to 100×.
+
+For computed routes and tracks without recorded heights, pass
+`--dem ./terrain` with a directory of local HGT tiles. The dock uses the
+terrain surface along the path. Library paths lack bridge and tunnel flags,
+so terrain heights can differ from the actual crossing. The routing tool's
+time estimate still uses flat terrain.
+
 ## Map sources and storage
 
 Switch between OpenStreetMap and OpenTopoMap with the source button. Requests
