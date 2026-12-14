@@ -219,6 +219,22 @@ impl Desktop {
                             ui.close();
                         }
                     }
+                    ui.separator();
+                    let send = ui.add_enabled(
+                        self.file_available(Action::Selection),
+                        egui::Button::new("Send to device…").shortcut_text("⇧⌘E"),
+                    );
+                    if send
+                        .on_disabled_hover_text("Select library items first")
+                        .clicked()
+                    {
+                        self.open_device(true, self.engine.view.selection.clone());
+                        ui.close();
+                    }
+                    if ui.button("Receive from device…").clicked() {
+                        self.open_device(false, vec![]);
+                        ui.close();
+                    }
                 })
                 .response;
             node(ui, response.id, Role::Button, "File");
@@ -227,6 +243,14 @@ impl Desktop {
 
     pub(super) fn file_keys(&mut self, ctx: &egui::Context) {
         if self.files.editing() || self.edit.is_some() {
+            return;
+        }
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::E)) {
+            if ctx.input(|i| i.modifiers.shift) {
+                self.open_device(true, self.engine.view.selection.clone());
+            } else {
+                self.notify("Eject is unavailable. Use your operating system.".into());
+            }
             return;
         }
         let action = ctx.input(|i| {

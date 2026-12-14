@@ -2,6 +2,7 @@
 //! Shared immediate-mode map shell for native and headless rendering.
 mod browser;
 mod camera;
+mod devices;
 mod files;
 mod icons;
 mod inspector;
@@ -58,6 +59,7 @@ pub struct Desktop {
     engine: Engine,
     browser: browser::Browser,
     files: files::Files,
+    device: devices::Device,
     track_tools: Option<track_tools::Dialog>,
     edit: Option<(sidebar::Edit, String)>,
     inspector: inspector::Inspector,
@@ -127,6 +129,7 @@ impl Desktop {
             engine,
             browser,
             files: Default::default(),
+            device: Default::default(),
             track_tools: None,
             edit: None,
             inspector: Default::default(),
@@ -295,6 +298,7 @@ impl Desktop {
         self.dialogs(ctx);
         self.file_dialog(ctx);
         self.planner_sheet(ctx);
+        self.device_dialog(ctx, &t);
         self.track_dialog(ctx, &t);
         self.notification_panel(ctx, &t);
         self.migration_sheet(ctx);
