@@ -54,6 +54,7 @@ impl Default for Registry {
         builders.insert("library.add_to_list", build::<AddToList>);
         builders.insert("library.remove_from_list", build::<RemoveFromList>);
         builders.insert("item.rename", build::<Rename>);
+        builders.insert("library.import_legacy", build::<crate::ImportLegacy>);
         Self { builders }
     }
 }
