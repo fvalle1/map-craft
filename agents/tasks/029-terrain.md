@@ -1,8 +1,8 @@
 # 029 Terrain and coordinate layers
-Status: open
-Owner: —
-Branch: —
-Depends on: 004 and 011 (merged), 024 (review)
+Status: review
+Owner: Codex
+Branch: task/029-terrain (PR #62)
+Depends on: 004, 011 and 024 (merged)
 Owns: `crates/ui/src/terrain.rs`, terrain hooks in the map, desktop shell and Layers controls, related tests, desktop controls documentation and snapshots
 
 ## Goal

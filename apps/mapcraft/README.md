@@ -139,6 +139,19 @@ credit. For offline use pass `--tiles` with a directory containing
 `z/x/y.png` or JPEG files. Local mode never falls back to web sources.
 Set the attribution variable for local tiles that require credit.
 
+### Terrain layers
+
+Open **Layers** to display the WGS84 grid, hillshade, contours or steep
+sections. Hillshade and contours use the HGT folder supplied with `--dem`.
+The map credit shows the contour interval in metres and notes missing coverage.
+The grid also works without terrain data.
+
+**Steep sections** marks uphill and downhill stretches at or above the
+chosen grade with a wider, outlined line. It uses recorded heights on
+track segments where available. Computed route paths and track segments
+without heights use the local terrain sampled at the current map scale.
+Data gaps interrupt the highlights. Hiding a layer also hides its highlights.
+
 ## Headless review
 
 ```sh
