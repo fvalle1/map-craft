@@ -38,3 +38,8 @@ The Part B screenshots and AccessKit reports in `apps/mapcraft/tests/snapshots/`
 use the same synthetic terrain as Stage A. The names, points, track heights,
 dates and list structure in `apps/mapcraft/tests/it/main.rs` and
 `crates/ui/tests/it/library_ui.rs` are invented for these tests.
+
+## DEM test data
+
+`crates/dem/tests/it/` creates original synthetic height grids and profiles
+from constants and mathematical functions. No terrain data was downloaded.
