@@ -73,3 +73,9 @@ The routing graphs in `crates/ui/tests/it/library_ui.rs` and
 `apps/mapcraft/tests/it/main.rs` use invented paths. The `map-route` and
 `map-route-failed` snapshots and AccessKit reports use MapCraft's original
 synthetic terrain. No OSM extract or personal track was used.
+
+## Elevation dock
+
+The profile screenshot and AccessKit report in `apps/mapcraft/tests/snapshots/`
+use the same synthetic terrain and an invented walk with generated heights
+and times. The HGT grid and track tests in `crates/ui` use synthetic data.

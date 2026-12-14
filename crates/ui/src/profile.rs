@@ -240,7 +240,7 @@ struct Controls {
     anchor: Option<usize>,
     time: bool,
     grades: bool,
-    playing: bool,
+    replay_ms: Option<f64>,
     speed: usize,
 }
 
@@ -266,7 +266,7 @@ impl Dock {
         self.worker.is_some()
     }
     pub fn close(&mut self) {
-        self.controls.playing = false;
+        self.controls.replay_ms = None;
         self.worker = None;
         self.key = None;
         self.result = None;
@@ -422,9 +422,12 @@ impl Chart<'_> {
         if (r.dragged() || r.drag_stopped() || r.clicked())
             && let Some(p) = r.interact_pointer_pos()
         {
-            state.playing = false;
+            state.replay_ms = None;
             state.cursor = locate(p);
-        } else if !state.playing
+            if r.drag_stopped() {
+                state.cursor = Cursor::at(state.cursor.nearest());
+            }
+        } else if state.replay_ms.is_none()
             && state.range().is_none()
             && ui.input(|s| s.pointer.delta() != egui::Vec2::ZERO)
         {
@@ -447,7 +450,7 @@ impl Chart<'_> {
                 )
             });
             if left || right {
-                state.playing = false;
+                state.replay_ms = None;
                 let old = state.cursor.nearest();
                 if extend {
                     state.anchor.get_or_insert(old);
@@ -621,7 +624,7 @@ impl Desktop {
         let Some(row) = row.filter(|r| !matches!(r.item.geometry, Geometry::Waypoint { .. }))
         else {
             self.profile.close();
-            empty(&mut self.layout.profile, "Select a track or route");
+            empty(&mut self.layout.profile, "No elevation data");
             return;
         };
         self.profile.update(&row.item);
@@ -661,44 +664,57 @@ impl Desktop {
         } else {
             "Elevation profile"
         };
-        if control(title, "Collapse Elevation profile", false).clicked() {
+        let close = control(title, "Collapse Elevation profile", false);
+        ui.ctx()
+            .accesskit_node_builder(close.id, |n| n.set_expanded(true));
+        if close.clicked() {
             self.layout.profile = false;
             return;
         }
-        if trace.duration.is_some() {
-            if control(
+        if let Some(duration) = trace.duration {
+            let axis = control(
                 if controls.time { "Time" } else { "Distance" },
                 "Switch profile between distance and time",
                 false,
-            )
-            .clicked()
-            {
+            );
+            if axis.clicked() {
                 controls.time = !controls.time;
             }
-            if control(
-                if controls.playing { "Pause" } else { "Play" },
+            ui.ctx()
+                .accesskit_node_builder(axis.id, |n| n.set_toggled(toggled(controls.time)));
+            let play = control(
+                if controls.replay_ms.is_some() {
+                    "Pause"
+                } else {
+                    "Play"
+                },
                 "Play or pause track",
                 false,
-            )
-            .clicked()
-            {
-                controls.playing = !controls.playing;
+            );
+            if play.clicked() {
                 controls.anchor = None;
-                if controls.cursor.nearest() + 1 >= trace.points.len() {
-                    controls.cursor = Cursor::default();
+                if controls.replay_ms.take().is_none() {
+                    let start = controls
+                        .cursor
+                        .point(trace)
+                        .map_or(0., |p| trace.axis(p, true));
+                    controls.replay_ms = Some(if start >= duration { 0. } else { start });
                 }
             }
+            ui.ctx().accesskit_node_builder(play.id, |n| {
+                n.set_toggled(toggled(controls.replay_ms.is_some()))
+            });
             let speed = SPEEDS.get(controls.speed).copied().unwrap_or(1);
-            if control(&format!("{speed}×"), "Change replay speed", false).clicked() {
+            let speed_button = control(&format!("{speed}×"), "Change replay speed", false);
+            ui.ctx()
+                .accesskit_node_builder(speed_button.id, |n| n.set_value(format!("{speed}×")));
+            if speed_button.clicked() {
                 controls.speed = (controls.speed + 1) % SPEEDS.len();
             }
-            if controls.playing
-                && let Some(point) = controls.cursor.point(trace)
-            {
-                let next = trace.axis(point, true)
-                    + ui.input(|s| f64::from(s.stable_dt)) * 1000. * f64::from(speed);
+            if let Some(ms) = controls.replay_ms {
+                let next = ms + ui.input(|s| f64::from(s.stable_dt)) * 1000. * f64::from(speed);
                 controls.cursor = trace.locate(next, true);
-                controls.playing = next < trace.end(true);
+                controls.replay_ms = (next < duration).then_some(next);
                 ui.ctx().request_repaint();
             }
         }
@@ -752,11 +768,24 @@ impl Desktop {
         );
         let legend = "Steep grades · up ≥10% · down ≤−10%";
         if controls.grades {
+            description.push(' ');
             description.push_str(legend);
+        }
+        if trace.duration.is_none() {
+            description.push_str(" No complete increasing timestamps for time view or replay.");
+        }
+        if trace.heights.is_none() {
+            description.push_str(" No elevation data.");
         }
         response
             .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &description));
         node(ui, response.id, Role::Slider, &description);
+        ui.ctx().accesskit_node_builder(response.id, |n| {
+            n.set_numeric_value(controls.cursor.nearest() as f64);
+            n.set_min_numeric_value(0.);
+            n.set_max_numeric_value(trace.points.len().saturating_sub(1) as f64);
+            n.set_value(reading.clone());
+        });
         let y = area.bottom() - t.gap;
         ui.painter().text(
             pos2(area.left() + t.gap, y),
@@ -795,4 +824,115 @@ fn copy_track(points: &[Point]) -> Geometry {
         })
         .collect();
     Geometry::Track { segments }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn range_totals_partition_the_walk_and_ignore_gaps() -> Result<(), String> {
+        let mut data = Trace::default();
+        for (i, (segment, z)) in [
+            (0, Some(300.)),
+            (0, Some(350.)),
+            (0, None),
+            (0, Some(450.)),
+            (1, Some(600.)),
+            (1, Some(630.)),
+            (1, Some(610.)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            data.push(
+                segment,
+                Coord::new(0., i as f64 / 100.).ok_or("bad position")?,
+                z,
+                None,
+            );
+        }
+        let Some(last) = data.points.last() else {
+            return Err("no trace".into());
+        };
+        assert_eq!((last.up, last.down), (80., 20.));
+        assert_eq!(last.gaps, 2);
+        let mut total = 0.;
+        let mut distance = 0.;
+        for (a, b) in [(0, 1), (1, 4), (4, 6)] {
+            let line = copy_track(&data.points[a..=b]);
+            let part = Trace::build(&line, None)?;
+            let end = part.points.last().ok_or("missing range")?;
+            total += end.up;
+            distance += end.distance;
+        }
+        assert_eq!(total, last.up);
+        assert!((distance - last.distance).abs() < 0.001);
+        assert!(
+            data.summary(0, 6)
+                .is_some_and(|s| s.contains("gaps") && !s.contains('%'))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn time_axis_requires_complete_ordered_samples() -> Result<(), String> {
+        let points = (0..3)
+            .filter_map(|i| Coord::new(0., i as f64 / 100.))
+            .collect::<Vec<_>>();
+        let build = |times| {
+            Trace::build(
+                &Geometry::Track {
+                    segments: vec![Segment {
+                        points: points.clone(),
+                        times,
+                        ..Default::default()
+                    }],
+                },
+                None,
+            )
+        };
+        for times in [vec![], vec![0, 20], vec![100, 100, 100], vec![0, 200, 100]] {
+            assert!(build(times)?.duration.is_none());
+        }
+        let trace = build(vec![0, 10_000, 100_000])?;
+        assert_eq!(trace.locate(trace.end(true) * 0.1, true).nearest(), 1);
+        assert_eq!(trace.locate(trace.end(false) * 0.1, false).nearest(), 0);
+        let mid = trace
+            .locate(55_000., true)
+            .point(&trace)
+            .ok_or("no cursor")?;
+        assert!((mid.distance / trace.end(false) - 0.75).abs() < 1e-6);
+        Ok(())
+    }
+
+    #[test]
+    fn hgt_samples_a_route_interior_without_mutating_the_route()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let out = std::env::temp_dir().join(format!("mc-profile-hgt-{}", std::process::id()));
+        std::fs::create_dir(&out)?;
+        let grid = (0..1201_i16)
+            .flat_map(i16::to_be_bytes)
+            .collect::<Vec<_>>()
+            .repeat(1201);
+        std::fs::write(out.join("N00E000.hgt"), grid)?;
+        let dem = Dem::open(&out)?;
+        let a = Coord::new(0.5, 0.5).ok_or("missing A")?;
+        let b = Coord::new(0.5, 0.51).ok_or("missing B")?;
+        let line = Geometry::Route {
+            path: vec![a, b],
+            points: vec![],
+        };
+        assert!(Trace::build(&line, None).is_err());
+        let trace = Trace::build(&line, Some(&dem))?;
+        assert!(trace.points.len() > 2 && trace.terrain);
+        assert!(
+            trace
+                .points
+                .last()
+                .is_some_and(|p| p.up > 0. && p.down == 0.)
+        );
+        std::fs::remove_dir_all(out)?;
+        Ok(())
+    }
 }

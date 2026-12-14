@@ -141,6 +141,7 @@ fn offline_snapshot() -> Result<()> {
         "topo",
         "route",
         "route-failed",
+        "profile",
     ] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
@@ -175,6 +176,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
         }
+        if mode == "profile" {
+            cmd.env("MAPCRAFT_SNAPSHOT_PROFILE", "1");
+        }
         let result = cmd.output().unwrap();
         assert!(
             result.status.success(),
@@ -182,6 +186,17 @@ fn offline_snapshot() -> Result<()> {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode == "profile" {
+            for label in [
+                "New track from profile range",
+                "Range",
+                "Play or pause track",
+                "Switch profile between distance and time",
+            ] {
+                assert!(tree.contains(label), "{tree}");
+            }
+            continue;
+        }
         if mode.starts_with("route") {
             assert!(tree.contains("Route (R) [selected=true]"), "{tree}");
             if mode == "route" {
@@ -316,13 +331,14 @@ fn synthetic_library(path: &Path) {
             "Valley walk",
             Geometry::Track {
                 segments: vec![Segment {
-                    elevation: track
-                        .iter()
-                        .enumerate()
-                        .map(|(i, _)| Some(i as f64 * 17.))
+                    elevation: [860., 905., 886., 907., 949., 930., 942., 965., 926., 936.]
+                        .into_iter()
+                        .map(Some)
+                        .collect(),
+                    times: (0..track.len())
+                        .map(|i| when + i as i64 * 480_000)
                         .collect(),
                     points: track,
-                    times: vec![],
                 }],
             },
             when,

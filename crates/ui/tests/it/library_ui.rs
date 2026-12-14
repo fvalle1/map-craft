@@ -396,7 +396,7 @@ fn file_shortcuts_import_into_active_list_and_export_only_the_selection() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-fn wait_route(app: &mut Desktop, ctx: &egui::Context) -> egui::accesskit::TreeUpdate {
+fn wait_settled(app: &mut Desktop, ctx: &egui::Context) -> egui::accesskit::TreeUpdate {
     let start = std::time::Instant::now();
     loop {
         let tree = frame(app, ctx, 1100., None);
@@ -405,7 +405,7 @@ fn wait_route(app: &mut Desktop, ctx: &egui::Context) -> egui::accesskit::TreeUp
         }
         assert!(
             start.elapsed() < std::time::Duration::from_secs(8),
-            "route did not settle"
+            "desktop did not settle"
         );
         std::thread::yield_now();
     }
@@ -461,21 +461,21 @@ fn route_follows_bends_during_drawing_and_after_reopening() -> Result<(), Box<dy
     frame(&mut app, &ctx, 1100., Some(Key::R));
     click(&mut app, &ctx, cursor(a), Modifiers::NONE);
     click(&mut app, &ctx, cursor(b), Modifiers::NONE);
-    let tree = wait_route(&mut app, &ctx);
+    let tree = wait_settled(&mut app, &ctx);
     assert!(tree.nodes.iter().any(|(_, n)| {
         n.label()
             .is_some_and(|s| s.contains("Tobler") && s.contains("no elevation"))
     }));
     // The bend lies far from the chord. Picking it can only succeed on the full trail.
     drag(&mut app, &ctx, cursor(bend), cursor(alternate));
-    let tree = wait_route(&mut app, &ctx);
+    let tree = wait_settled(&mut app, &ctx);
     assert!(
         tree.nodes
             .iter()
             .any(|(_, n)| n.label().is_some_and(|s| s.contains("3 points")))
     );
     drag(&mut app, &ctx, cursor(alternate), cursor(bend));
-    wait_route(&mut app, &ctx);
+    wait_settled(&mut app, &ctx);
     frame(&mut app, &ctx, 1100., Some(Key::Enter));
     let id = *app
         .engine()
@@ -518,7 +518,7 @@ fn missing_graph_requires_explicit_straight_and_backspace_protects_selection()
     frame(&mut app, &ctx, 1100., Some(Key::A));
     click(&mut app, &ctx, c + vec2(80., 0.), Modifiers::NONE);
     frame(&mut app, &ctx, 1100., Some(Key::Enter));
-    let tree = wait_route(&mut app, &ctx);
+    let tree = wait_settled(&mut app, &ctx);
     assert!(tree.nodes.iter().any(|(_, n)| {
         n.label()
             .is_some_and(|s| s.contains("Leg 1 failed") && s.contains("--graph"))
@@ -528,14 +528,14 @@ fn missing_graph_requires_explicit_straight_and_backspace_protects_selection()
         ids.len()
     );
     frame(&mut app, &ctx, 1100., Some(Key::Backspace));
-    wait_route(&mut app, &ctx);
+    wait_settled(&mut app, &ctx);
     assert_eq!(
         app.engine().library().summaries(View::List(list))?.len(),
         ids.len()
     );
     click(&mut app, &ctx, c + vec2(100., 0.), Modifiers::ALT);
     frame(&mut app, &ctx, 1100., Some(Key::Enter));
-    wait_route(&mut app, &ctx);
+    wait_settled(&mut app, &ctx);
     let id = *app.engine().view.selection.first().ok_or("no route")?;
     let Geometry::Route { points, path } = app.engine().library().get_item(id)?.geometry else {
         return Err("wrong item".into());
@@ -558,7 +558,7 @@ fn route_double_click_finishes_without_zooming_or_duplicating_destination()
     frame(&mut app, &ctx, 1100., Some(Key::A));
     click(&mut app, &ctx, end, Modifiers::ALT);
     click(&mut app, &ctx, end, Modifiers::ALT);
-    wait_route(&mut app, &ctx);
+    wait_settled(&mut app, &ctx);
     assert_eq!(app.camera, camera);
     assert_eq!(app.engine().view.tool, Tool::Select);
     let id = *app.engine().view.selection.first().ok_or("no route")?;
@@ -581,7 +581,7 @@ fn keep_straight_resolves_only_the_displayed_failure() -> Result<(), Box<dyn std
         click(&mut app, &ctx, c + vec2(x, 20.), Modifiers::NONE);
     }
     for i in [1, 2] {
-        let tree = wait_route(&mut app, &ctx);
+        let tree = wait_settled(&mut app, &ctx);
         let reason = format!("Leg {i} failed");
         assert!(
             tree.nodes
@@ -604,7 +604,7 @@ fn keep_straight_resolves_only_the_displayed_failure() -> Result<(), Box<dyn std
             Modifiers::NONE,
         );
     }
-    let tree = wait_route(&mut app, &ctx);
+    let tree = wait_settled(&mut app, &ctx);
     assert!(
         tree.nodes
             .iter()
@@ -615,5 +615,102 @@ fn keep_straight_resolves_only_the_displayed_failure() -> Result<(), Box<dyn std
     assert!(
         matches!(app.engine().library().get_item(id)?.geometry,Geometry::Route{path,..} if path.len()==3)
     );
+    Ok(())
+}
+
+#[test]
+fn profile_links_the_map_keyboard_and_undoable_range_copy() -> Result<(), Box<dyn std::error::Error>>
+{
+    let mut engine = Engine::new(Library::open_in_memory()?, Box::new(SystemClock))?;
+    let segment = |dy, start| Segment {
+        points: [-100., 0., 100.]
+            .into_iter()
+            .map(|x| camera().at(vec2(x, dy)))
+            .collect(),
+        elevation: vec![Some(400.), Some(460.), Some(445.)],
+        times: vec![start, start + 10_000, start + 30_000],
+    };
+    let item = Item::new(
+        "Hills",
+        Geometry::Track {
+            segments: vec![segment(-50., 0), segment(50., 60_000)],
+        },
+        0,
+    );
+    let id = item.id;
+    engine.execute(Box::new(PutItems {
+        items: vec![item],
+        list: None,
+        provenance: vec![],
+    }))?;
+    let mut app = desktop(engine);
+    let ctx = context();
+    let c = centre(&app);
+    let m = Modifiers::NONE;
+    frame(&mut app, &ctx, 1100., None);
+    click(&mut app, &ctx, c - vec2(0., 50.), m);
+    wait_settled(&mut app, &ctx);
+    let tree = input(
+        &mut app,
+        &ctx,
+        vec![Event::PointerMoved(c + vec2(0., 50.))],
+        m,
+    );
+    assert_eq!(app.profile_range(), Some((id, 4, 4)));
+    let chart = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.role() == egui::accesskit::Role::Slider)
+        .and_then(|(_, n)| n.bounds())
+        .ok_or("missing chart")?;
+    let x = |fraction: f64| {
+        pos2(
+            (chart.x0 + (chart.x1 - chart.x0) * fraction) as f32,
+            ((chart.y0 + chart.y1) * 0.5) as f32,
+        )
+    };
+    input(&mut app, &ctx, vec![Event::PointerMoved(x(0.25))], m);
+    assert_eq!(app.profile_range(), Some((id, 1, 1)));
+    click(&mut app, &ctx, x(0.25), m);
+    let shift = Modifiers::SHIFT;
+    input(
+        &mut app,
+        &ctx,
+        vec![
+            key(Key::ArrowRight, true, shift),
+            key(Key::ArrowRight, false, shift),
+        ],
+        shift,
+    );
+    assert_eq!(app.profile_range(), Some((id, 1, 2)));
+    drag(&mut app, &ctx, x(0.25), x(0.75));
+    let tree = frame(&mut app, &ctx, 1100., None);
+    assert_eq!(app.profile_range(), Some((id, 1, 4)));
+    let copy = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("New track from profile range"))
+        .and_then(|(_, n)| n.bounds())
+        .ok_or("missing range action")?;
+    click(
+        &mut app,
+        &ctx,
+        pos2(
+            (copy.x0 + copy.x1) as f32 * 0.5,
+            (copy.y0 + copy.y1) as f32 * 0.5,
+        ),
+        m,
+    );
+    let new_id = *app.engine().view.selection.first().ok_or("no range copy")?;
+    assert_ne!(id, new_id);
+    let Geometry::Track { segments } = app.engine().library().get_item(new_id)?.geometry else {
+        return Err("wrong copy type".into());
+    };
+    assert!(
+        matches!(segments.as_slice(), [a,b] if a.times==[10_000,30_000] && b.times==[60_000,70_000])
+    );
+    cmd(&mut app, &ctx, Key::Z);
+    assert!(app.engine().library().get_item(new_id).is_err());
+    assert!(app.engine().library().get_item(id).is_ok());
     Ok(())
 }
