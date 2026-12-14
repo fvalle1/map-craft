@@ -9,6 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 geo.workspace = true
 gpx.workspace = true
 legacy.workspace = true

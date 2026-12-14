@@ -208,3 +208,29 @@ The CLI command runner uses zero-based point indices across segments.
 `item.join` takes an ordered `items` array. Use `track.trim` with `item`,
 `start`, `end` and optional `copy`. Use `track.simplify` with `item` and
 `max_points`. These commands currently support tracks only.
+
+### Mounted USB storage
+
+Start MapCraft with `--device-folder DIR` or enter the mounted folder in
+**File → Receive from device**. Choose the root containing `GPX/` or
+`Garmin/GPX/`. A new volume with just `Garmin/` gets a GPX directory on its
+first send. Choose a file to import into **From device**. Undo removes the
+import from the library and leaves the original file alone.
+
+Select items and choose **File → Send to device** (Shift+⌘E, or Ctrl+Shift+E)
+or drop them onto the Devices entry. The preview shows the point counts
+before and after simplification. You can convert routes to tracks and
+change the default cap of 500 points per track. Options are kept per folder
+for this session. Sending writes a new dated GPX file and keeps existing files.
+
+The same commands are available in the CLI. Replace `ITEM_UUID` with a
+library item ID, and change `device.preview` to `device.send` to write the file.
+
+```sh
+mapcraft-cli command run device.preview --device-folder DIR --args '{"items":["ITEM_UUID"],"max_points":500,"routes_as_tracks":false}'
+mapcraft-cli command run device.receive --device-folder DIR --args '{"file":"walk.gpx"}'
+```
+
+Only mounted GPX folders are supported. Automatic detection, MTP, FIT and
+native eject are unavailable. Wait for the send to complete and eject the
+volume using your operating system.

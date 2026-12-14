@@ -467,3 +467,4 @@ fn smart_list_follows_edits_and_survives_undo_and_redo() -> Result<(), Box<dyn s
     assert!(e.library().add_to_list(list, &[item.id]).is_err());
     Ok(())
 }
+mod devices;
