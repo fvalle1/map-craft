@@ -1,5 +1,5 @@
 # 001 Workspace and routing engine
-Status: review
+Status: done
 Owner: routing agent
 Branch: feat/routing
 Depends on: —
