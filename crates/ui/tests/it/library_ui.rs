@@ -805,3 +805,58 @@ fn keyboard_track_tools_reverse_the_selected_track_and_support_undo() {
     cmd(&mut app, &ctx, Key::Z);
     assert_eq!(geometry(&app), original);
 }
+
+#[test]
+fn hiding_tracks_removes_their_grade_overlay() -> Result<(), Box<dyn std::error::Error>> {
+    let mut engine = Engine::new(Library::open_in_memory()?, Box::new(SystemClock))?;
+    let item = Item::new(
+        "Slope",
+        Geometry::Track {
+            segments: vec![Segment {
+                points: vec![camera().center(), camera().at(vec2(70., 0.))],
+                elevation: vec![Some(120.), Some(420.)],
+                times: vec![],
+            }],
+        },
+        0,
+    );
+    engine.execute(Box::new(PutItems {
+        items: vec![item],
+        list: None,
+        provenance: vec![],
+    }))?;
+    let mut app = desktop(engine);
+    let ctx = context();
+    let control = |app: &mut Desktop, name: &str| -> Result<Pos2, Box<dyn std::error::Error>> {
+        let tree = frame(app, &ctx, 1100., None);
+        let b = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some(name))
+            .and_then(|(_, n)| n.bounds())
+            .ok_or_else(|| format!("{name} unavailable"))?;
+        Ok(pos2((b.x0 + b.x1) as f32 * 0.5, (b.y0 + b.y1) as f32 * 0.5))
+    };
+    let layers = control(&mut app, "Data layers")?;
+    click(&mut app, &ctx, layers, Modifiers::NONE);
+    frame(&mut app, &ctx, 1100., None);
+    for name in ["Hillshade", "Contours", "WGS84 grid", "Steep sections"] {
+        control(&mut app, name)?;
+    }
+    let steep = control(&mut app, "Steep sections")?;
+    click(&mut app, &ctx, steep, Modifiers::NONE);
+    let tree = wait_settled(&mut app, &ctx);
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label().is_some_and(|s| s.contains("Steep ≥")))
+    );
+    let tracks = control(&mut app, "Tracks")?;
+    click(&mut app, &ctx, tracks, Modifiers::NONE);
+    let tree = wait_settled(&mut app, &ctx);
+    assert!(tree.nodes.iter().any(|(_, n)| {
+        n.label()
+            .is_some_and(|s| s.contains("No visible line heights"))
+    }));
+    Ok(())
+}

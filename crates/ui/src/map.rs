@@ -118,6 +118,7 @@ impl Desktop {
         let painter = ui.painter_at(area);
         painter.rect_filled(area, 0., t.canvas);
         self.draw_tiles(ui, area, t);
+        self.paint_terrain(ui, area, t);
         self.data_layer(ui, t, area, &r, double);
         let center = self.camera.center();
         let summary = format!(
@@ -201,7 +202,11 @@ impl Desktop {
             vec![a - vec2(0., 5.), a, b, b - vec2(0., 5.)],
             Stroke::new(t.icon, t.text),
         );
-        let credit = &self.loader.source().attribution;
+        let mut credit = self.loader.source().attribution.clone();
+        if let Some(text) = self.terrain.credit(self.terrain_layers) {
+            credit.push('\n');
+            credit.push_str(&text);
+        }
         let galley = painter.layout(
             credit.clone(),
             t.small.clone(),
@@ -215,7 +220,7 @@ impl Desktop {
         painter.rect_filled(rect, t.corner, t.surface);
         painter.galley(rect.min + vec2(8., 5.), galley, t.text);
         node(ui, r.id.with("scale"), Role::Label, &scale);
-        node(ui, r.id.with("credit"), Role::Label, credit);
+        node(ui, r.id.with("credit"), Role::Label, &credit);
         if self.tiles_settled() && !self.has_map() {
             painter.text(
                 area.center(),
