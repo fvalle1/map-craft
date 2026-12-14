@@ -93,3 +93,16 @@ The track palette stays the same when the window changes theme.
   beside ambiguous controls, and provide keyboard-accessible tooltips.
 - Inspect the [contact sheet](../../assets/icons/preview.svg) at its natural
   size. Each row shows the same drawing at 16, 24 and 48 px on both themes.
+
+## Asset handoff
+
+The [toolbar drawings](../../assets/icons/ui/) inherit the foreground
+colour. Supply the text or accent token when rasterising. The
+[waypoints](../../assets/icons/symbols/) keep their own paints on both
+themes. The [catalogue](../../assets/icons/symbols/symbols.json) resolves
+each ID to a filename relative to the catalogue. Localise the name for
+display and retain the ID across language changes.
+
+When replacing a drawing, update its matching group in the contact
+sheet. Keep the instances at all three sizes. The [export notes](../../assets/brand/README.md)
+describe the macOS files.

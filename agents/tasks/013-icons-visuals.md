@@ -41,3 +41,10 @@ Code. Loading SVGs in egui belongs to task 011.
 - Symbols carry meaning in their shape, not colour alone.
 - Every file is either our own or listed in `ATTRIBUTION.md`.
 - Task 006 has left a UX review comment on the PR.
+
+## Review progress
+
+The [identity guide](../../docs/design/visual-identity.md) was submitted
+first in 5cf5e46. PR #29 includes the app mark, 24 controls, 26 waypoint
+symbols, the searchable catalogue and a [contact sheet](../../assets/icons/preview.svg).
+Awaiting the task 006 UX review comment before marking the PR ready.
