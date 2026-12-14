@@ -36,6 +36,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     // Optional input replay for deterministic desktop reviews.
     let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
     let route = std::env::var_os("MAPCRAFT_SNAPSHOT_ROUTE").is_some();
+    let track_tools = std::env::var_os("MAPCRAFT_SNAPSHOT_TRACK_TOOLS").is_some();
     let mut frames = 0;
     let frame = loop {
         let mut input = egui::RawInput {
@@ -76,12 +77,40 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
                 });
             }
         }
+        if track_tools && (1..=3).contains(&frames) {
+            let pos = egui::pos2(90., 600.);
+            input.events.push(egui::Event::PointerMoved(pos));
+            if frames > 1 {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: frames == 2,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
+        if track_tools && frames == 4 {
+            input.modifiers = egui::Modifiers::SHIFT;
+            for pressed in [true, false] {
+                input.events.push(egui::Event::Key {
+                    key: egui::Key::F10,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
         frames += 1;
         let output = ctx.run(input, |ctx| app.show(ctx));
         for (id, delta) in &output.textures_delta.set {
             renderer.update_texture(&device, &queue, *id, delta)
         }
-        if app.settled() && (!import_dialog || frames >= 5) && (!route || frames >= 9) {
+        if app.settled()
+            && (!track_tools || frames >= 10)
+            && (!import_dialog || frames >= 5)
+            && (!route || frames >= 9)
+        {
             break output;
         }
         if start.elapsed() > Duration::from_secs(90) {

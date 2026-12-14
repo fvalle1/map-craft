@@ -141,6 +141,7 @@ fn offline_snapshot() -> Result<()> {
         "topo",
         "route",
         "route-failed",
+        "track-tools",
     ] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
@@ -175,6 +176,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
         }
+        if mode == "track-tools" {
+            cmd.env("MAPCRAFT_SNAPSHOT_TRACK_TOOLS", "1");
+        }
         let result = cmd.output().unwrap();
         assert!(
             result.status.success(),
@@ -182,6 +186,24 @@ fn offline_snapshot() -> Result<()> {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode == "track-tools" {
+            for label in [
+                "Track tools",
+                "First point",
+                "Last point",
+                "Split point",
+                "Split track",
+                "Trim to range",
+                "New track from range",
+                "Maximum points",
+                "Simplify",
+                "Reverse track",
+                "Cancel",
+            ] {
+                assert!(tree.contains(label), "{tree}");
+            }
+            continue;
+        }
         if mode.starts_with("route") {
             assert!(tree.contains("Route (R) [selected=true]"), "{tree}");
             if mode == "route" {

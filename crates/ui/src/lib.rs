@@ -8,6 +8,7 @@ mod overlay;
 mod routing;
 mod sidebar;
 mod tools;
+mod track_tools;
 use engine::{Engine, Tool};
 use library::Library;
 mod layout;
@@ -50,6 +51,7 @@ pub struct Desktop {
     engine: Engine,
     browser: browser::Browser,
     files: files::Files,
+    track_tools: Option<track_tools::Dialog>,
     edit: Option<(sidebar::Edit, String)>,
     layers: bool,
     vectors: vectors::VectorMaps,
@@ -112,6 +114,7 @@ impl Desktop {
             engine,
             browser,
             files: Default::default(),
+            track_tools: None,
             edit: None,
             layers: false,
             vectors: Default::default(),
@@ -143,8 +146,10 @@ impl Desktop {
         let before = self.layout;
         self.poll_route();
         self.poll_vectors(ctx);
-        self.file_keys(ctx);
-        if !self.files.editing() && !self.vectors.typing {
+        if self.track_tools.is_none() {
+            self.file_keys(ctx);
+        }
+        if self.track_tools.is_none() && !self.files.editing() && !self.vectors.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
@@ -290,6 +295,7 @@ impl Desktop {
             });
         self.dialogs(ctx);
         self.file_dialog(ctx);
+        self.track_dialog(ctx, &t);
         if let Some(message) = &self.notice {
             let mut close = false;
             egui::Window::new("Library notification")
