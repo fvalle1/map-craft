@@ -1,0 +1,337 @@
+use engine::Error;
+use engine::*;
+use geo::Coord;
+use library::{Geometry, Item, ItemId, Library, View};
+use serde_json::json;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Default)]
+struct TestClock(Arc<AtomicI64>);
+impl Clock for TestClock {
+    fn now_ms(&self) -> i64 {
+        self.0.fetch_add(1000, Ordering::Relaxed) + 1_800_000_000_000
+    }
+}
+
+fn engine() -> Engine {
+    Engine::new(
+        Library::open_in_memory().unwrap(),
+        Box::new(TestClock::default()),
+    )
+    .unwrap()
+}
+
+fn wpt(name: &str, i: usize) -> Item {
+    let at = Coord::new(44.0 + i as f64 * 0.01, 7.0).unwrap();
+    Item::new(
+        name,
+        Geometry::Waypoint {
+            at,
+            elevation: None,
+        },
+        1,
+    )
+}
+
+/// Everything a user could observe, in a comparable form.
+fn snapshot(e: &Engine) -> String {
+    let lib = e.library();
+    let mut out = String::new();
+    for view in [View::All, View::Trash, View::Unlisted] {
+        let names: Vec<String> = lib
+            .summaries(view)
+            .unwrap()
+            .iter()
+            .map(|s| format!("{}:{}", s.id.0, s.name))
+            .collect();
+        out += &format!("{view:?}={names:?}\n");
+    }
+    for f in lib.folders().unwrap() {
+        out += &format!("folder {:?}\n", f);
+    }
+    for l in lib.lists().unwrap() {
+        let members: Vec<_> = lib
+            .summaries(View::List(l.id))
+            .unwrap()
+            .iter()
+            .map(|s| s.id.0)
+            .collect();
+        out += &format!("list {} {} {:?} {:?}\n", l.id.0, l.name, l.folder, members);
+    }
+    out
+}
+
+fn seed(e: &mut Engine, n: usize) -> Vec<ItemId> {
+    let items: Vec<Item> = (0..n).map(|i| wpt(&format!("w{i}"), i)).collect();
+    let ids = items.iter().map(|i| i.id).collect();
+    e.execute(Box::new(PutItems {
+        items,
+        list: None,
+        provenance: vec![],
+    }))
+    .unwrap();
+    ids
+}
+
+#[test]
+fn every_menu_command_is_registered_or_reported_as_not_implemented() {
+    let e = engine();
+    let catalogue = e.registry().catalogue();
+    assert!(
+        catalogue
+            .iter()
+            .any(|c| c.id == "library.import_legacy" && c.in_menus),
+        "menus.md was read"
+    );
+    for c in &catalogue {
+        let r = engine().run(&c.id, json!({}));
+        match c.status {
+            CommandStatus::NotImplemented => {
+                assert!(matches!(r, Err(Error::NotImplemented(_))), "{}", c.id)
+            }
+            CommandStatus::Implemented => assert!(
+                !matches!(r, Err(Error::NotImplemented(_) | Error::UnknownCommand(_))),
+                "{}",
+                c.id
+            ),
+        }
+    }
+    assert!(matches!(
+        engine().run("no.such_command", json!({})),
+        Err(Error::UnknownCommand(_))
+    ));
+}
+
+#[test]
+fn bad_arguments_change_nothing() {
+    let mut e = engine();
+    let before = snapshot(&e);
+    assert!(matches!(
+        e.run("library.new_list", json!({"nmae": "typo"})),
+        Err(Error::BadArgs { .. })
+    ));
+    assert!(e.run("library.new_list", json!({"name": "   "})).is_err());
+    assert_eq!(snapshot(&e), before);
+    assert!(!e.can_undo());
+}
+
+#[test]
+fn delete_then_undo_restores_exact_list_positions() {
+    let mut e = engine();
+    let ids = seed(&mut e, 4);
+    let out = e.run("library.new_list", json!({"name": "hikes"})).unwrap();
+    let list = out.created[0].clone();
+    e.run("library.add_to_list", json!({"list": list, "items": ids}))
+        .unwrap();
+    let before = snapshot(&e);
+    e.run("library.delete", json!({"items": [ids[1], ids[2]]}))
+        .unwrap();
+    assert_ne!(snapshot(&e), before);
+    e.run("edit.undo", json!(null)).unwrap();
+    assert_eq!(snapshot(&e), before);
+}
+
+#[test]
+fn random_command_sequences_undo_to_the_start_and_redo_to_the_end() {
+    // Small deterministic generator, so failures reproduce.
+    let mut state = 0x2545_f491_4f6c_dd1du64;
+    let mut next = |n: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % n as u64) as usize
+    };
+    for round in 0..20 {
+        let mut e = engine();
+        let ids = seed(&mut e, 6);
+        let start = snapshot(&e);
+        let mut lists: Vec<String> = Vec::new();
+        let mut folders: Vec<String> = Vec::new();
+        let mut applied = 0;
+        for _ in 0..25 {
+            let pick = |k: usize, next: &mut dyn FnMut(usize) -> usize| -> Vec<ItemId> {
+                (0..k).map(|_| ids[next(ids.len())]).collect()
+            };
+            let r = match next(6) {
+                0 => e.run("library.new_folder", json!({"name": format!("f{round}"), "parent": folders.get(next(folders.len() + 1))})),
+                1 => e.run("library.new_list", json!({"name": "l", "folder": folders.get(next(folders.len() + 1))})),
+                2 if !lists.is_empty() => e.run("library.add_to_list", json!({"list": lists[next(lists.len())], "items": pick(3, &mut next)})),
+                3 if !lists.is_empty() => e.run("library.remove_from_list", json!({"list": lists[next(lists.len())], "items": pick(2, &mut next)})),
+                4 => e.run("library.delete", json!({"items": pick(2, &mut next)})),
+                _ => e.run("item.rename", json!({"item": ids[next(ids.len())], "name": format!("r{}", next(100))})),
+            };
+            if let Ok(o) = &r {
+                applied += 1;
+                if let Some(id) = o.created.first() {
+                    if o.message.starts_with("Created list") {
+                        lists.push(id.clone())
+                    } else {
+                        folders.push(id.clone())
+                    }
+                }
+            }
+        }
+        let end = snapshot(&e);
+        for _ in 0..applied {
+            e.undo().unwrap();
+        }
+        assert_eq!(snapshot(&e), start, "round {round}: undo all");
+        for _ in 0..applied {
+            e.redo().unwrap();
+        }
+        assert_eq!(snapshot(&e), end, "round {round}: redo all");
+    }
+}
+
+#[test]
+fn a_new_command_clears_redo() {
+    let mut e = engine();
+    e.run("library.new_list", json!({"name": "a"})).unwrap();
+    e.undo().unwrap();
+    assert!(e.can_redo());
+    e.run("library.new_list", json!({"name": "b"})).unwrap();
+    assert!(!e.can_redo());
+}
+
+#[test]
+fn undo_history_is_bounded() {
+    let mut e = engine();
+    for i in 0..150 {
+        e.run("library.new_list", json!({"name": format!("l{i}")}))
+            .unwrap();
+    }
+    let mut undone = 0;
+    while e.undo().is_ok() {
+        undone += 1;
+    }
+    assert!(undone < 150 && undone > 0);
+    assert!(
+        !e.library().lists().unwrap().is_empty(),
+        "the oldest commands are no longer undoable"
+    );
+}
+
+#[test]
+fn view_survives_a_restart() {
+    let dir = std::env::temp_dir().join(format!("mapcraft-engine-{}", ItemId::new().0));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("lib.mapcraft");
+    {
+        let mut e = Engine::new(Library::open(&path).unwrap(), Box::new(SystemClock)).unwrap();
+        e.view.camera = Camera {
+            lat: 44.39,
+            lon: 7.55,
+            zoom: 13.0,
+        };
+        e.view.panels.profile = true;
+        e.save_view().unwrap();
+    }
+    let e = Engine::new(Library::open(&path).unwrap(), Box::new(SystemClock)).unwrap();
+    assert_eq!(
+        e.view.camera,
+        Camera {
+            lat: 44.39,
+            lon: 7.55,
+            zoom: 13.0
+        }
+    );
+    assert!(e.view.panels.profile);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+struct Import {
+    items: Vec<Item>,
+    wait_for_cancel: bool,
+    fail: bool,
+}
+impl Task for Import {
+    fn label(&self) -> String {
+        "Importing".into()
+    }
+    fn run(
+        self: Box<Self>,
+        progress: &Progress,
+        cancel: &CancelToken,
+    ) -> Result<Box<dyn Command>, Error> {
+        if self.wait_for_cancel {
+            let start = Instant::now();
+            while !cancel.is_cancelled() && start.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        progress.set(0.5);
+        if self.fail {
+            return Err(Error::Task("file is damaged".into()));
+        }
+        Ok(Box::new(PutItems {
+            items: self.items,
+            list: None,
+            provenance: vec![],
+        }))
+    }
+}
+
+fn wait(e: &mut Engine) -> Vec<(TaskId, Result<Outcome, Error>)> {
+    let start = Instant::now();
+    loop {
+        let done = e.poll();
+        if !done.is_empty() || start.elapsed() > Duration::from_secs(5) {
+            return done;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn a_finished_task_applies_as_one_undoable_step() {
+    let mut e = engine();
+    let before = snapshot(&e);
+    e.spawn(Box::new(Import {
+        items: vec![wpt("a", 0), wpt("b", 1)],
+        wait_for_cancel: false,
+        fail: false,
+    }))
+    .unwrap();
+    let done = wait(&mut e);
+    assert!(done[0].1.is_ok());
+    assert_eq!(e.library().summaries(View::All).unwrap().len(), 2);
+    assert!(matches!(e.tasks()[0].state, TaskState::Done(_)));
+    e.undo().unwrap();
+    assert_eq!(snapshot(&e), before);
+}
+
+#[test]
+fn a_cancelled_task_leaves_the_library_unchanged() {
+    let mut e = engine();
+    let before = snapshot(&e);
+    let id = e
+        .spawn(Box::new(Import {
+            items: vec![wpt("a", 0)],
+            wait_for_cancel: true,
+            fail: false,
+        }))
+        .unwrap();
+    e.cancel(id);
+    let done = wait(&mut e);
+    assert!(matches!(done[0].1, Err(Error::Cancelled)));
+    assert_eq!(snapshot(&e), before);
+    assert_eq!(e.tasks()[0].state, TaskState::Cancelled);
+}
+
+#[test]
+fn a_failed_task_is_reported_not_applied() {
+    let mut e = engine();
+    let before = snapshot(&e);
+    e.spawn(Box::new(Import {
+        items: vec![wpt("a", 0)],
+        wait_for_cancel: false,
+        fail: true,
+    }))
+    .unwrap();
+    let done = wait(&mut e);
+    assert!(done[0].1.is_err());
+    assert!(matches!(e.tasks()[0].state, TaskState::Failed(_)));
+    assert_eq!(snapshot(&e), before);
+}

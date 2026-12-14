@@ -1,0 +1,57 @@
+#![forbid(unsafe_code)]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+//! The MapCraft engine: every change to the library goes through a registered command,
+//! so the UI, `mapcraft-cli`, the command palette and MCP behave identically.
+
+mod commands;
+mod engine;
+mod registry;
+mod state;
+mod tasks;
+
+pub use commands::PutItems;
+pub use engine::{Clock, Engine, SystemClock};
+pub use registry::{CommandInfo, CommandStatus, Registry};
+pub use state::{Camera, Panels, Tool, ViewState};
+pub use tasks::{CancelToken, Progress, Task, TaskId, TaskState, TaskStatus};
+
+use library::Library;
+
+/// One undoable change.
+///
+/// `apply` may run again after `undo` (redo), so anything it generates, such as new ids,
+/// is created once and kept in the command.
+pub trait Command: Send {
+    fn id(&self) -> &'static str;
+    fn apply(&mut self, lib: &Library, now_ms: i64) -> Result<Outcome, Error>;
+    fn undo(&mut self, lib: &Library) -> Result<(), Error>;
+}
+
+/// What a command did, in a form the UI and CLI can show.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+pub struct Outcome {
+    /// Short past-tense description, e.g. "Renamed 1 item" (English; a translation key).
+    pub message: String,
+    /// Ids of anything created, for selection and for CLI output.
+    pub created: Vec<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Library(#[from] library::Error),
+    #[error("unknown command \"{0}\"")]
+    UnknownCommand(String),
+    #[error("\"{0}\" is not implemented yet")]
+    NotImplemented(String),
+    #[error("invalid arguments for \"{id}\": {reason}")]
+    BadArgs { id: String, reason: String },
+    #[error("nothing to undo")]
+    NothingToUndo,
+    #[error("nothing to redo")]
+    NothingToRedo,
+    #[error("the task was cancelled")]
+    Cancelled,
+    #[error("{0}")]
+    Task(String),
+}

@@ -1,0 +1,300 @@
+//! The commands implemented so far. Each one is undoable and can run again after undo.
+
+use crate::{Command, Error, Outcome};
+use library::{Folder, FolderId, Item, ItemId, Library, List, ListId, Membership};
+use serde::Deserialize;
+
+fn outcome(message: impl Into<String>) -> Outcome {
+    Outcome {
+        message: message.into(),
+        created: Vec::new(),
+    }
+}
+
+fn plural(n: usize, one: &str) -> String {
+    if n == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{n} {one}s")
+    }
+}
+
+// ---- library.new_list ------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewList {
+    pub name: String,
+    #[serde(default)]
+    pub folder: Option<FolderId>,
+    #[serde(skip)]
+    created: Option<List>,
+}
+
+impl Command for NewList {
+    fn id(&self) -> &'static str {
+        "library.new_list"
+    }
+    fn apply(&mut self, lib: &Library, _now: i64) -> Result<Outcome, Error> {
+        let list = match &self.created {
+            Some(l) => {
+                lib.put_list(l)?;
+                l.clone()
+            }
+            None => {
+                if self.name.trim().is_empty() {
+                    return Err(Error::BadArgs {
+                        id: self.id().into(),
+                        reason: "a list needs a name".into(),
+                    });
+                }
+                let l = lib.new_list(self.name.trim(), self.folder, None)?;
+                self.created = Some(l.clone());
+                l
+            }
+        };
+        Ok(Outcome {
+            message: format!("Created list \u{201c}{}\u{201d}", list.name),
+            created: vec![list.id.0.to_string()],
+        })
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        if let Some(l) = &self.created {
+            lib.delete_list(l.id)?;
+        }
+        Ok(())
+    }
+}
+
+// ---- library.new_folder ----------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewFolder {
+    pub name: String,
+    #[serde(default)]
+    pub parent: Option<FolderId>,
+    #[serde(skip)]
+    created: Option<Folder>,
+}
+
+impl Command for NewFolder {
+    fn id(&self) -> &'static str {
+        "library.new_folder"
+    }
+    fn apply(&mut self, lib: &Library, _now: i64) -> Result<Outcome, Error> {
+        let folder = match &self.created {
+            Some(f) => {
+                lib.put_folder(f)?;
+                f.clone()
+            }
+            None => {
+                if self.name.trim().is_empty() {
+                    return Err(Error::BadArgs {
+                        id: self.id().into(),
+                        reason: "a folder needs a name".into(),
+                    });
+                }
+                let f = lib.new_folder(self.name.trim(), self.parent)?;
+                self.created = Some(f.clone());
+                f
+            }
+        };
+        Ok(Outcome {
+            message: format!("Created folder \u{201c}{}\u{201d}", folder.name),
+            created: vec![folder.id.0.to_string()],
+        })
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        if let Some(f) = &self.created {
+            lib.delete_folder(f.id)?;
+        }
+        Ok(())
+    }
+}
+
+// ---- library.delete (move to Trash) ----------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Delete {
+    pub items: Vec<ItemId>,
+    /// Only the items that were live when applied, so undo restores exactly those.
+    #[serde(skip)]
+    moved: Vec<ItemId>,
+}
+
+impl Command for Delete {
+    fn id(&self) -> &'static str {
+        "library.delete"
+    }
+    fn apply(&mut self, lib: &Library, now: i64) -> Result<Outcome, Error> {
+        let mut moved = Vec::new();
+        for &id in &self.items {
+            if lib.get_item(id)?.trashed_at.is_none() {
+                moved.push(id);
+            }
+        }
+        lib.trash(&moved, now)?;
+        let n = moved.len();
+        self.moved = moved;
+        Ok(outcome(format!("Moved {} to the Trash", plural(n, "item"))))
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        lib.restore(&self.moved)?;
+        Ok(())
+    }
+}
+
+// ---- library.add_to_list / library.remove_from_list --------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddToList {
+    pub list: ListId,
+    pub items: Vec<ItemId>,
+    #[serde(skip)]
+    added: Vec<ItemId>,
+}
+
+impl Command for AddToList {
+    fn id(&self) -> &'static str {
+        "library.add_to_list"
+    }
+    fn apply(&mut self, lib: &Library, _now: i64) -> Result<Outcome, Error> {
+        let mut added = Vec::new();
+        for &id in &self.items {
+            lib.get_item(id)?;
+            if !lib.memberships(id)?.iter().any(|m| m.list == self.list) {
+                added.push(id);
+            }
+        }
+        lib.add_to_list(self.list, &added)?;
+        let n = added.len();
+        self.added = added;
+        Ok(outcome(format!("Added {} to the list", plural(n, "item"))))
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        lib.remove_from_list(self.list, &self.added)?;
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveFromList {
+    pub list: ListId,
+    pub items: Vec<ItemId>,
+    #[serde(skip)]
+    removed: Vec<(ItemId, Membership)>,
+}
+
+impl Command for RemoveFromList {
+    fn id(&self) -> &'static str {
+        "library.remove_from_list"
+    }
+    fn apply(&mut self, lib: &Library, _now: i64) -> Result<Outcome, Error> {
+        let mut removed = Vec::new();
+        for &id in &self.items {
+            if let Some(m) = lib
+                .memberships(id)?
+                .into_iter()
+                .find(|m| m.list == self.list)
+            {
+                removed.push((id, m));
+            }
+        }
+        let ids: Vec<ItemId> = removed.iter().map(|(id, _)| *id).collect();
+        lib.remove_from_list(self.list, &ids)?;
+        self.removed = removed;
+        Ok(outcome(format!(
+            "Removed {} from the list",
+            plural(ids.len(), "item")
+        )))
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        for (id, m) in &self.removed {
+            lib.set_membership(*id, *m)?;
+        }
+        Ok(())
+    }
+}
+
+// ---- item.rename -----------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rename {
+    pub item: ItemId,
+    pub name: String,
+    #[serde(skip)]
+    before: Option<Item>,
+}
+
+impl Command for Rename {
+    fn id(&self) -> &'static str {
+        "item.rename"
+    }
+    fn apply(&mut self, lib: &Library, now: i64) -> Result<Outcome, Error> {
+        let name = self.name.trim();
+        if name.is_empty() {
+            return Err(Error::BadArgs {
+                id: self.id().into(),
+                reason: "the name cannot be empty".into(),
+            });
+        }
+        let mut item = lib.get_item(self.item)?;
+        if self.before.is_none() {
+            self.before = Some(item.clone());
+        }
+        item.name = name.to_owned();
+        item.modified_at = now;
+        lib.put_item(&item)?;
+        Ok(outcome(format!("Renamed to \u{201c}{name}\u{201d}")))
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        if let Some(before) = &self.before {
+            lib.put_item(before)?;
+        }
+        Ok(())
+    }
+}
+
+// ---- library.put_items (used by imports and background tasks) --------------------------
+
+/// Adds new items, optionally into a list, recording where each came from.
+/// This is what an import produces, applied as one undoable step.
+pub struct PutItems {
+    pub items: Vec<Item>,
+    pub list: Option<ListId>,
+    /// (source, key) per item, for idempotent re-imports; empty if not an import.
+    pub provenance: Vec<(String, String)>,
+}
+
+impl Command for PutItems {
+    fn id(&self) -> &'static str {
+        "library.put_items"
+    }
+    fn apply(&mut self, lib: &Library, now: i64) -> Result<Outcome, Error> {
+        for (i, item) in self.items.iter().enumerate() {
+            lib.put_item(item)?;
+            if let Some((source, key)) = self.provenance.get(i) {
+                lib.record_import(source, key, item.id, now)?;
+            }
+        }
+        if let Some(list) = self.list {
+            let ids: Vec<ItemId> = self.items.iter().map(|i| i.id).collect();
+            lib.add_to_list(list, &ids)?;
+        }
+        Ok(Outcome {
+            message: format!("Added {}", plural(self.items.len(), "item")),
+            created: self.items.iter().map(|i| i.id.0.to_string()).collect(),
+        })
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        for item in &self.items {
+            lib.delete_item(item.id)?; // cascades to geometry, memberships and provenance
+        }
+        Ok(())
+    }
+}
