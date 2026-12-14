@@ -86,7 +86,17 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
 
         if let Some(label) = node.label() {
             let indent = "  ".repeat(depth);
-            report.push_str(&format!("{indent}{:?}  {label}\n", node.role()));
+            report.push_str(&format!("{indent}{:?}  {label}", node.role()));
+            if let Some(selected) = node.is_selected() {
+                report.push_str(&format!(" [selected={selected}]"));
+            }
+            if let Some(toggled) = node.toggled() {
+                report.push_str(&format!(" [toggled={toggled:?}]"));
+            }
+            if let Some(expanded) = node.is_expanded() {
+                report.push_str(&format!(" [expanded={expanded}]"));
+            }
+            report.push('\n');
         } else if matches!(
             node.role(),
             egui::accesskit::Role::Button | egui::accesskit::Role::Image

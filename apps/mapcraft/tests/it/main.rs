@@ -16,6 +16,7 @@ fn rejects_bad_coordinates_without_creating_a_window() {
 // Invented contours, paths and river. Only the tile addresses use real-world coordinates.
 fn generate(root: &Path) {
     use eframe::egui::{Pos2, Rect, vec2};
+    let mut cache = tiles::Cache::new(root.join("mapcraft/tiles"), 64 * 1024 * 1024).unwrap();
     let center = geo::Coord::new(44.39, 7.55).unwrap();
     let camera = ui::Camera::new(center, 13.).unwrap();
     for (tile, rect) in camera.visible(Rect::from_center_size(Pos2::ZERO, vec2(1280., 800.))) {
@@ -61,9 +62,19 @@ fn generate(root: &Path) {
             }
             image::Rgb(rgb)
         });
+        let file = dir.join(format!("{}.png", tile.y));
         image::imageops::resize(&image, 256, 256, image::imageops::FilterType::Triangle)
-            .save(dir.join(format!("{}.png", tile.y)))
+            .save(&file)
             .unwrap();
+        let record = tiles::Record {
+            bytes: fs::read(file).unwrap(),
+            expires: u64::MAX,
+            etag: String::new(),
+            modified: String::new(),
+        };
+        for source in [tiles::Source::streets(), tiles::Source::topo()] {
+            cache.put(source.cache_key(tile).unwrap(), &record).unwrap();
+        }
     }
 }
 
@@ -80,18 +91,28 @@ fn offline_snapshot() {
     synthetic_library(&db);
     let dir = Path::new(&dir);
     fs::create_dir_all(dir).unwrap();
-    for mode in ["light", "dark", "gpx-import"] {
+    for mode in ["light", "dark", "gpx-import", "osm", "topo"] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
         cmd.arg("--library")
             .arg(&db)
-            .arg("--tiles")
-            .arg(&root)
             .args(["--center", "44.39,7.55", "--zoom", "13", "--snapshot"])
-            .arg(&path)
-            .env("MAPCRAFT_TILE_ATTRIBUTION", "MapCraft · Synthetic terrain");
-        if mode == "dark" {
-            cmd.arg("--dark");
+            .arg(&path);
+        let source = match mode {
+            "osm" => Some(tiles::Source::streets()),
+            "topo" => Some(tiles::Source::topo()),
+            _ => None,
+        };
+        if source.is_some() {
+            cmd.args(["--cached-map", mode])
+                .env("XDG_CACHE_HOME", &root);
+        } else {
+            cmd.arg("--tiles")
+                .arg(&root)
+                .env("MAPCRAFT_TILE_ATTRIBUTION", "MapCraft · Synthetic terrain");
+            if mode == "dark" {
+                cmd.arg("--dark");
+            }
         }
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
@@ -120,13 +141,28 @@ fn offline_snapshot() {
             "Upper saddle",
             "Zoom out",
             "Reset north up",
-            "Synthetic terrain",
             "Centre",
-            "Toggle inspector",
-            "Toggle sidebar",
-            "Toggle elevation profile",
+            "Hide inspector [toggled=True]",
+            "Hide sidebar [toggled=True]",
+            "Hide elevation profile [toggled=True]",
+            "Select (V) [selected=true]",
+            "Pan (H) [selected=false]",
         ] {
             assert!(tree.contains(label), "{tree}");
+        }
+        if let Some(source) = source {
+            assert!(tree.contains(&format!("Map, {}.", source.name)), "{tree}");
+            assert!(
+                tree.contains("Label  © OpenStreetMap contributors"),
+                "{tree}"
+            );
+            assert_eq!(tree.contains("OpenTopoMap (CC-BY-SA)"), mode == "topo");
+            assert!(tree.contains("Map loaded"), "{tree}");
+        } else {
+            assert!(
+                tree.contains("Label  MapCraft · Synthetic terrain"),
+                "{tree}"
+            );
         }
         let img = image::open(path).unwrap().to_rgb8();
         assert!(img.pixels().any(|p| p.0 == [99, 178, 205]));
