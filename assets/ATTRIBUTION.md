@@ -66,3 +66,10 @@ Rust informed by the public [format overview](https://imgforge.garmin.allfabox.f
 and observations of a [Freizeitkarte download](https://www.freizeitkarte-osm.de/garmin/en/westeuropa.html).
 The application displays source credits from the installed product. The OSM
 network view uses © OpenStreetMap contributors (ODbL).
+
+## Desktop route planning
+
+The routing graphs in `crates/ui/tests/it/library_ui.rs` and
+`apps/mapcraft/tests/it/main.rs` use invented paths. The `map-route` and
+`map-route-failed` snapshots and AccessKit reports use MapCraft's original
+synthetic terrain. No OSM extract or personal track was used.
