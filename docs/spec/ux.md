@@ -513,7 +513,7 @@ The report names each one and says why.
 **Accept:**
 
 - A dry run on a real library prints counts per type and the list tree.
-- On the user's library, the top-level lists match `main-window.png`: 26 entries under the root.
+- On the user's library, the top-level lists match `main-window.png`: 22 entries under the root. An earlier draft said 26; the screenshot and the importer both show 22.
 - An imported track's distance and ascent fall within 1 % / 5 m of the figures the reference app showed. Example from `main-window-track-menu.png`: 13.6 km, 950 m ascent, 967 m descent.
 - Importing twice adds nothing the second time.
 - The source folder's file hashes are unchanged after import.
