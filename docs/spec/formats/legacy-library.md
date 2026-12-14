@@ -53,7 +53,8 @@ Walking the chain from the end of the header lands exactly on the end of the fil
 | `V` | 2-byte record after the data (`00 01`). Purpose unknown; possibly a version or flags | seen |
 | `E` | 8 zero bytes. Purpose unknown | seen |
 | `X` | End of file. Payload `"EndOfFile\0"` | ✅ |
-| `T`, `R`, … | Track and route records. Not yet observed | — |
+| `T`, `R` | Track and route records. See step 3 and "Confirmed by the importer" below | ✅ |
+| `C` | 30-byte record seen twice in the user's library. Purpose unknown; skipped | seen |
 
 A reader MUST skip record types it doesn't know by using `length`. It MUST stop at `X`, or with an error at a truncated record.
 
@@ -127,12 +128,58 @@ After the common header comes the same record chain as `AllData.gdb` (`u32` leng
   - a `u32` Unix creation time;
   - a `00` byte.
 
-  The first `u32` of the payload is probably the **parent folder index**: −1 for the root, 0 for "New Folder" (child of the root). Folder indices would then be the folders' order in the file. The `u32` values before the time in "New Folder" (`…, 2, 1`) may name its child lists, or hold flags. **Hypothesis:** confirm with a second folder holding a different list.
+  The first `u32` of the payload is probably the **parent folder index**: −1 for the root, 0 for "New Folder" (child of the root). Folder indices would then be the folders' order in the file. The `u32` values before the time in "New Folder" (`…, 2, 1`) may name its child lists, or hold flags. *Superseded:* the importer settled this. The first field is the folder's own id and the parent id follows the name; see "Confirmed by the importer" below.
 - **Smart list "Last Week" = `I` record with list id 2.** After the name: `u32` 3 (list kind?), `u32` 0, `01`, `u32` 1, `u32` 0x0b, then zeros, `u32` 0x01412275 (unknown), `u32` 0. The rule encoding is **not decoded**. It doesn't need to be for import.
 - **Smart-list members are stored ✅:** the file holds ordinary reference records with list id 2 for the route, the track and the waypoint. That's everything created this week. So the importer gets a smart list's **current members** without evaluating its rule, exactly as ux.md §13 requires (a plain list plus a note).
 - **The reference record's last byte is not always 0:** one `R` reference ends in `01`. This may be a per-membership flag; still to find out.
 
-To do: which bytes link a list to its folder; the smart-list rule encoding (optional).
+Settled: a list's folder is recorded in both the list and the folder (see "Confirmed by the importer"). Still optional: the smart-list rule encoding, which the importer doesn't need.
+
+## Confirmed by the importer (task 003, #20)
+
+Building the reader confirmed the structure below. These facts hold on every record in the throwaway library and in the user's real library (212 waypoints, 8 routes, 89 tracks, 22 lists, 404 segment files) unless a count is given.
+
+- **Header.** Both file kinds start with their magic (`MsRcf\0` or `DifGf\0`), then:
+  - a `D` record with a 2-byte body;
+  - an `A` record with 2 bytes, a build tag, a date and a time;
+  - the creating program's name as a C string.
+- **Waypoint times.** The two times sit at fixed offsets from the end of the record: a `01` flag and the first time, ten zero bytes, a `01` flag and the second time, then 15 more bytes. This held on 204 of 212 waypoints; the reader treats the times as optional.
+- **Track `T` record:**
+  - After the time come a `u32` that is always 1 (probably the segment count) and a `u32` block count.
+  - Each block is a `00` byte, a bounding box (max lat, max lon, min lat, min lon), a `u32` point count and the points.
+  - Then come a `u32` total point count and the segment UUID.
+  - Each block's box equals its points' extremes exactly, so the reader checks every block against its box.
+- **Route `R` record.** It holds a name, one byte and a `u32` point count. Each route point then holds:
+  - a name and a `u32` class, which matches the class of the waypoint it refers to;
+  - a country code as a C string, 4 bytes, an `i32` of −1 and 10 more bytes;
+  - a *link list*: a `u32` count, the points, a `00` byte and a bounding box. The last route point has a count of 0 followed by `01`.
+
+  Turn-instruction steps carry point lists of the same shape. Read in file order, all these lists together form the computed path, which is continuous from the first route point to the last.
+- **Folder `F` record** (`FolderData.gfi`):
+  - its own `i32` id (−1 for the root), a name, and its parent's `i32` id (−1 means the root);
+  - a `u32` child count, then one (`u32` kind: 0 list, 1 folder; `i32` id) pair per child;
+  - then a `u32`, a `00` byte, a `u32` time and a `00` byte.
+- **List `I` record.** It holds a `u32` id, a name, a `u32` kind and its parent folder's `i32` id.
+  - Kinds seen: 0 plain, 3 smart, 8 the "unlisted" bucket, and 4 and 5, which are probably the "recently imported" and "recently downloaded" lists.
+  - **A list's folder is recorded twice:** in the list's parent field and in the folder's child list. The two agree.
+- **Track segment files.** Each point is 17 optional fields, and each field is led by its own presence byte.
+  - Field 0 is an `f64` elevation and field 1 a `u32` time.
+  - Field 5 is an `f64`, probably temperature (14.0 seen).
+  - Fields 6 and 7 are one byte each, probably heart rate and cadence.
+  - With this table, every one of the 404 segment files parses exactly to its end.
+- **Unknown records.** Two 30-byte records of type `C` appear in the real library. They are skipped and reported.
+
+### Still open, with the experiment that settles each
+
+| Question | Experiment in the reference app |
+|---|---|
+| Sizes of segment fields 2–4 and 8–16 | Record a track with a device that logs depth, power or other sensors, then diff |
+| Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Split one track into two segments, then diff |
+| Shaping vs via route points; the route's activity | Add a shaping point to a 3-point route, then change its activity; diff after each step |
+| Waypoint elevation and symbol | Set an elevation, then change the symbol; diff after each change |
+| List kinds 4 and 5 | Rename the "recently imported" list, then diff |
+
+Until these are settled, the importer reports the affected data as "not imported yet".
 
 ## Method (how to extend this doc)
 
@@ -152,5 +199,7 @@ Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps do
 ## Sources
 
 - The user's own library files, observed 2026-12-14 (read-only).
+- The importer's findings (task 003, PR #20), checked against the throwaway library and, read-only, the user's library.
+- GPSBabel's `gdb.cc` (GPL-2.0-or-later, compatible under CLAUDE.md rule 5) was read for orientation while building the importer. Nothing was ported, as recorded in `assets/ATTRIBUTION.md`.
 - A throwaway library made by the user for this purpose (`*.bclibrary`, gitignored), step 1 on 2026-12-14.
 - Nothing else.
