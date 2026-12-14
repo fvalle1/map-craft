@@ -187,6 +187,15 @@ impl Desktop {
                 edit = Some(Edit::Folder(None));
             }
         });
+        if let Some(name) = self.device.name() {
+            ui.separator();
+            let response = tree_button(ui, t, &format!("Devices · {name}"), 0, false);
+            if let Some(ids) = response.dnd_release_payload::<Vec<ItemId>>() {
+                self.open_device(true, ids.as_ref().clone());
+            } else if response.clicked() {
+                self.open_device(false, vec![]);
+            }
+        }
         if let Some(edit) = edit {
             self.edit = Some((edit, String::new()));
         }

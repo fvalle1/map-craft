@@ -2,6 +2,7 @@
 //! Shared immediate-mode map shell for native and headless rendering.
 mod browser;
 mod camera;
+mod devices;
 mod files;
 mod icons;
 mod migration;
@@ -54,6 +55,7 @@ pub struct Desktop {
     engine: Engine,
     browser: browser::Browser,
     files: files::Files,
+    device: devices::Device,
     track_tools: Option<track_tools::Dialog>,
     edit: Option<(sidebar::Edit, String)>,
     layers: bool,
@@ -119,6 +121,7 @@ impl Desktop {
             engine,
             browser,
             files: Default::default(),
+            device: Default::default(),
             track_tools: None,
             edit: None,
             layers: false,
@@ -153,7 +156,7 @@ impl Desktop {
         let before = self.layout;
         self.poll_route();
         self.poll_vectors(ctx);
-        if !self.migration.open && self.track_tools.is_none() {
+        if !self.migration.open && self.track_tools.is_none() && !self.device.active() {
             self.file_keys(ctx);
         }
         if !self.dialog_active() && !self.vectors.typing {
@@ -298,6 +301,7 @@ impl Desktop {
             });
         self.dialogs(ctx);
         self.file_dialog(ctx);
+        self.device_dialog(ctx, &t);
         self.track_dialog(ctx, &t);
         self.notification_panel(ctx, &t);
         self.migration_sheet(ctx);

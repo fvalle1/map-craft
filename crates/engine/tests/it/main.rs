@@ -429,3 +429,4 @@ fn reviewed_snapshot_can_skip_lists_and_undo() {
     e.undo().unwrap();
     assert_eq!(snapshot(&e), before);
 }
+mod devices;
