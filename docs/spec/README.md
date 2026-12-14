@@ -30,6 +30,7 @@ This folder is the only source of truth for how MapCraft behaves. Screenshots in
 | `screens/prefs-find.png` | Search radius | ux.md §8 |
 | `screens/prefs-controls.png` | Scroll/zoom and hand-tool controls | ux.md §3, §10 |
 | `screens/prefs-advanced.png` | Cache size, library location, track→route via points | ux.md §2, §10 |
+| `screens/birdseye-download-no-device.png` | Imagery download dialog: asks for a connected, supported device; refuses with none | Not planned (paid vendor service); see ROADMAP "Imagery" note |
 
 New screenshots: add them under `screens/` with a descriptive name and a row here.
 

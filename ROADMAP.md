@@ -16,3 +16,8 @@ The UX source of truth is `docs/spec/ux.md`; section numbers below refer to it. 
 
 - The library formats need more differential observation before the importer can do routes and the folder tree (`formats/legacy-library.md`).
 - Vector OSM rendering vs raster tiles for M1: start with raster tiles (simplest), and move to our own vector renderer in M3 alongside `.img` rendering.
+- **Imagery for devices (later, not scheduled).** The reference app's paid imagery service needs a subscription tied to one device. Connecting a device lets the app check that subscription; it doesn't make the imagery free. MapCraft won't use that service. Possible later features:
+  - show `.jnx` files the user already owns as a local overlay;
+  - export openly licensed aerial imagery (e.g. swisstopo, IGN BD ORTHO, basemap.at, CC BY regional orthophotos) as KMZ Custom Maps, with attribution and the source's rate limits respected.
+
+  Still to check: bulk-download terms for each source, and the official per-device Custom Maps limits.
