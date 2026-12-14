@@ -82,18 +82,7 @@ fn run() -> Result<()> {
         .map(PathBuf::from)
         .or_else(|| home.as_ref().map(|p| p.join(".config")));
     if library.is_none() && output.is_none() {
-        let data = if cfg!(target_os = "macos") {
-            home.as_ref().map(|p| p.join("Library/Application Support"))
-        } else {
-            env::var_os("XDG_DATA_HOME")
-                .or_else(|| env::var_os("LOCALAPPDATA"))
-                .map(PathBuf::from)
-                .or_else(|| home.as_ref().map(|p| p.join(".local/share")))
-        };
-        library = Some(
-            data.ok_or("no library location")?
-                .join("MapCraft/library.mapcraft"),
-        );
+        library = Some(library::default_path()?);
     }
     let storage = env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)

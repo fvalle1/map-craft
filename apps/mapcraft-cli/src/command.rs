@@ -8,7 +8,8 @@ use std::path::Path;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const USAGE: &str = "  mapcraft-cli command list [--json]
-  mapcraft-cli command run <id> --library <file> [--args <json>]
+  mapcraft-cli command run <id> [--library <file>] [--args <json>]
+    Uses the desktop library by default.
     library.import  {\"path\":\"walk.gpx\"}  (optional list UUID)
     library.export  {\"path\":\"out.gpx\"}   (optional list UUID or items array)";
 
@@ -48,9 +49,19 @@ fn run_command(id: &str, rest: &[String]) -> Result<()> {
             other => return Err(format!("unknown option {other}\nUsage\n{USAGE}").into()),
         }
     }
-    let library = library.ok_or("--library <file> is required")?;
-    let mut engine = Engine::new(Library::open(Path::new(library))?, Box::new(SystemClock))?;
+    let mut engine = Engine::new(open_library(library.map(Path::new))?, Box::new(SystemClock))?;
     let outcome = engine.run(id, args)?;
     writeln!(io::stdout().lock(), "{}", serde_json::to_string(&outcome)?)?;
     Ok(())
+}
+
+/// Only the implicit destination may require a new application directory.
+/// Preserve the caller's choice of directory for an explicit path.
+pub(crate) fn open_library(path: Option<&Path>) -> Result<Library> {
+    if let Some(path) = path {
+        return Ok(Library::open(path)?);
+    }
+    let file = library::default_path()?;
+    std::fs::create_dir_all(file.parent().ok_or("invalid library location")?)?;
+    Ok(Library::open(&file)?)
 }

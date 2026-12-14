@@ -1,10 +1,17 @@
 # Desktop map and library
 
-Run `cargo run -p mapcraft -- --library ./walks.mapcraft` to open or create
-a library. Without that flag the native window uses
-`~/Library/Application Support/MapCraft/library.mapcraft` on macOS and the
-platform data directory elsewhere. Camera and panel visibility follow the
-library. An existing library gets a timestamped backup on launch. The newest
+Run `cargo run -p mapcraft` to open or create the same library used by
+`mapcraft-cli command run` and `mapcraft-cli import-legacy`.
+Pass `--library ./walks.mapcraft` to either app to use another file.
+
+| Platform | Default file |
+| --- | --- |
+| macOS | `~/Library/Application Support/MapCraft/library.mapcraft` |
+| Linux | `$XDG_DATA_HOME/MapCraft/library.mapcraft` or `~/.local/share/MapCraft/library.mapcraft` |
+| Windows | `%LOCALAPPDATA%\MapCraft\library.mapcraft` |
+
+Camera and panel visibility follow the library. On launch the desktop app
+makes a timestamped backup of an existing library. The newest
 five are kept in the adjacent `Backups` directory. If the file fails its
 integrity check, the app opens a separate recovery copy of the newest usable
 backup and displays its filename. Open that copy with `--library` next time.
