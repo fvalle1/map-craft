@@ -11,4 +11,5 @@ workspace = true
 [dependencies]
 httpdate = "1"
 image.workspace = true
+render.workspace = true
 ureq = { version = "3", default-features = false, features = ["rustls"] }

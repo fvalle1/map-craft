@@ -11,6 +11,7 @@ use library::Library;
 mod layout;
 mod map;
 mod theme;
+mod vectors;
 pub use camera::Camera;
 pub use layout::{Layout, Panel};
 pub use theme::install_fonts;
@@ -49,6 +50,7 @@ pub struct Desktop {
     files: files::Files,
     edit: Option<(sidebar::Edit, String)>,
     layers: bool,
+    vectors: vectors::VectorMaps,
     previous: Option<Tool>,
     draft: Vec<geo::Coord>,
     map_id: Option<egui::Id>,
@@ -109,6 +111,7 @@ impl Desktop {
             files: Default::default(),
             edit: None,
             layers: false,
+            vectors: Default::default(),
             previous: None,
             draft: Vec::new(),
             map_id: None,
@@ -131,8 +134,9 @@ impl Desktop {
     pub fn show(&mut self, ctx: &egui::Context) {
         let t = Theme::new(ctx.style().visuals.dark_mode);
         let before = self.layout;
+        self.poll_vectors(ctx);
         self.file_keys(ctx);
-        if !self.files.editing() {
+        if !self.files.editing() && !self.vectors.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
