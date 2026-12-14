@@ -1,7 +1,7 @@
 # 016 Click-to-route on the desktop map
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: Codex
+Branch: task/016-click-route (PR #43)
 Depends on: 001, 010, 012 and desktop milestone B (merged)
 Owns: desktop Route tool in `crates/ui/src/routing.rs`, the related hooks in the map, tools, overlays and desktop shell, `--graph` in `apps/mapcraft`, and the corresponding tests and screenshots
 
