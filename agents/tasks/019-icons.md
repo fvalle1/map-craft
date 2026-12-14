@@ -1,5 +1,5 @@
 # 019 Toolbar icons and waypoint symbols
-Status: claimed
+Status: review
 Owner: Codex
 Branch: `task/019-icons` (PR #48)
 Depends on: 011 and 013 (merged)
