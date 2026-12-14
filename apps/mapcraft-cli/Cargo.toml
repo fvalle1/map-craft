@@ -1,0 +1,16 @@
+[package]
+name = "mapcraft-cli"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+geo.workspace = true
+osm.workspace = true
+route.workspace = true
+
+[dev-dependencies]
+miniz_oxide.workspace = true

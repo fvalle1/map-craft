@@ -1,0 +1,57 @@
+#![forbid(unsafe_code)]
+#[path = "../../../../crates/osm/tests/it/fixture.rs"]
+mod fixture;
+use std::{fs, process::Command};
+
+#[test]
+fn build_then_plan_offline() {
+    let dir = std::env::temp_dir().join(format!("mapcraft-cli-it-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let extract = dir.join("test.osm.pbf");
+    let graph = dir.join("regional.graph");
+    fs::write(&extract, fixture::snapshot(true)).unwrap();
+    let cli = || Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"));
+    let build = cli()
+        .args(["route", "build-graph"])
+        .arg(&extract)
+        .arg("-o")
+        .arg(&graph)
+        .output()
+        .unwrap();
+    assert!(build.status.success(), "{build:?}");
+    let plan = |end: &str, json: bool| {
+        let mut cmd = cli();
+        cmd.args(["route", "plan", "--graph"]).arg(&graph).args([
+            "--profile",
+            "hiking",
+            "--via",
+            "0,0",
+            "--via",
+            end,
+        ]);
+        if json {
+            cmd.arg("--json");
+        }
+        cmd.output().unwrap()
+    };
+    let gpx = plan("0,0.002", false);
+    assert!(gpx.status.success());
+    let xml = String::from_utf8(gpx.stdout).unwrap();
+    assert!(xml.contains("<rtept") && xml.contains("Elevation unavailable"));
+    let json = plan("0,0.002", true);
+    assert!(json.status.success());
+    let doc = String::from_utf8(json.stdout).unwrap();
+    assert!(doc.contains(r#""status":"routed""#) && doc.contains(r#""elevation_available":false"#));
+    let failure = plan("1,1", true);
+    assert!(!failure.status.success());
+    assert!(
+        String::from_utf8(failure.stdout)
+            .unwrap()
+            .contains("no path near this point")
+    );
+    let incomplete = plan("1,1", false);
+    assert!(!incomplete.status.success() && incomplete.stdout.is_empty());
+    assert!(!plan("0,0", true).status.success());
+    assert!(!plan("NaN,0", true).status.success());
+    fs::remove_dir_all(dir).unwrap();
+}

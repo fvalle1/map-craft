@@ -1,5 +1,5 @@
 # 001 Workspace and routing engine
-Status: claimed
+Status: review
 Owner: routing agent
 Branch: feat/routing
 Depends on: —
@@ -29,3 +29,11 @@ UI, library, DEM reader (only the trait), `docs/`.
 - ux.md §6/§7 acceptance items that can be checked without the UI.
 - Relation tests: SAC limit, avoid areas, closed paths, loops, local re-routing.
 - A hostile-input sweep for the PBF and graph-file readers.
+
+## Review notes
+
+The offline calculator and both CLI commands are ready for review.
+[Routing notes](../../crates/route/README.md) cover cache construction, profile
+defaults, failure reporting and estimate limits. The CLI uses flat speed until
+a DEM source is connected. Tests use synthetic data, including malformed
+PBF and graph files. The optional real extract check needs `MAPCRAFT_TEST_PBF`.
