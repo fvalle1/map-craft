@@ -56,8 +56,8 @@ The desktop app will be started with `cargo run --release -p mapcraft`, once it 
 MapCraft is developed clean-room. Please follow these rules:
 
 - Do not copy code, icons, images, fonts, map data or wording from the reference app.
-- Do not read GPL, LGPL or AGPL source code.
-- Use only permissively licensed dependencies (MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0, Unicode).
+- Code from other open-source projects may be reused only if its licence is compatible with GPL-3.0-or-later (not GPL-2.0-only), with its copyright notice kept and its source credited in `assets/ATTRIBUTION.md`.
+- Dependencies must have GPL-3.0-compatible licences; pure-Rust crates are preferred.
 - Build behaviour from [`docs/spec/`](docs/spec/). If the spec is missing something, raise it in your pull request.
 
 Work on a branch and open a pull request. Do not merge your own pull request. See [`agents/README.md`](agents/README.md) for how parallel work is divided.

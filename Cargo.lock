@@ -37,6 +37,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "engine"
+version = "0.1.0"
+dependencies = [
+ "geo",
+ "library",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -186,10 +197,13 @@ dependencies = [
 name = "mapcraft-cli"
 version = "0.1.0"
 dependencies = [
+ "engine",
  "geo",
+ "library",
  "miniz_oxide",
  "osm",
  "route",
+ "serde_json",
 ]
 
 [[package]]

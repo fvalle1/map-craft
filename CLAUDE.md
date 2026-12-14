@@ -14,7 +14,18 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. When you d
 2. You MUST NOT disassemble, decompile or read the reference app's executables or frameworks (`Contents/MacOS`, `Contents/Frameworks`). You MUST NOT copy its code, icons, images, fonts, map data (including the bundled basemap `.gmap`) or verbatim UI text into the repo.
 3. What you learn goes into `docs/spec/`, in our own words. A spec says *what* happens, never *how* the reference app implements it. List every source in `docs/spec/README.md` ("Sources").
 4. Design our own UI to meet the spec. Don't reproduce the reference app's icons, artwork, colours or layouts.
-5. You MUST NOT read GPL, LGPL or AGPL source code. Examples: mkgmap, QMapShack, GPXSee, GPSBabel, BRouter, cgpsmapper, `swiftcamp`, `HighCamp` and their forks. Their READMEs and user docs MAY be read for product ideas, which are then recorded in our own words.
+5. **Open-source code.** MapCraft is licensed **GPL-3.0-or-later** (`LICENSE`). These rules protect that licence. They are separate from the rules about the reference app (1–4), which stay as they are.
+   - You MAY read, port and reuse code under licences compatible with GPL-3.0-or-later:
+     - GPL-3.0-only, GPL-3.0-or-later and GPL-2.0-or-later;
+     - LGPL-2.1+/3.0 and AGPL-3.0;
+     - MPL-2.0 and Apache-2.0;
+     - MIT, BSD, ISC, Zlib and Unicode.
+
+     Examples of projects worth studying: QMapShack, GPXSee, GPSBabel, `swiftcamp`, `HighCamp`.
+   - You MUST check each project's exact licence, from its LICENSE file and file headers, **before** reading its code. Code under incompatible licences MUST NOT be copied or ported: **GPL-2.0-only**, CDDL, EPL-1.0, proprietary or unlicensed code. If unsure, ask in your PR first.
+   - Ported or copied code keeps its original copyright and licence notice in the file header. It gets a line in `assets/ATTRIBUTION.md` (project, URL, licence, files, what changed), and the PR says so.
+   - Code that is **GPL-3.0-only** (e.g. GPXSee) makes the combined program distributable under GPLv3 only. That is acceptable, but say so in the PR.
+   - Ideas and behaviour may always be learned from READMEs and user docs, whatever the licence.
 6. **File formats:** we MAY implement the reference app's file formats for interoperability. They are documented from public schemas and from our own observation of the user's files, in `docs/spec/formats/`, each with its sources. The `.img`/`.gmap` reader follows `docs/spec/formats/img-format.md`. The library importer follows `docs/spec/formats/legacy-library.md`.
 7. **Trademarks:** crate names, command ids and general UI MUST NOT use "Garmin", "BaseCamp" or other companies' product names; use `legacy` in code. There are two exceptions. User-visible text MAY name the reference app where it identifies an **import source** (e.g. "Import from Garmin BaseCamp library…"). File formats MAY be named by extension (".gmap", ".img", ".fit").
 8. Every asset and fixture MUST be our own work or openly licensed, with provenance recorded in `assets/ATTRIBUTION.md`. OSM-derived data needs ODbL attribution.
@@ -85,7 +96,8 @@ Nothing below L4 depends on egui, eframe, winit or rfd. Panels change state only
 - Crate roots carry `#![forbid(unsafe_code)]`. The exceptions are modules listed here, each `unsafe` block with a `// SAFETY:` comment. (None yet. Likely candidate: a macOS-only module that calls Apple frameworks through `objc2`.)
 - Dates and times use `chrono`; don't hand-roll calendar or UTC math. Geodesy goes in `geo`, not inline.
 - Fix what a lint reports. Don't silence it with `allow` or a lint-config edit. Crates use `[lints] workspace = true`.
-- Dependencies SHOULD be permissively licensed (MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0, Unicode). No GPL-family crates. Note a new dependency's licence in the change that adds it.
+- Dependencies MUST have a licence compatible with GPL-3.0-or-later (see Clean room, rule 5). Pure-Rust crates are preferred over C libraries. Note a new dependency's licence in the change that adds it.
+- Every crate sets `license.workspace = true`.
 - Colours, sizes and fonts come from theme tokens.
 - The UI works fully by keyboard, using egui focus (`request_focus`). Controls expose accessible names. Colour is never the only signal.
 - Keep secrets, personal paths and personal data out of code, logs and fixtures.
