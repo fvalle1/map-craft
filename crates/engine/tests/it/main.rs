@@ -403,3 +403,4 @@ fn legacy_import_of_a_missing_folder_changes_nothing() {
 }
 
 mod exchange;
+mod tracks;
