@@ -117,3 +117,21 @@ with built-in styles. Packed IMG files, extended objects, routing labels, custom
 TYP styles and encrypted products are unsupported. Some trails, features or
 names may be missing or styled differently. The map is independent of the
 routing graph. No source map is copied into the library.
+
+### Track tools
+
+Select a track in the library and press **Shift+F10**, or choose **Track tools**
+from its context menu. Enter point numbers starting at one. Both endpoints
+are included when you trim or copy a range. A split keeps the chosen point in
+both halves. Simplification keeps the endpoints of every segment. Reversing
+also reverses timestamps, so recorded times stay attached to their points.
+
+Select several tracks and press **⌘J** (Ctrl+J on Linux and Windows) to create a
+joined track in selection order. The originals stay in the library. Each edit
+is one undo step.
+
+The CLI command runner uses zero-based point indices across segments.
+`item.reverse` takes `item`, `item.split` takes `item` and `point`, and
+`item.join` takes an ordered `items` array. Use `track.trim` with `item`,
+`start`, `end` and optional `copy`. Use `track.simplify` with `item` and
+`max_points`. These commands currently support tracks only.

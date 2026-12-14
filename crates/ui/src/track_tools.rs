@@ -44,8 +44,9 @@ impl Desktop {
         if join {
             if ids.len() < 2 {
                 self.notify("Select at least two tracks to join".into());
-            } else {
-                self.run("item.join", json!({"items":ids}));
+            } else if let Err(message) = self.submit_track_change("item.join", json!({"items":ids}))
+            {
+                self.notify(message);
             }
             return;
         }
@@ -76,6 +77,24 @@ impl Desktop {
             error: None,
             focus: true,
         });
+    }
+
+    pub(super) fn submit_track_change(
+        &mut self,
+        id: &str,
+        args: serde_json::Value,
+    ) -> Result<(), String> {
+        let outcome = self.engine.run(id, args).map_err(|e| e.to_string())?;
+        self.refresh();
+        if let Some(new) = outcome.created.into_iter().next()
+            && let Ok(id) = serde_json::from_value::<ItemId>(serde_json::Value::String(new))
+            && self.browser.row(id).is_some()
+        {
+            self.select(id, false, false);
+            self.browser.reveal = Some(id);
+        }
+        self.notify(outcome.message);
+        Ok(())
     }
 
     pub(super) fn track_dialog(&mut self, ctx: &egui::Context, t: &Theme) {
@@ -133,13 +152,9 @@ impl Desktop {
             return;
         }
         if let Some((id, args)) = action {
-            match self.engine.run(id, args) {
-                Ok(outcome) => {
-                    self.notify(outcome.message);
-                    self.refresh();
-                    return;
-                }
-                Err(error) => d.error = Some(error.to_string()),
+            match self.submit_track_change(id, args) {
+                Ok(()) => return,
+                Err(error) => d.error = Some(error),
             }
         }
         self.track_tools = Some(d);
