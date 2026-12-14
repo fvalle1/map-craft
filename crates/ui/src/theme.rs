@@ -15,6 +15,11 @@ pub(crate) struct Theme {
     pub accent: Color32,
     pub tint: Color32,
     pub needle: Color32,
+    pub route: Color32,
+    pub track: Color32,
+    pub pin: Color32,
+    pub path_width: f32,
+    pub hit_radius: f32,
     pub title: FontId,
     pub body: FontId,
     pub small: FontId,
@@ -34,6 +39,11 @@ impl Theme {
         };
         Self {
             raster: Color32::WHITE,
+            route: Color32::from_rgb(115, 61, 150),
+            track: Color32::from_rgb(0, 105, 91),
+            pin: Color32::from_rgb(171, 44, 66),
+            path_width: 3.,
+            hit_radius: 9.,
             hairline: 1.,
             bold: 2.,
             icon: 1.5,

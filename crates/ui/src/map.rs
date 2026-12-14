@@ -18,14 +18,22 @@ impl Desktop {
             )
         });
         let max = self.loader.source().max_zoom;
-        let space = ui.input(|s| s.key_down(Key::Space));
-        let zoom_box = self.zoom_box && !space;
+        self.map_id = Some(r.id);
+        let zoom_box = self.tool() == engine::Tool::Zoom;
         let hovered = r.hovered();
         let pointer = r.interact_pointer_pos().or_else(|| r.hover_pos());
+        // A fast click on a different item isn't a double-click on the map.
+        let double = r.double_clicked()
+            && pointer
+                .zip(self.last_map_click)
+                .is_some_and(|(a, b)| a.distance(b) < t.hit_radius);
+        if r.clicked() {
+            self.last_map_click = pointer;
+        }
         if r.clicked() || r.drag_started() {
             r.request_focus()
         }
-        if r.has_focus() || ui.memory(|m| m.focused().is_none()) {
+        if self.edit.is_none() && (r.has_focus() || ui.memory(|m| m.focused().is_none())) {
             let movement = ui.input(|s| {
                 let pressed = |k| i32::from(s.key_pressed(k));
                 vec2(
@@ -37,31 +45,32 @@ impl Desktop {
                 self.camera.pan(movement * 80.)
             }
         }
-        let zoom = ui.input(|s| {
-            i32::from(s.key_pressed(Key::Plus) || s.key_pressed(Key::Equals))
-                - i32::from(s.key_pressed(Key::Minus))
-        });
-        self.camera.zoom_at(zoom as f64, Vec2::ZERO, max);
-        let turn = ui.input(|s| {
-            let keys = i32::from(s.key_pressed(Key::CloseBracket))
-                - i32::from(s.key_pressed(Key::OpenBracket));
-            let twist = if hovered {
-                s.multi_touch().map_or(0., |m| m.rotation_delta)
-            } else {
-                0.
-            };
-            keys as f32 * std::f32::consts::FRAC_PI_8 + twist
-        });
-        self.camera.turn(turn);
-        if ui.input(|s| s.key_pressed(Key::N)) {
-            self.camera.north_up()
+        if self.edit.is_none() {
+            let zoom = ui.input(|s| {
+                i32::from(s.key_pressed(Key::Plus) || s.key_pressed(Key::Equals))
+                    - i32::from(s.key_pressed(Key::Minus))
+            });
+            self.camera.zoom_at(zoom as f64, Vec2::ZERO, max);
+            let turn = ui.input(|s| {
+                let keys = i32::from(s.key_pressed(Key::CloseBracket))
+                    - i32::from(s.key_pressed(Key::OpenBracket));
+                let twist = if hovered {
+                    s.multi_touch().map_or(0., |m| m.rotation_delta)
+                } else {
+                    0.
+                };
+                keys as f32 * std::f32::consts::FRAC_PI_8 + twist
+            });
+            self.camera.turn(turn);
+            if ui.input(|s| s.key_pressed(Key::N)) {
+                self.camera.north_up()
+            }
         }
-
         if hovered {
             let (scroll, pinch, alt) =
                 ui.input(|i| (i.raw_scroll_delta.y, i.zoom_delta(), i.modifiers.alt));
             let direction = if self.layout.reverse_scroll { -1. } else { 1. };
-            let dz = if r.double_clicked() {
+            let dz = if double {
                 if alt { -1. } else { 1. }
             } else if pinch != 1. {
                 pinch.log2()
@@ -91,25 +100,27 @@ impl Desktop {
                 self.camera.pan(area.center() - rect.center());
                 self.camera
                     .zoom_at(f64::from(scale.log2()), Vec2::ZERO, max);
-                self.zoom_box = false;
+                self.activate(engine::Tool::Select);
             }
             self.drag_start = None;
         }
         self.cursor = r.hover_pos().map(|p| self.camera.at(p - area.center()));
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, 0., t.canvas);
+        self.draw_tiles(ui, area, t);
+        self.data_layer(ui, t, area, &r, double);
         let center = self.camera.center();
         let summary = format!(
-            "Map, {}. Centre {:.5}, {:.5}. Zoom {:.1}. North at {:.0} degrees. No items selected.",
+            "Map, {}. Centre {:.5}, {:.5}. Zoom {:.1}. North at {:.0} degrees. {} items selected.",
             self.loader.source().name,
             center.lat(),
             center.lon(),
             self.camera.zoom(),
-            self.camera.rotation().angle().to_degrees().rem_euclid(360.)
+            self.camera.rotation().angle().to_degrees().rem_euclid(360.),
+            self.engine.view.selection.len()
         );
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &summary));
         node(ui, r.id, Role::Image, &summary);
-        let painter = ui.painter_at(area);
-        painter.rect_filled(area, 0., t.canvas);
-        self.draw_tiles(ui, area, t);
         if r.has_focus() {
             painter.rect_stroke(area, 0., Stroke::new(t.bold, t.accent), StrokeKind::Inside);
         }
@@ -123,13 +134,19 @@ impl Desktop {
             );
         }
         if hovered {
-            ui.ctx().set_cursor_icon(if zoom_box {
-                egui::CursorIcon::Crosshair
-            } else if r.dragged() {
-                egui::CursorIcon::Grabbing
-            } else {
-                egui::CursorIcon::Grab
-            })
+            ui.ctx().set_cursor_icon(
+                if !matches!(self.tool(), engine::Tool::Pan | engine::Tool::Select) {
+                    egui::CursorIcon::Crosshair
+                } else if r.dragged() {
+                    egui::CursorIcon::Grabbing
+                } else {
+                    if self.tool() == engine::Tool::Pan {
+                        egui::CursorIcon::Grab
+                    } else {
+                        egui::CursorIcon::Default
+                    }
+                },
+            )
         }
         let size = Vec2::splat(t.control);
         let top = area.right_top() + vec2(-t.gap - t.control, t.gap);

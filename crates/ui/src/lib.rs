@@ -1,6 +1,12 @@
 #![forbid(unsafe_code)]
 //! Shared immediate-mode map shell for native and headless rendering.
+mod browser;
 mod camera;
+mod overlay;
+mod sidebar;
+mod tools;
+use engine::{Engine, Tool};
+use library::Library;
 mod layout;
 mod map;
 mod theme;
@@ -35,7 +41,15 @@ pub struct Desktop {
     unavailable: usize,
     ready: usize,
     error: Option<String>,
-    zoom_box: bool,
+    engine: Engine,
+    browser: browser::Browser,
+    edit: Option<(sidebar::Edit, String)>,
+    layers: bool,
+    previous: Option<Tool>,
+    draft: Vec<geo::Coord>,
+    map_id: Option<egui::Id>,
+    last_map_click: Option<Pos2>,
+    notice: Option<String>,
     drag_start: Option<Pos2>,
 }
 impl Desktop {
@@ -45,7 +59,30 @@ impl Desktop {
         cache: Option<Cache>,
         settings: Option<PathBuf>,
     ) -> io::Result<Self> {
-        let layout = settings.as_deref().map(Layout::load).unwrap_or_default();
+        let lib = Library::open_in_memory().map_err(io::Error::other)?;
+        let engine = Engine::new(lib, Box::new(engine::SystemClock)).map_err(io::Error::other)?;
+        Self::with_engine(engine, camera, source, cache, settings)
+    }
+    pub fn with_engine(
+        engine: Engine,
+        camera: Camera,
+        source: Source,
+        cache: Option<Cache>,
+        settings: Option<PathBuf>,
+    ) -> io::Result<Self> {
+        let browser = browser::Browser::new(&engine).map_err(io::Error::other)?;
+        let mut layout = settings.as_deref().map(Layout::load).unwrap_or_default();
+        if settings.is_some()
+            && engine
+                .library()
+                .setting("view")
+                .map_err(io::Error::other)?
+                .is_some()
+        {
+            layout.sidebar = engine.view.panels.sidebar;
+            layout.inspector = engine.view.panels.inspector;
+            layout.profile = engine.view.panels.profile;
+        }
         let disk = Arc::new(Mutex::new(cache));
         let loader = Loader::new(source, disk.clone())?;
         let mut camera = camera;
@@ -63,9 +100,20 @@ impl Desktop {
             unavailable: 0,
             ready: 0,
             error: None,
-            zoom_box: false,
+            engine,
+            browser,
+            edit: None,
+            layers: false,
+            previous: None,
+            draft: Vec::new(),
+            map_id: None,
+            last_map_click: None,
+            notice: None,
             drag_start: None,
         })
+    }
+    pub fn notify(&mut self, message: String) {
+        self.notice = Some(message);
     }
     pub fn settled(&self) -> bool {
         self.visible > 0
@@ -78,6 +126,16 @@ impl Desktop {
     pub fn show(&mut self, ctx: &egui::Context) {
         let t = Theme::new(ctx.style().visuals.dark_mode);
         let before = self.layout;
+        self.shortcuts(ctx);
+        for (_, outcome) in self.engine.poll() {
+            match outcome {
+                Ok(o) => {
+                    self.notify(o.message);
+                    self.refresh();
+                }
+                Err(e) => self.notify(e.to_string()),
+            }
+        }
         ctx.input(|i| {
             if i.modifiers.command && i.modifiers.alt {
                 for (key, p) in [
@@ -90,13 +148,6 @@ impl Desktop {
                     }
                 }
             }
-            if i.key_pressed(Key::Z) && i.modifiers.is_none() {
-                self.zoom_box = true
-            }
-            if i.key_pressed(Key::H) || i.key_pressed(Key::Escape) {
-                self.zoom_box = false;
-                self.drag_start = None
-            }
         });
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.surface))
@@ -104,7 +155,7 @@ impl Desktop {
                 let full = ui.max_rect();
                 let top = full.top() + t.bar;
                 let bottom = full.bottom() - t.status;
-                let width = t.side.min(full.width() * 0.22);
+                let width = t.side.min(full.width() * 0.24);
                 let left = full.left() + if self.layout.sidebar { width } else { 0. };
                 let right = full.right() - if self.layout.inspector { width } else { 0. };
                 let base = bottom
@@ -123,22 +174,7 @@ impl Desktop {
                     };
                     let sidebar =
                         |y1, y2| Rect::from_min_max(pos2(full.left(), y1), pos2(left, y2));
-                    pane(
-                        ui,
-                        &t,
-                        sidebar(top, middle),
-                        "Collections",
-                        "No collections",
-                        &mut self.layout.collections,
-                    );
-                    pane(
-                        ui,
-                        &t,
-                        sidebar(middle, bottom),
-                        "Items",
-                        "No items",
-                        &mut self.layout.items,
-                    );
+                    self.sidebar(ui, &t, sidebar(top, middle), sidebar(middle, bottom));
                 }
                 let map = Rect::from_min_max(pos2(left, top), pos2(right, base));
                 self.map(ui, &t, map);
@@ -158,7 +194,26 @@ impl Desktop {
                         &t,
                         Rect::from_min_max(pos2(right, top), pos2(full.right(), bottom)),
                         "Inspector",
-                        "Nothing selected",
+                        &self
+                            .engine
+                            .view
+                            .selection
+                            .first()
+                            .and_then(|id| self.browser.row(*id))
+                            .map_or_else(
+                                || "Nothing selected".into(),
+                                |r| {
+                                    if self.engine.view.selection.len() > 1 {
+                                        format!("{} selected", self.engine.view.selection.len())
+                                    } else {
+                                        format!(
+                                            "{}\n{}",
+                                            r.item.name.chars().take(24).collect::<String>(),
+                                            r.item.kind().as_str()
+                                        )
+                                    }
+                                },
+                            ),
                         &mut self.layout.inspector,
                     )
                 }
@@ -206,6 +261,33 @@ impl Desktop {
                     &format!("{pos}. {summary}"),
                 );
             });
+        self.dialogs(ctx);
+        if let Some(message) = &self.notice {
+            let mut close = false;
+            egui::Window::new("Library notification")
+                .anchor(Align2::CENTER_TOP, vec2(0., t.bar + t.gap))
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    ui.set_max_width(360.);
+                    ui.label(message);
+                    close = ui.button("Dismiss").clicked();
+                });
+            if close {
+                self.notice = None;
+            }
+        }
+        let center = self.camera.center();
+        self.engine.view.camera = engine::Camera {
+            lat: center.lat(),
+            lon: center.lon(),
+            zoom: self.camera.zoom(),
+        };
+        self.engine.view.panels = engine::Panels {
+            sidebar: self.layout.sidebar,
+            profile: self.layout.profile,
+            inspector: self.layout.inspector,
+        };
         if before != self.layout
             && let Some(path) = &self.settings
             && self.layout.save(path).is_err()
@@ -226,7 +308,7 @@ impl Desktop {
             full.top() + t.bar - 1.,
             Stroke::new(t.hairline, t.line),
         );
-        if full.width() > 960. {
+        if full.width() >= 1220. {
             let origin = pos2(x, y + t.control / 2.);
             painter.line(
                 vec![
@@ -253,16 +335,44 @@ impl Desktop {
             x += w + 4.;
             r
         };
-        if button(ui, t, rect(54.), "Pan", "Pan map (H)", !self.zoom_box).clicked() {
-            self.zoom_box = false
+        let compact = full.width() < 1070.;
+        let tools = tools::TOOLS;
+        for (key, tool, name) in tools {
+            let letter = key.name();
+            let label = if compact { letter } else { name };
+            let w = if compact {
+                30.
+            } else {
+                (name.len() as f32) * 7. + 16.
+            };
+            let response = button(
+                ui,
+                t,
+                rect(w),
+                label,
+                &format!("{name} ({letter})"),
+                self.tool() == tool,
+            );
+            if response.clicked() {
+                self.activate(tool);
+            }
         }
-        if button(ui, t, rect(84.), "Zoom box", "Zoom box (Z)", self.zoom_box).clicked() {
-            self.zoom_box = true
+        if button(
+            ui,
+            t,
+            rect(if compact { 36. } else { 66. }),
+            if compact { "☰" } else { "Layers" },
+            "Data layers",
+            self.layers,
+        )
+        .clicked()
+        {
+            self.layers = !self.layers;
         }
         let source = self.loader.source();
         if source.offline() {
             ui.painter().text(
-                rect(110.).center(),
+                rect(if compact { 84. } else { 110. }).center(),
                 Align2::CENTER_CENTER,
                 &source.name,
                 t.body.clone(),
@@ -270,8 +380,21 @@ impl Desktop {
             );
         } else {
             let streets = source.name == "OpenStreetMap";
-            let title = format!("{}  ⇄", source.name);
-            if button(ui, t, rect(158.), &title, "Switch base map", false).clicked() {
+            let title = if compact {
+                "Base map".into()
+            } else {
+                format!("{}  ⇄", source.name)
+            };
+            if button(
+                ui,
+                t,
+                rect(if compact { 83. } else { 158. }),
+                &title,
+                "Switch base map",
+                false,
+            )
+            .clicked()
+            {
                 let next = if streets {
                     Source::topo()
                 } else {
@@ -335,6 +458,11 @@ impl Desktop {
 }
 
 impl eframe::App for Desktop {
+    fn on_exit(&mut self) {
+        if let Err(e) = self.engine.save_view() {
+            eprintln!("Could not save view. {e}");
+        }
+    }
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.show(ctx)
     }
@@ -440,15 +568,17 @@ fn pane(ui: &Ui, t: &Theme, rect: Rect, name: &str, empty: &str, open: &mut bool
             head.bottom(),
             Stroke::new(t.hairline, t.line),
         );
-        let center = rect.center() + vec2(0., t.control * 0.5);
-        paint.text(
-            center,
-            Align2::CENTER_CENTER,
-            empty,
-            t.body.clone(),
-            t.muted,
-        );
-        node(ui, r.id.with("empty"), Role::Label, empty);
+        if !empty.is_empty() {
+            let center = rect.center() + vec2(0., t.control * 0.5);
+            paint.text(
+                center,
+                Align2::CENTER_CENTER,
+                empty,
+                t.body.clone(),
+                t.muted,
+            );
+            node(ui, r.id.with("empty"), Role::Label, empty);
+        }
     }
     if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
         *open = !*open

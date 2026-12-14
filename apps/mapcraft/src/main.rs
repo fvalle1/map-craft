@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 mod snapshot;
+mod storage;
 
 use eframe::egui;
 use geo::Coord;
@@ -13,7 +14,7 @@ use tiles::{Cache, Source};
 use ui::{Camera, Desktop, install_fonts};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--tiles <XYZ directory>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
+const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--library <path>] [--tiles <XYZ directory>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
 
 fn main() -> ExitCode {
     match run() {
@@ -26,8 +27,9 @@ fn main() -> ExitCode {
 }
 fn run() -> Result<()> {
     let mut args = env::args_os().skip(1);
-    let mut center = String::from("44.39,7.55");
-    let mut zoom = 13.;
+    let mut center = None;
+    let mut zoom = None;
+    let mut library = None;
     let mut local = None;
     let mut output = None;
     let mut dark = false;
@@ -35,9 +37,12 @@ fn run() -> Result<()> {
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--center") => {
-                center = args.next().ok_or(USAGE)?.into_string().map_err(|_| USAGE)?
+                center = Some(args.next().ok_or(USAGE)?.into_string().map_err(|_| USAGE)?)
             }
-            Some("--zoom") => zoom = args.next().ok_or(USAGE)?.to_str().ok_or(USAGE)?.parse()?,
+            Some("--zoom") => {
+                zoom = Some(args.next().ok_or(USAGE)?.to_str().ok_or(USAGE)?.parse()?)
+            }
+            Some("--library") => library = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--tiles") => local = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--snapshot") => output = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--dark") => dark = true,
@@ -51,16 +56,35 @@ fn run() -> Result<()> {
             _ => return Err(USAGE.into()),
         }
     }
-    let (lat, lon) = center.split_once(',').ok_or(USAGE)?;
-    let center =
-        Coord::new(lat.trim().parse()?, lon.trim().parse()?).ok_or("invalid WGS84 position")?;
-    let camera = Camera::new(center, zoom).ok_or("zoom must be between 0 and 22")?;
+    let center = if let Some(position) = center {
+        let (lat, lon) = position.split_once(',').ok_or(USAGE)?;
+        Some(Coord::new(lat.trim().parse()?, lon.trim().parse()?).ok_or("invalid WGS84 position")?)
+    } else {
+        None
+    };
+    if zoom.is_some_and(|z| !(0.0..=22.0).contains(&z)) {
+        return Err("invalid zoom".into());
+    }
     let home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from);
     let config = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| home.as_ref().map(|p| p.join(".config")));
+    if library.is_none() && output.is_none() {
+        let data = if cfg!(target_os = "macos") {
+            home.as_ref().map(|p| p.join("Library/Application Support"))
+        } else {
+            env::var_os("XDG_DATA_HOME")
+                .or_else(|| env::var_os("LOCALAPPDATA"))
+                .map(PathBuf::from)
+                .or_else(|| home.as_ref().map(|p| p.join(".local/share")))
+        };
+        library = Some(
+            data.ok_or("no library location")?
+                .join("MapCraft/library.mapcraft"),
+        );
+    }
     let storage = env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| home.map(|p| p.join(".cache")));
@@ -101,7 +125,16 @@ fn run() -> Result<()> {
     let settings = config
         .filter(|_| output.is_none())
         .map(|p| p.join("mapcraft/layout"));
-    let app = Desktop::new(camera, source, cache, settings)?;
+    let (engine, notice) = storage::open(library.as_deref(), output.is_some())?;
+    let saved = engine.view.camera;
+    let center = center
+        .or_else(|| Coord::new(saved.lat, saved.lon))
+        .ok_or("invalid saved centre")?;
+    let camera = Camera::new(center, zoom.unwrap_or(saved.zoom)).ok_or("invalid saved zoom")?;
+    let mut app = Desktop::with_engine(engine, camera, source, cache, settings)?;
+    if let Some(message) = notice {
+        app.notify(message);
+    }
     if let Some(output) = output {
         return snapshot::save(app, &output, dark);
     }

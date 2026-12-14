@@ -29,7 +29,18 @@ impl Camera {
     pub fn zoom(self) -> f64 {
         self.zoom
     }
-    fn world(self) -> f64 {
+    pub fn offset(self, point: Coord) -> Vec2 {
+        let (_, cy) = self.center.mercator();
+        let (_, y) = point.mercator();
+        let x = self.center.delta_lon(point) * self.world() / 360.;
+        self.rotation()
+            * eframe::egui::vec2(
+                x as f32,
+                ((cy - y) * self.world() / (2. * HALF_WORLD)) as f32,
+            )
+    }
+
+    pub(super) fn world(self) -> f64 {
         TILE * self.zoom.exp2()
     }
     pub fn turn(&mut self, delta: f32) {
