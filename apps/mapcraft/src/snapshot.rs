@@ -37,6 +37,12 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
     let route = std::env::var_os("MAPCRAFT_SNAPSHOT_ROUTE").is_some();
     let profile = std::env::var_os("MAPCRAFT_SNAPSHOT_PROFILE").is_some();
+    let notifications = std::env::var_os("MAPCRAFT_SNAPSHOT_NOTICES").is_some();
+    if notifications {
+        app.notify("Imported 2 waypoints, 1 route and 1 track.".into());
+        app.notify("Exported 2 waypoints to GPX.".into());
+        app.show_notifications();
+    }
     let mut frames = 0;
     let frame = loop {
         let mut input = egui::RawInput {
@@ -104,6 +110,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             && (!import_dialog || frames >= 5)
             && (!route || frames >= 9)
             && (!profile || frames >= 10)
+            && (!notifications || frames >= 5)
         {
             break output;
         }

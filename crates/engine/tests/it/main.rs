@@ -403,3 +403,28 @@ fn legacy_import_of_a_missing_folder_changes_nothing() {
 }
 
 mod exchange;
+
+#[test]
+fn reviewed_snapshot_can_skip_lists_and_undo() {
+    let mut e = engine();
+    let before = snapshot(&e);
+    let task = ReviewedImport {
+        data: legacy_data(),
+        keep_lists: false,
+    };
+    e.spawn(Box::new(task)).unwrap();
+    let start = Instant::now();
+    loop {
+        if let Some((_, outcome)) = e.poll().pop() {
+            outcome.unwrap();
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(8));
+        std::thread::yield_now();
+    }
+    assert!(e.library().folders().unwrap().is_empty());
+    assert!(e.library().lists().unwrap().is_empty());
+    assert!(!e.library().summaries(View::Unlisted).unwrap().is_empty());
+    e.undo().unwrap();
+    assert_eq!(snapshot(&e), before);
+}

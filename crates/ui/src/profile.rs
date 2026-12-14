@@ -304,6 +304,10 @@ impl Dock {
 }
 
 impl Desktop {
+    pub fn dem(&self) -> Option<Arc<Dem>> {
+        self.profile.dem.clone()
+    }
+
     pub fn load_dem(&mut self, path: &Path) -> io::Result<()> {
         self.profile.dem = Some(Arc::new(Dem::open(path)?));
         self.profile.close();

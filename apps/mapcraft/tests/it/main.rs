@@ -137,6 +137,7 @@ fn offline_snapshot() -> Result<()> {
         "light",
         "dark",
         "gpx-import",
+        "notifications",
         "osm",
         "topo",
         "route",
@@ -179,6 +180,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "profile" {
             cmd.env("MAPCRAFT_SNAPSHOT_PROFILE", "1");
         }
+        if mode == "notifications" {
+            cmd.env("MAPCRAFT_SNAPSHOT_NOTICES", "1");
+        }
         let result = cmd.output().unwrap();
         assert!(
             result.status.success(),
@@ -196,6 +200,13 @@ fn offline_snapshot() -> Result<()> {
                 assert!(tree.contains(label), "{tree}");
             }
             continue;
+        }
+        if mode == "notifications" {
+            assert!(
+                tree.contains("Clear history")
+                    && tree.contains("Notifications · Close panel [toggled=True]"),
+                "{tree}"
+            );
         }
         if mode.starts_with("route") {
             assert!(tree.contains("Route (R) [selected=true]"), "{tree}");

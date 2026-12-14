@@ -13,6 +13,8 @@ use std::path::PathBuf;
 pub struct ImportLegacy {
     /// The library folder, or the database folder holding `AllData.gdb`.
     pub path: PathBuf,
+    #[serde(default = "keep_lists")]
+    pub keep_lists: bool,
     /// Already read (by a background task or the CLI); read from `path` otherwise.
     #[serde(skip)]
     data: Option<LegacyData>,
@@ -24,11 +26,16 @@ pub struct ImportLegacy {
     incomplete: usize,
 }
 
+fn keep_lists() -> bool {
+    true
+}
+
 impl ImportLegacy {
     /// An import of data that has already been read, e.g. to show its report first.
     pub fn from_data(data: LegacyData) -> Self {
         Self {
             path: data.source.clone(),
+            keep_lists: true,
             data: Some(data),
             prepared: None,
             incomplete: 0,
@@ -47,7 +54,12 @@ impl Command for ImportLegacy {
                 Some(d) => d,
                 None => legacy::read_library(&self.path).map_err(|e| Error::Task(e.to_string()))?,
             };
-            let prepared = legacy::prepare(&data, lib, now_ms)?;
+            let mut prepared = legacy::prepare(&data, lib, now_ms)?;
+            if !self.keep_lists {
+                prepared.members.clear();
+                prepared.lists.clear();
+                prepared.folders.clear();
+            }
             self.incomplete = data
                 .issues
                 .iter()
@@ -114,5 +126,30 @@ impl Task for ImportLegacyTask {
         }
         progress.set(1.0);
         Ok(Box::new(ImportLegacy::from_data(data)))
+    }
+}
+
+/// Transfer the exact read-only snapshot that the user reviewed to the
+/// command queue. Deduplication happens against the current destination.
+pub struct ReviewedImport {
+    pub data: LegacyData,
+    pub keep_lists: bool,
+}
+impl Task for ReviewedImport {
+    fn label(&self) -> String {
+        "Importing BaseCamp library".into()
+    }
+    fn run(
+        self: Box<Self>,
+        progress: &Progress,
+        cancel: &CancelToken,
+    ) -> Result<Box<dyn Command>, Error> {
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let mut command = ImportLegacy::from_data(self.data);
+        command.keep_lists = self.keep_lists;
+        progress.set(1.);
+        Ok(Box::new(command))
     }
 }

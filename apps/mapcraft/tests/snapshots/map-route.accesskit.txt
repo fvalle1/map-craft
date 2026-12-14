@@ -36,4 +36,5 @@
   Label  No elevation data
   Button  Collapse Inspector [expanded=true]
   Label  Nothing selected
+  Button  Notifications [toggled=False] [expanded=false]
   Status  Cursor 44.40717°, 7.59463°. 11.50 km · est. 138 min · Tobler 1.0 · no elevation
