@@ -1,0 +1,39 @@
+  Button  File
+  Button  Select (V) [selected=false]
+  Button  Pan (H) [selected=false]
+  Button  Zoom box (Z) [selected=false]
+  Button  Waypoint (W) [selected=false]
+  Button  Route (R) [selected=true]
+  Button  Track (T) [selected=false]
+  Button  Measure (M) [selected=false]
+  Button  Data layers [expanded=false]
+  Button  Reverse scroll direction [toggled=False]
+  Button  Hide sidebar [toggled=True]
+  Button  Hide elevation profile [toggled=True]
+  Button  Hide inspector [toggled=True]
+  Button  Collapse Collections [expanded=true]
+  Button  Library [selected=true] [toggled=True]
+  Button  Recently imported · 7 days [selected=false] [toggled=False]
+  Button  Unlisted [selected=false] [toggled=False]
+  Button  Trash [selected=false] [toggled=False]
+  Button  + List
+  Button  + Folder
+  Button  Collapse Items [expanded=true]
+  Button  Sort by name
+  Button  Sort by type
+  Button  Sort by date
+  Button  Sort by distance
+  Button  Sort by ascent
+  Image  Map, Local tiles. Centre 44.39000, 7.55000. Zoom 13.0. North at 0 degrees. 0 items selected.
+  Status  Hiking · 2 points · Drag the line to shape
+  Button  Finish route
+  Button  Reset north up
+  Button  Zoom in
+  Button  Zoom out
+  Label  1 km
+  Label  MapCraft · Synthetic terrain
+  Button  Collapse Elevation profile [expanded=true]
+  Label  No elevation data
+  Button  Collapse Inspector [expanded=true]
+  Label  Nothing selected
+  Status  Cursor 44.40717°, 7.59463°. 11.50 km · est. 138 min · Tobler 1.0 · no elevation

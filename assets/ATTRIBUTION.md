@@ -57,3 +57,10 @@ The GPX strings in `crates/engine/tests/it/exchange.rs`,
 `crates/ui/tests/it/library_ui.rs` and `apps/mapcraft-cli/tests/it/main.rs`
 are synthetic MapCraft examples. The coordinates, names and sensor readings
 are invented. No GPS logs or personal files were used.
+
+## Desktop route planning
+
+The routing graphs in `crates/ui/tests/it/library_ui.rs` and
+`apps/mapcraft/tests/it/main.rs` use invented paths. The `map-route` and
+`map-route-failed` snapshots and AccessKit reports use MapCraft's original
+synthetic terrain. No OSM extract or personal track was used.

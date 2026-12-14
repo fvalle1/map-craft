@@ -14,7 +14,7 @@ use tiles::{Cache, Source};
 use ui::{Camera, Desktop, install_fonts};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
+const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--graph <path>] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
 
 fn main() -> ExitCode {
     match run() {
@@ -29,6 +29,7 @@ fn run() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let mut center = None;
     let mut zoom = None;
+    let mut graph = None;
     let mut library = None;
     let mut local = None;
     let mut cached = None;
@@ -43,6 +44,7 @@ fn run() -> Result<()> {
             Some("--zoom") => {
                 zoom = Some(args.next().ok_or(USAGE)?.to_str().ok_or(USAGE)?.parse()?)
             }
+            Some("--graph") => graph = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--library") => library = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--tiles") => local = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--cached-map") => {
@@ -145,6 +147,10 @@ fn run() -> Result<()> {
         .ok_or("invalid saved centre")?;
     let camera = Camera::new(center, zoom.unwrap_or(saved.zoom)).ok_or("invalid saved zoom")?;
     let mut app = Desktop::with_engine(engine, camera, source, cache, settings)?;
+    if let Some(path) = graph {
+        app.load_graph(&path)
+            .map_err(|error| format!("Could not load routing graph. {error}"))?;
+    }
     if let Some(message) = notice {
         app.notify(message);
     }

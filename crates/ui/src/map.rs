@@ -73,7 +73,7 @@ impl Desktop {
             let (scroll, pinch, alt) =
                 ui.input(|i| (i.raw_scroll_delta.y, i.zoom_delta(), i.modifiers.alt));
             let direction = if self.layout.reverse_scroll { -1. } else { 1. };
-            let dz = if double {
+            let dz = if double && self.tool() != engine::Tool::Route {
                 if alt { -1. } else { 1. }
             } else if pinch != 1. {
                 pinch.log2()
@@ -87,7 +87,9 @@ impl Desktop {
         if r.drag_started() && zoom_box {
             self.drag_start = ui.input(|s| s.pointer.press_origin())
         }
-        if r.dragged() && !zoom_box {
+        let shaping = self.tool() == engine::Tool::Route
+            && self.routing.handle_drag(&r, self.camera, area, t);
+        if r.dragged() && !zoom_box && !shaping {
             self.camera.pan(r.drag_delta());
             self.drag_start = None
         }
