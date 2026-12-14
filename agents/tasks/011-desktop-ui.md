@@ -1,7 +1,7 @@
 # 011 Desktop UI: window, map view and panels
-Status: claimed
+Status: review
 Owner: desktop UI agent
-Branch: task/011-accessibility
+Branch: task/011-accessibility (PR #37)
 Depends on: 001, 010 and 012 (done)
 Owns: `crates/tiles`, `crates/ui`, `apps/mapcraft`
 
@@ -67,4 +67,4 @@ The toolbar comes first in keyboard and AccessKit traversal. Active tool,
 panel visibility and scroll direction are exposed in the tree. Local light
 and dark snapshots and both built-in online source previews use synthetic
 tiles. Each image in `apps/mapcraft/tests/snapshots/` has a matching
-AccessKit report. Task 006 UX review of these changes is pending.
+AccessKit report. PR #37 requests task 006 UX review.
