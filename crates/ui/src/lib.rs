@@ -12,6 +12,7 @@ mod profile;
 mod routing;
 mod sidebar;
 mod tools;
+mod track_tools;
 use engine::{Engine, Tool};
 use library::Library;
 mod layout;
@@ -54,6 +55,7 @@ pub struct Desktop {
     engine: Engine,
     browser: browser::Browser,
     files: files::Files,
+    track_tools: Option<track_tools::Dialog>,
     edit: Option<(sidebar::Edit, String)>,
     inspector: inspector::Inspector,
     layers: bool,
@@ -119,6 +121,7 @@ impl Desktop {
             engine,
             browser,
             files: Default::default(),
+            track_tools: None,
             edit: None,
             inspector: Default::default(),
             layers: false,
@@ -153,7 +156,7 @@ impl Desktop {
         let before = self.layout;
         self.poll_route();
         self.poll_vectors(ctx);
-        if !self.migration.open {
+        if !self.migration.open && self.track_tools.is_none() {
             self.file_keys(ctx);
         }
         if !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
@@ -278,6 +281,7 @@ impl Desktop {
             });
         self.dialogs(ctx);
         self.file_dialog(ctx);
+        self.track_dialog(ctx, &t);
         self.notification_panel(ctx, &t);
         self.migration_sheet(ctx);
         let center = self.camera.center();

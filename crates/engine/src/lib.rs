@@ -13,6 +13,7 @@ pub use inspector::{TRACK_COLORS, TrackStats, waypoint_links};
 mod registry;
 mod state;
 mod tasks;
+mod tracks;
 
 pub use commands::PutItems;
 pub use engine::{Clock, Engine, SystemClock};

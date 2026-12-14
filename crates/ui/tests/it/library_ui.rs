@@ -765,3 +765,43 @@ fn profile_links_the_map_keyboard_and_undoable_range_copy() -> Result<(), Box<dy
     assert!(app.engine().library().get_item(id).is_ok());
     Ok(())
 }
+
+#[test]
+fn keyboard_track_tools_reverse_the_selected_track_and_support_undo() {
+    let (mut app, _, ids) = fixture();
+    let ctx = context();
+    let c = centre(&app);
+    frame(&mut app, &ctx, 1100., None);
+    click(&mut app, &ctx, c + vec2(-90., -75.), Modifiers::NONE);
+    let id = ids[1];
+    let geometry = |app: &Desktop| app.engine().library().get_item(id).unwrap().geometry;
+    let original = geometry(&app);
+    let m = Modifiers::SHIFT;
+    input(
+        &mut app,
+        &ctx,
+        vec![key(Key::F10, true, m), key(Key::F10, false, m)],
+        m,
+    );
+    let tree = frame(&mut app, &ctx, 1100., None);
+    let button = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("Reverse track"))
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    click(
+        &mut app,
+        &ctx,
+        pos2(
+            ((button.x0 + button.x1) / 2.) as f32,
+            ((button.y0 + button.y1) / 2.) as f32,
+        ),
+        Modifiers::NONE,
+    );
+    assert_ne!(geometry(&app), original);
+    cmd(&mut app, &ctx, Key::Z);
+    assert_eq!(geometry(&app), original);
+}
