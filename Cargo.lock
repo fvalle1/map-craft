@@ -1980,7 +1980,9 @@ dependencies = [
  "geo",
  "image",
  "library",
+ "osm",
  "pollster",
+ "route",
  "serde_json",
  "tiles",
  "ui",
@@ -2776,6 +2778,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "render"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "geo",
+ "image",
+ "osm",
+ "rstar",
+ "tempfile",
+ "tiny-skia",
+]
+
+[[package]]
 name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3386,6 +3401,7 @@ version = "0.1.0"
 dependencies = [
  "httpdate",
  "image",
+ "render",
  "ureq",
 ]
 
@@ -3535,7 +3551,9 @@ dependencies = [
  "geo",
  "image",
  "library",
+ "osm",
  "resvg",
+ "route",
  "rstar",
  "serde_json",
  "tiles",

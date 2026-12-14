@@ -395,3 +395,225 @@ fn file_shortcuts_import_into_active_list_and_export_only_the_selection() {
     assert_eq!(app.engine().view.tool, Tool::Select);
     fs::remove_dir_all(dir).unwrap();
 }
+
+fn wait_route(app: &mut Desktop, ctx: &egui::Context) -> egui::accesskit::TreeUpdate {
+    let start = std::time::Instant::now();
+    loop {
+        let tree = frame(app, ctx, 1100., None);
+        if app.settled() {
+            return tree;
+        }
+        assert!(
+            start.elapsed() < std::time::Duration::from_secs(8),
+            "route did not settle"
+        );
+        std::thread::yield_now();
+    }
+}
+
+fn drag(app: &mut Desktop, ctx: &egui::Context, from: Pos2, to: Pos2) {
+    let pointer = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    for event in [
+        Event::PointerMoved(from),
+        pointer(from, true),
+        Event::PointerMoved(to),
+        pointer(to, false),
+    ] {
+        input(app, ctx, vec![event], Modifiers::NONE);
+    }
+}
+
+#[test]
+fn route_follows_bends_during_drawing_and_after_reopening() -> Result<(), Box<dyn std::error::Error>>
+{
+    let root = std::env::temp_dir().join(format!("mc-ui-route-{}", std::process::id()));
+    std::fs::create_dir(&root)?;
+    let path = root.join("walks.mapcraft");
+    let graph = root.join("trails.graph");
+    let at = |x, y| camera().at(vec2(x, y));
+    let a = at(-140., 0.);
+    let bend = at(0., -80.);
+    let b = at(140., 0.);
+    let alternate = at(0., 120.);
+    let turn = at(-90., -54.);
+    let way = |id, nodes| osm::Way {
+        id,
+        nodes,
+        tags: [("highway".into(), "path".into())].into(),
+    };
+    route::Graph::build(&osm::Extract {
+        nodes: [(1, a), (2, bend), (3, b), (4, alternate), (5, turn)].into(),
+        ways: vec![way(1, vec![1, 5, 2, 3]), way(2, vec![1, 4, 3])],
+        ..Default::default()
+    })
+    .save(std::fs::File::create(&graph)?)?;
+    let open = || Engine::new(Library::open(&path)?, Box::new(SystemClock));
+    let mut app = desktop(open()?);
+    app.load_graph(&graph)?;
+    let ctx = context();
+    let c = centre(&app);
+    let cursor = |p| c + camera().offset(p);
+    frame(&mut app, &ctx, 1100., Some(Key::R));
+    click(&mut app, &ctx, cursor(a), Modifiers::NONE);
+    click(&mut app, &ctx, cursor(b), Modifiers::NONE);
+    let tree = wait_route(&mut app, &ctx);
+    assert!(tree.nodes.iter().any(|(_, n)| {
+        n.label()
+            .is_some_and(|s| s.contains("Tobler") && s.contains("no elevation"))
+    }));
+    // The bend lies far from the chord. Picking it can only succeed on the full trail.
+    drag(&mut app, &ctx, cursor(bend), cursor(alternate));
+    let tree = wait_route(&mut app, &ctx);
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label().is_some_and(|s| s.contains("3 points")))
+    );
+    drag(&mut app, &ctx, cursor(alternate), cursor(bend));
+    wait_route(&mut app, &ctx);
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    let id = *app
+        .engine()
+        .view
+        .selection
+        .first()
+        .ok_or("no saved route")?;
+    let Geometry::Route { points, path: line } = app.engine().library().get_item(id)?.geometry
+    else {
+        return Err("wrong item".into());
+    };
+    assert!(
+        matches!(points.as_slice(), [_, shape, _] if shape.shaping && shape.at.distance(bend) < 0.1)
+    );
+    assert!(line.iter().any(|p| p.distance(bend) < 0.1));
+    assert!(line.len() > points.len() && line.iter().any(|p| p.distance(turn) < 0.1));
+    assert!(line.iter().all(|p| p.distance(alternate) > 1.));
+    drop(app);
+    let mut reopened = desktop(open()?);
+    let ctx = context();
+    frame(&mut reopened, &ctx, 1100., None);
+    click(&mut reopened, &ctx, cursor(turn), Modifiers::NONE);
+    assert_eq!(reopened.engine().view.selection, vec![id]);
+    click(&mut reopened, &ctx, c, Modifiers::NONE);
+    assert!(reopened.engine().view.selection.is_empty());
+    drop(reopened);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn missing_graph_requires_explicit_straight_and_backspace_protects_selection()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut app, list, ids) = fixture();
+    let ctx = context();
+    let c = centre(&app);
+    frame(&mut app, &ctx, 1100., None);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    frame(&mut app, &ctx, 1100., Some(Key::R));
+    frame(&mut app, &ctx, 1100., Some(Key::A));
+    click(&mut app, &ctx, c + vec2(80., 0.), Modifiers::NONE);
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    let tree = wait_route(&mut app, &ctx);
+    assert!(tree.nodes.iter().any(|(_, n)| {
+        n.label()
+            .is_some_and(|s| s.contains("Leg 1 failed") && s.contains("--graph"))
+    }));
+    assert_eq!(
+        app.engine().library().summaries(View::List(list))?.len(),
+        ids.len()
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Backspace));
+    wait_route(&mut app, &ctx);
+    assert_eq!(
+        app.engine().library().summaries(View::List(list))?.len(),
+        ids.len()
+    );
+    click(&mut app, &ctx, c + vec2(100., 0.), Modifiers::ALT);
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    wait_route(&mut app, &ctx);
+    let id = *app.engine().view.selection.first().ok_or("no route")?;
+    let Geometry::Route { points, path } = app.engine().library().get_item(id)?.geometry else {
+        return Err("wrong item".into());
+    };
+    assert_eq!(path, points.iter().map(|p| p.at).collect::<Vec<_>>());
+    assert_eq!(path.len(), 2);
+    cmd(&mut app, &ctx, Key::Z);
+    assert!(app.engine().library().get_item(id).is_err());
+    Ok(())
+}
+
+#[test]
+fn route_double_click_finishes_without_zooming_or_duplicating_destination()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut app, _, _) = fixture();
+    let ctx = context();
+    let camera = app.camera;
+    let end = centre(&app) + vec2(120., 10.);
+    frame(&mut app, &ctx, 1100., Some(Key::R));
+    frame(&mut app, &ctx, 1100., Some(Key::A));
+    click(&mut app, &ctx, end, Modifiers::ALT);
+    click(&mut app, &ctx, end, Modifiers::ALT);
+    wait_route(&mut app, &ctx);
+    assert_eq!(app.camera, camera);
+    assert_eq!(app.engine().view.tool, Tool::Select);
+    let id = *app.engine().view.selection.first().ok_or("no route")?;
+    let item = app.engine().library().get_item(id)?;
+    assert_eq!(item.activity.as_deref(), Some("Hiking"));
+    assert!(item.notes.contains("straight"));
+    assert!(
+        matches!(item.geometry, Geometry::Route{points,path} if points.len() == 2 && path.len() == 2)
+    );
+    Ok(())
+}
+
+#[test]
+fn keep_straight_resolves_only_the_displayed_failure() -> Result<(), Box<dyn std::error::Error>> {
+    let (mut app, _, _) = fixture();
+    let ctx = context();
+    let c = centre(&app);
+    frame(&mut app, &ctx, 1100., Some(Key::R));
+    for x in [-120., 0., 120.] {
+        click(&mut app, &ctx, c + vec2(x, 20.), Modifiers::NONE);
+    }
+    for i in [1, 2] {
+        let tree = wait_route(&mut app, &ctx);
+        let reason = format!("Leg {i} failed");
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, n)| n.label().is_some_and(|s| s.contains(&reason)))
+        );
+        let action = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("Keep this failed leg straight"))
+            .and_then(|(_, n)| n.bounds())
+            .ok_or("missing keep straight action")?;
+        click(
+            &mut app,
+            &ctx,
+            pos2(
+                (action.x0 + action.x1) as f32 * 0.5,
+                (action.y0 + action.y1) as f32 * 0.5,
+            ),
+            Modifiers::NONE,
+        );
+    }
+    let tree = wait_route(&mut app, &ctx);
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label() == Some("Finish route"))
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    let id = *app.engine().view.selection.first().ok_or("no route")?;
+    assert!(
+        matches!(app.engine().library().get_item(id)?.geometry,Geometry::Route{path,..} if path.len()==3)
+    );
+    Ok(())
+}

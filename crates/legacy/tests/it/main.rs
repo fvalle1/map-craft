@@ -151,6 +151,59 @@ fn import_keeps_the_tree_and_turns_smart_lists_into_plain_ones() {
 }
 
 #[test]
+fn sparse_times_keep_their_segment_and_point_indices_through_storage() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut source = synth::library();
+    let attrs: Vec<_> = (0..130)
+        .map(|i| (None, (i == 1 || i == 100).then_some(synth::T0 + i)))
+        .collect();
+    source.segment = synth::segment_file(&attrs);
+    source.write(dir.path());
+    let mut data = legacy::preview_library(dir.path()).unwrap();
+    let track = &mut data.tracks[0];
+    track.created = None;
+    let mut dense = track.segments[0].clone();
+    dense.times.fill(Some(i64::from(synth::T0)));
+    track.segments.insert(0, dense);
+    let mut empty = track.segments[1].clone();
+    empty.times.clear();
+    track.segments.push(empty);
+
+    let lib = Library::open_in_memory().unwrap();
+    let plan = prepare(&data, &lib, NOW).unwrap();
+    assert!(!plan.issues.iter().any(|i| i.severity == Severity::Partial));
+    lib.transaction(|l| plan.apply(l, NOW)).unwrap();
+    let item = plan
+        .items
+        .iter()
+        .find(|i| matches!(i.geometry, Geometry::Track { .. }))
+        .unwrap();
+    let saved = lib.get_item(item.id).unwrap();
+    assert!(data.issues.iter().any(
+        |issue| issue.subject == "track colours" && issue.severity == Severity::NotImportedYet
+    ));
+    assert!(saved.color.is_none());
+    let expected: Vec<_> = attrs
+        .iter()
+        .map(|(_, t)| t.map(|t| i64::from(t) * 1000))
+        .collect();
+    assert_eq!(
+        saved.extra["partial_times"],
+        serde_json::json!({"1": expected})
+    );
+    let Geometry::Track { segments } = saved.geometry else {
+        panic!("not a track")
+    };
+    assert_eq!(
+        segments[0].times,
+        vec![i64::from(synth::T0) * 1000; attrs.len()]
+    );
+    assert!(segments[1].times.is_empty() && segments[2].times.is_empty());
+    assert_eq!(segments[1].points.len(), expected.len());
+    assert!(prepare(&data, &lib, NOW).unwrap().is_empty());
+}
+
+#[test]
 fn reimport_adds_nothing() {
     let (_dir, data) = written();
     let lib = Library::open_in_memory().unwrap();
@@ -502,8 +555,16 @@ fn local_library_dry_run() {
     let Some(path) = env_dir("MAPCRAFT_LEGACY_LIBRARY") else {
         return;
     };
-    let data = read_library(&path).unwrap();
-    report(&data);
+    let Ok(data) = legacy::preview_library(&path) else {
+        panic!("could not preview the local library")
+    };
+    eprintln!(
+        "{} waypoints, {} routes, {} tracks, {} lists",
+        data.waypoints.len(),
+        data.routes.len(),
+        data.tracks.len(),
+        data.lists.len()
+    );
     let top: Vec<_> = data
         .lists
         .iter()
@@ -519,7 +580,51 @@ fn local_library_dry_run() {
     eprintln!("{} entries at the top of the tree", top.len());
     let lib = Library::open_in_memory().unwrap();
     let plan = prepare(&data, &lib, NOW).unwrap();
-    eprintln!("{}", plan.summary());
+    lib.transaction(|l| plan.apply(l, NOW)).unwrap();
+    let mut via = 0;
+    let mut paths = 0;
+    let mut symbols = 0;
+    let mut raw = 0;
+    let mut sparse = 0;
+    for item in &plan.items {
+        let saved = lib.get_item(item.id).unwrap();
+        match saved.geometry {
+            Geometry::Waypoint { .. } => {
+                symbols += usize::from(saved.symbol.is_some());
+                raw += usize::from(saved.extra["legacy"].get("after_proximity").is_some());
+            }
+            Geometry::Route { points, path } => {
+                assert!(points.iter().all(|p| !p.shaping));
+                via += points.len();
+                paths += path.len();
+            }
+            Geometry::Track { .. } => {
+                assert!(saved.extra == item.extra);
+                sparse += usize::from(saved.extra.get("partial_times").is_some());
+            }
+        }
+    }
+    assert_eq!(
+        via,
+        data.routes.iter().map(|r| r.points.len()).sum::<usize>()
+    );
+    assert_eq!(
+        paths,
+        data.routes.iter().map(|r| r.path.len()).sum::<usize>()
+    );
+    let mixed = data
+        .tracks
+        .iter()
+        .filter(|t| {
+            t.segments
+                .iter()
+                .any(|s| s.times.iter().any(Option::is_some) && s.times.iter().any(Option::is_none))
+        })
+        .count();
+    assert_eq!(sparse, mixed);
+    eprintln!(
+        "{via} via points, {paths} path points, {symbols} waypoint symbols, {raw} raw waypoint fields, {sparse} tracks with sparse times"
+    );
     assert!(plan.new.total() > 0);
     for t in &data.tracks {
         let pts: Vec<_> = t.segments.iter().flat_map(|s| s.points.iter()).collect();
@@ -533,7 +638,6 @@ fn local_library_dry_run() {
         let up: f64 = ele.windows(2).map(|w| (w[1] - w[0]).max(0.0)).sum();
         // The reference app showed 13.6 km and 950 m of ascent for this track.
         if t.name.starts_with("Cima d") {
-            eprintln!("  {:?}: {km:.2} km, {up:.0} m up", t.name);
             assert!((km - 13.6).abs() <= 13.6 * 0.01);
             assert!((up - 950.0).abs() <= 5.0);
         }
@@ -603,4 +707,43 @@ fn imported_waypoints_keep_their_elevation() {
     }
     assert_eq!(seen.get("Alpha hut"), Some(&Some(2105.5)));
     assert_eq!(seen.get("Beta pass"), Some(&None));
+}
+
+#[test]
+fn undecoded_waypoint_fields_survive_without_inventing_a_symbol() {
+    let mut bytes = synth::header(b"MsRcf\0");
+    let mut present = vec![1];
+    present.extend_from_slice(&12.5_f64.to_le_bytes());
+    for (i, mut prefix) in [present, vec![0], vec![2]].into_iter().enumerate() {
+        prefix.extend_from_slice(&7_u32.to_le_bytes());
+        prefix.extend_from_slice(&4000_u32.to_le_bytes());
+        bytes.extend(synth::waypoint_with(
+            &format!("Marker {i}"),
+            0,
+            40.0,
+            8.0,
+            "",
+            synth::T0,
+            &prefix,
+        ));
+    }
+    bytes.extend(synth::end_record());
+    let data = LegacyData {
+        waypoints: gdb::parse(&bytes).unwrap().waypoints,
+        ..Default::default()
+    };
+    let lib = Library::open_in_memory().unwrap();
+    let plan = prepare(&data, &lib, NOW).unwrap();
+    lib.transaction(|l| plan.apply(l, NOW)).unwrap();
+    assert_eq!(plan.items.len(), 3);
+    for (i, item) in plan.items.iter().enumerate() {
+        let saved = lib.get_item(item.id).unwrap();
+        let fields = saved.extra["legacy"].get("after_proximity");
+        if i < 2 {
+            assert_eq!(fields, Some(&serde_json::json!([7, 4000])));
+        } else {
+            assert!(fields.is_none());
+        }
+        assert!(saved.symbol.is_none());
+    }
 }

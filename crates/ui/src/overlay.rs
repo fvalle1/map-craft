@@ -13,7 +13,7 @@ struct Feature {
 
 // Clip before making dashes. A long route can span hundreds of millions of
 // projected pixels at street zoom, even if only a few pixels are visible.
-fn clip(a: Pos2, b: Pos2, rect: Rect) -> Option<(Pos2, Pos2)> {
+pub(super) fn clip(a: Pos2, b: Pos2, rect: Rect) -> Option<(Pos2, Pos2)> {
     let delta = b - a;
     let (mut start, mut end) = (0.0_f64, 1.0_f64);
     for (p, d, low, high) in [
@@ -317,7 +317,9 @@ impl Desktop {
         {
             response.clone().on_hover_text(row.details());
         }
-        if response.clicked()
+        if double && self.tool() == Tool::Route {
+            self.finish_route();
+        } else if response.clicked()
             && !double
             && let Some(p) = response.interact_pointer_pos()
         {
@@ -330,6 +332,11 @@ impl Desktop {
                     self.engine.view.selection.clear();
                     self.browser.anchor = None;
                 }
+            } else if self.tool() == Tool::Route {
+                self.routing.add(
+                    self.camera.at(p - area.center()),
+                    ui.input(|i| i.modifiers.alt),
+                );
             } else {
                 self.place(self.camera.at(p - area.center()));
             }

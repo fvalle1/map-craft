@@ -369,3 +369,19 @@ fn toolbar_targets_stay_separate_when_labels_collapse() -> Result<(), Box<dyn st
     }
     Ok(())
 }
+
+#[test]
+fn switching_local_map_preserves_position_and_updates_credit() {
+    let mut app = Desktop::new(camera(), Source::local("empty".into()), None, None).unwrap();
+    let context = context();
+    let mut source = Source::local("other".into());
+    source.attribution = "Synthetic source".into();
+    app.set_base(source).unwrap();
+    let tree = frame(&mut app, &context, 900., None);
+    assert!(
+        reading_order(&tree)
+            .iter()
+            .any(|n| n.label() == Some("Synthetic source"))
+    );
+    assert_eq!(camera(), app.camera);
+}

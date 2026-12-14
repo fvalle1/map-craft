@@ -402,17 +402,23 @@ impl Desktop {
             }
         }
         if self.layers {
-            let overlay = &mut self.browser.overlay;
+            let mut open = self.layers;
             egui::Window::new("Data layers")
-                .open(&mut self.layers)
+                .open(&mut open)
                 .resizable(false)
                 .collapsible(false)
                 .show(ctx, |ui| {
+                    self.vector_controls(ui);
+                    ui.separator();
+                    let overlay = &mut self.browser.overlay;
                     ui.checkbox(&mut overlay.waypoints, "Waypoints");
                     ui.checkbox(&mut overlay.routes, "Routes");
                     ui.checkbox(&mut overlay.tracks, "Tracks");
                     ui.checkbox(&mut overlay.labels, "Labels");
                 });
+            self.layers = open;
+        } else {
+            self.vectors.typing = false;
         }
     }
 }

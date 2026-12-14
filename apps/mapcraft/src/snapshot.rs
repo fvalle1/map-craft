@@ -33,8 +33,9 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut renderer = Renderer::new(&device, format, None, 1, false);
     let start = Instant::now();
-    // Optional keyboard replay for a deterministic File menu review.
+    // Optional input replay for deterministic desktop reviews.
     let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
+    let route = std::env::var_os("MAPCRAFT_SNAPSHOT_ROUTE").is_some();
     let mut frames = 0;
     let frame = loop {
         let mut input = egui::RawInput {
@@ -45,14 +46,32 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             time: Some(start.elapsed().as_secs_f64()),
             ..Default::default()
         };
-        if import_dialog && frames == 1 {
-            input.modifiers = egui::Modifiers::COMMAND;
+        if (import_dialog || route) && frames == 1 {
+            if import_dialog {
+                input.modifiers = egui::Modifiers::COMMAND;
+            }
             for pressed in [true, false] {
                 input.events.push(egui::Event::Key {
-                    key: egui::Key::O,
+                    key: if route { egui::Key::R } else { egui::Key::O },
                     physical_key: None,
                     pressed,
                     repeat: false,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
+        if route && (2..8).contains(&frames) {
+            let pos = if frames < 5 {
+                egui::pos2(380., 480.)
+            } else {
+                egui::pos2(900., 200.)
+            };
+            input.events.push(egui::Event::PointerMoved(pos));
+            if !matches!(frames, 2 | 5) {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: matches!(frames, 3 | 6),
                     modifiers: input.modifiers,
                 });
             }
@@ -62,7 +81,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
         for (id, delta) in &output.textures_delta.set {
             renderer.update_texture(&device, &queue, *id, delta)
         }
-        if app.settled() && (!import_dialog || frames >= 5) {
+        if app.settled() && (!import_dialog || frames >= 5) && (!route || frames >= 9) {
             break output;
         }
         if start.elapsed() > Duration::from_secs(90) {

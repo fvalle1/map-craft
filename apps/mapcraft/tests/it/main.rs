@@ -78,11 +78,53 @@ fn generate(root: &Path) {
     }
 }
 
+fn synthetic_graph(path: &Path) -> Result<()> {
+    let center = geo::Coord::new(44.39, 7.55).ok_or("invalid centre")?;
+    let camera = ui::Camera::new(center, 13.).ok_or("invalid camera")?;
+    let bends = [
+        (-260., 140.),
+        (-225., 113.),
+        (-238., 93.),
+        (-169., 89.),
+        (-143., 40.),
+        (-107., 24.),
+        (-100., -17.),
+        (-64., -30.),
+        (-32., -11.),
+        (-16., 16.),
+        (34., 20.),
+        (80., -27.),
+        (46., -43.),
+        (116., -68.),
+        (94., -89.),
+        (136., -108.),
+        (175., -80.),
+        (212., -87.),
+        (260., -140.),
+    ];
+    let nodes = (1_i64..)
+        .zip(bends)
+        .map(|(i, (x, y))| (i, camera.at(eframe::egui::vec2(x, y))))
+        .collect();
+    let way = osm::Way {
+        id: 1,
+        nodes: (1..=bends.len() as i64).collect(),
+        tags: [("highway".into(), "path".into())].into(),
+    };
+    route::Graph::build(&osm::Extract {
+        nodes,
+        ways: vec![way],
+        ..Default::default()
+    })
+    .save(fs::File::create(path)?)?;
+    Ok(())
+}
+
 #[test]
-fn offline_snapshot() {
+fn offline_snapshot() -> Result<()> {
     let Some(dir) = std::env::var_os("MAPCRAFT_SNAPSHOT_DIR") else {
         eprintln!("Skipping GPU readback because MAPCRAFT_SNAPSHOT_DIR is unset");
-        return;
+        return Ok(());
     };
     let root = std::env::temp_dir().join(format!("mapcraft-xyz-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
@@ -91,12 +133,28 @@ fn offline_snapshot() {
     synthetic_library(&db);
     let dir = Path::new(&dir);
     fs::create_dir_all(dir).unwrap();
-    for mode in ["light", "dark", "gpx-import", "osm", "topo"] {
+    for mode in [
+        "light",
+        "dark",
+        "gpx-import",
+        "osm",
+        "topo",
+        "route",
+        "route-failed",
+    ] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
-        cmd.arg("--library")
-            .arg(&db)
-            .args(["--center", "44.39,7.55", "--zoom", "13", "--snapshot"])
+        if mode.starts_with("route") {
+            cmd.env("MAPCRAFT_SNAPSHOT_ROUTE", "1");
+            if mode == "route" {
+                let graph = root.join("trail.graph");
+                synthetic_graph(&graph)?;
+                cmd.arg("--graph").arg(graph);
+            }
+        } else {
+            cmd.arg("--library").arg(&db);
+        }
+        cmd.args(["--center", "44.39,7.55", "--zoom", "13", "--snapshot"])
             .arg(&path);
         let source = match mode {
             "osm" => Some(tiles::Source::streets()),
@@ -124,6 +182,22 @@ fn offline_snapshot() {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode.starts_with("route") {
+            assert!(tree.contains("Route (R) [selected=true]"), "{tree}");
+            if mode == "route" {
+                assert!(
+                    tree.contains("Finish route") && tree.contains("Tobler"),
+                    "{tree}"
+                );
+            } else {
+                assert!(
+                    tree.contains("Leg 1 failed") && tree.contains("Keep this failed leg straight"),
+                    "{tree}"
+                );
+                assert!(!tree.contains("Finish route"));
+            }
+            continue;
+        }
         if mode == "gpx-import" {
             for label in ["GPX file path", "Import", "Cancel"] {
                 assert!(tree.contains(label), "{tree}");
@@ -168,6 +242,7 @@ fn offline_snapshot() {
         assert!(img.pixels().any(|p| p.0 == [99, 178, 205]));
     }
     fs::remove_dir_all(root).unwrap();
+    Ok(())
 }
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;

@@ -2,7 +2,7 @@ use crate::{Desktop, Theme, button, node};
 use eframe::egui::{self, Align2, Key, Pos2, Rect, Stroke, Ui, accesskit::Role, vec2};
 use engine::{Clock, PutItems, SystemClock, Tool};
 use geo::Coord;
-use library::{Geometry, Item, RoutePoint, Segment, View};
+use library::{Geometry, Item, Segment, View};
 use serde_json::json;
 
 pub(super) const TOOLS: [(Key, Tool, &str); 7] = [
@@ -24,6 +24,8 @@ impl Desktop {
         self.previous = None;
         self.drag_start = None;
         self.draft.clear();
+        self.routing.clear();
+        self.last_map_click = None;
         self.engine.view.tool = tool;
     }
 
@@ -97,6 +99,26 @@ impl Desktop {
             self.layers = false;
             return;
         }
+        if (self.tool() == Tool::Route || self.previous == Some(Tool::Route)) && delete {
+            self.routing.pop();
+            return;
+        }
+        if self.tool() == Tool::Route
+            && ctx.memory(|m| m.focused().is_none() || m.focused() == self.map_id)
+        {
+            if enter {
+                self.finish_route();
+                return;
+            }
+            if !m.command && ctx.input(|i| i.key_pressed(Key::A)) {
+                if m.shift {
+                    self.routing.shape_last(self.camera.center());
+                } else {
+                    self.routing.add(self.camera.center(), m.alt);
+                }
+                return;
+            }
+        }
         if delete {
             self.delete_selection(m.command);
         }
@@ -113,10 +135,15 @@ impl Desktop {
         }
         if !held && let Some((_, tool, _)) = key {
             self.activate(tool);
+            if tool == Tool::Route
+                && let Some(id) = self.map_id
+            {
+                ctx.memory_mut(|m| m.request_focus(id));
+            }
         }
         if enter
             && !self.draft.is_empty()
-            && matches!(self.tool(), Tool::Track | Tool::Route)
+            && self.tool() == Tool::Track
             && ctx.memory(|m| m.focused() == self.map_id)
         {
             self.finish_draft();
@@ -132,7 +159,7 @@ impl Desktop {
                     elevation: None,
                 },
             ),
-            Tool::Measure | Tool::Route | Tool::Track => self.draft.push(p),
+            Tool::Measure | Tool::Track => self.draft.push(p),
             _ => {}
         }
     }
@@ -142,8 +169,8 @@ impl Desktop {
             self.notify("Add at least two points".into());
             return;
         }
-        match self.tool() {
-            Tool::Track => self.add_geometry(
+        if self.tool() == Tool::Track {
+            self.add_geometry(
                 "Track",
                 Geometry::Track {
                     segments: vec![Segment {
@@ -151,24 +178,21 @@ impl Desktop {
                         ..Default::default()
                     }],
                 },
-            ),
-            Tool::Route => self.add_geometry(
-                "Route",
-                Geometry::Route {
-                    points: self
-                        .draft
-                        .iter()
-                        .map(|&at| RoutePoint { at, shaping: false })
-                        .collect(),
-                    path: vec![],
-                },
-            ),
-            _ => {}
+            );
         }
     }
 
-    fn add_geometry(&mut self, name: &str, geometry: Geometry) {
-        let item = Item::new(name, geometry, SystemClock.now_ms());
+    pub(super) fn add_geometry(&mut self, name: &str, geometry: Geometry) {
+        let mut item = Item::new(name, geometry, SystemClock.now_ms());
+        if matches!(item.geometry, Geometry::Route { .. }) {
+            item.activity = Some("Hiking".into());
+            item.notes = self
+                .routing
+                .straight_legs()
+                .map(|n| format!("Leg {n} is straight."))
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
         let id = item.id;
         let list = self.browser.plain();
         let cmd = PutItems {
@@ -192,7 +216,11 @@ impl Desktop {
 
     pub(super) fn draw_draft(&mut self, ui: &Ui, t: &Theme, area: Rect) {
         let tool = self.tool();
-        if !matches!(tool, Tool::Measure | Tool::Track | Tool::Route) {
+        if tool == Tool::Route || self.previous == Some(Tool::Route) {
+            self.draw_route(ui, t, area);
+            return;
+        }
+        if !matches!(tool, Tool::Measure | Tool::Track) {
             return;
         }
         let paint = ui.painter_at(area);
@@ -207,7 +235,7 @@ impl Desktop {
             .iter()
             .map(|p| area.center() + self.camera.offset(*p))
             .collect();
-        if tool != Tool::Route && line.len() > 1 {
+        if line.len() > 1 {
             paint.line(line.clone(), Stroke::new(t.path_width + 4., t.raster));
             paint.line(line.clone(), Stroke::new(t.path_width, t.track));
         }
@@ -225,8 +253,6 @@ impl Desktop {
             } else {
                 "Click to measure".into()
             }
-        } else if tool == Tool::Route {
-            "Add route points · Unrouted".into()
         } else {
             "Add track points".into()
         };
