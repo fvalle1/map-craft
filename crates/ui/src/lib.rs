@@ -12,6 +12,7 @@ mod planner;
 mod profile;
 mod routing;
 mod sidebar;
+mod terrain;
 mod tools;
 mod track_tools;
 use engine::{Engine, Tool};
@@ -22,6 +23,7 @@ mod theme;
 mod vectors;
 pub use camera::Camera;
 pub use layout::{Layout, Panel};
+pub use terrain::TerrainLayers;
 pub use theme::install_fonts;
 
 use eframe::egui::{
@@ -66,6 +68,8 @@ pub struct Desktop {
     routing: routing::Routing,
     planner: planner::Planner,
     profile: profile::Dock,
+    pub terrain_layers: TerrainLayers,
+    terrain: terrain::Cache,
     map_id: Option<egui::Id>,
     last_map_click: Option<Pos2>,
     notices: notifications::Notices,
@@ -133,6 +137,8 @@ impl Desktop {
             routing: Default::default(),
             planner: Default::default(),
             profile: Default::default(),
+            terrain_layers: Default::default(),
+            terrain: Default::default(),
             map_id: None,
             last_map_click: None,
             notices: Default::default(),
@@ -144,7 +150,10 @@ impl Desktop {
         self.notices.push(message);
     }
     pub fn settled(&self) -> bool {
-        self.tiles_settled() && !self.routing.pending() && !self.profile.pending()
+        self.tiles_settled()
+            && !self.routing.pending()
+            && !self.profile.pending()
+            && !self.terrain.pending()
     }
     fn tiles_settled(&self) -> bool {
         self.visible > 0

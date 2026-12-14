@@ -90,3 +90,10 @@ and times. The HGT grid and track tests in `crates/ui` use synthetic data.
 The track tools screenshot and AccessKit report use the desktop test's
 invented walk, generated heights and synthetic terrain. The GPX samples in
 the engine track tests were generated for MapCraft.
+
+## Terrain layers
+
+The terrain screenshot and AccessKit report in `apps/mapcraft/tests/snapshots/`
+use a synthetic HGT tile generated in `apps/mapcraft/tests/it/main.rs` from
+the same mathematical landscape as the MapCraft raster fixtures. No external
+elevation data or map files are distributed.
