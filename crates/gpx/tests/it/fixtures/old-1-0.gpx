@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Hand-written MapCraft test fixture in GPX 1.0. Values are made up. -->
+<gpx version="1.0" creator="MapCraft tests" xmlns="http://www.topografix.com/GPX/1/0">
+  <name>Old file</name>
+  <author>Fixture Author</author>
+  <email>someone@example.org</email>
+  <url>https://example.org/old</url>
+  <urlname>Old page</urlname>
+  <time>2009-05-03T10:00:00Z</time>
+  <bounds minlat="44.0" minlon="7.0" maxlat="44.1" maxlon="7.1"/>
+  <wpt lat="44.05" lon="7.05"><name>Spring</name><url>https://example.org/spring</url><urlname>Spring page</urlname></wpt>
+  <trk><name>Old track</name><number>1</number>
+    <trkseg>
+      <trkpt lat="44.0" lon="7.0"><ele>800</ele><time>2009-05-03T10:00:00</time><course>45.0</course><speed>1.4</speed></trkpt>
+      <trkpt lat="44.001" lon="7.001"><ele>805</ele><time>2009-05-03T10:01:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
