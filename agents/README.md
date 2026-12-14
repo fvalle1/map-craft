@@ -37,7 +37,7 @@ Owns: paths this task may create or change
 
 | Task | Status | Owner |
 |---|---|---|
-| [001 Workspace and routing engine](tasks/001-routing.md) | claimed | routing agent |
+| [001 Workspace and routing engine](tasks/001-routing.md) | review | routing agent |
 | [002 GPX read/write](tasks/002-gpx.md) | open | — |
 | [003 Reference-app library importer](tasks/003-legacy-import.md) | open | — |
 | [004 Elevation (DEM)](tasks/004-dem.md) | open | — |
