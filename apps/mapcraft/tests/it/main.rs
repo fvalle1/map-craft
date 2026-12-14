@@ -211,8 +211,8 @@ fn offline_snapshot() -> Result<()> {
             "Weekend walks",
             "Ridge traverse",
             "Valley walk",
-            "Birch spring",
-            "Upper saddle",
+            "Birch spring · waypoint · Spring",
+            "Upper saddle · waypoint · Pass",
             "Zoom out",
             "Reset north up",
             "Centre",
@@ -284,7 +284,7 @@ fn synthetic_library(path: &Path) {
         at(153., 171.),
     ];
     let when = 1_750_000_000_000;
-    let items = vec![
+    let mut items = vec![
         Item::new(
             "Birch spring",
             Geometry::Waypoint {
@@ -328,6 +328,9 @@ fn synthetic_library(path: &Path) {
             when,
         ),
     ];
+    for (item, symbol) in items.iter_mut().zip(["spring", "Pass"]) {
+        item.symbol = Some(symbol.to_owned());
+    }
     engine
         .run(
             "library.new_folder",

@@ -148,7 +148,7 @@ fn line(name: &str, l: &Line, exts: Vec<Element>) -> Element {
     e
 }
 
-/// Writes GPX 1.1. Extensions are written as read, with colour and route-point roles
+/// Writes GPX 1.1. Extensions are written as read, with colour, roles and route paths
 /// updated from the typed fields.
 pub fn to_string(gpx: &Gpx) -> String {
     let mut root = el("gpx");
@@ -180,6 +180,7 @@ pub fn to_string(gpx: &Gpx) -> String {
         for rp in &r.points {
             let mut pexts = rp.point.extensions.clone();
             ext::write_role(&mut pexts, rp.role);
+            ext::write_path(&mut pexts, &rp.path);
             e.push(point("rtept", &rp.point, pexts));
         }
         root.push(e);
