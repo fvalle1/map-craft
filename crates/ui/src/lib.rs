@@ -5,6 +5,8 @@ mod camera;
 mod files;
 mod icons;
 mod inspector;
+mod migration;
+mod notifications;
 mod overlay;
 mod routing;
 mod sidebar;
@@ -60,7 +62,8 @@ pub struct Desktop {
     routing: routing::Routing,
     map_id: Option<egui::Id>,
     last_map_click: Option<Pos2>,
-    notice: Option<String>,
+    notices: notifications::Notices,
+    migration: migration::Migration,
     drag_start: Option<Pos2>,
 }
 impl Desktop {
@@ -123,12 +126,13 @@ impl Desktop {
             routing: Default::default(),
             map_id: None,
             last_map_click: None,
-            notice: None,
+            notices: Default::default(),
+            migration: Default::default(),
             drag_start: None,
         })
     }
     pub fn notify(&mut self, message: String) {
-        self.notice = Some(message);
+        self.notices.push(message);
     }
     pub fn settled(&self) -> bool {
         self.tiles_settled() && !self.routing.pending()
@@ -146,8 +150,10 @@ impl Desktop {
         let before = self.layout;
         self.poll_route();
         self.poll_vectors(ctx);
-        self.file_keys(ctx);
-        if !self.files.editing() && !self.vectors.typing && !self.inspector.typing {
+        if !self.migration.open {
+            self.file_keys(ctx);
+        }
+        if !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
@@ -160,7 +166,7 @@ impl Desktop {
             }
         }
         ctx.input(|i| {
-            if !self.files.editing() && i.modifiers.command && i.modifiers.alt {
+            if !self.dialog_active() && i.modifiers.command && i.modifiers.alt {
                 for (key, p) in [
                     (Key::S, Panel::Sidebar),
                     (Key::I, Panel::Inspector),
@@ -222,6 +228,7 @@ impl Desktop {
                 } else {
                     self.inspector.typing = false;
                 }
+                self.notice_toggle(ui, &t, full, bottom);
                 let painter = ui.painter();
                 painter.hline(full.x_range(), bottom, Stroke::new(t.hairline, t.line));
                 let y = bottom + t.status * 0.5;
@@ -273,21 +280,8 @@ impl Desktop {
             });
         self.dialogs(ctx);
         self.file_dialog(ctx);
-        if let Some(message) = &self.notice {
-            let mut close = false;
-            egui::Window::new("Library notification")
-                .anchor(Align2::CENTER_TOP, vec2(0., t.bar + t.gap))
-                .collapsible(false)
-                .resizable(false)
-                .show(ctx, |ui| {
-                    ui.set_max_width(360.);
-                    ui.label(message);
-                    close = ui.button("Dismiss").clicked();
-                });
-            if close {
-                self.notice = None;
-            }
-        }
+        self.notification_panel(ctx, &t);
+        self.migration_sheet(ctx);
         let center = self.camera.center();
         self.engine.view.camera = engine::Camera {
             lat: center.lat(),

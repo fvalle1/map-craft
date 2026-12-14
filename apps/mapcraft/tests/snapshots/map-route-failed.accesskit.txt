@@ -36,4 +36,5 @@
   Label  No elevation data
   Button  Collapse Inspector [expanded=true]
   Label  Nothing selected
+  Button  Notifications [toggled=False] [expanded=false]
   Status  Cursor 44.40717°, 7.59463°. Offline. Zoom 13.0

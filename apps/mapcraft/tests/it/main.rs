@@ -137,6 +137,7 @@ fn offline_snapshot() -> Result<()> {
         "light",
         "dark",
         "gpx-import",
+        "notifications",
         "osm",
         "topo",
         "route",
@@ -175,6 +176,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
         }
+        if mode == "notifications" {
+            cmd.env("MAPCRAFT_SNAPSHOT_NOTICES", "1");
+        }
         let result = cmd.output().unwrap();
         assert!(
             result.status.success(),
@@ -182,6 +186,13 @@ fn offline_snapshot() -> Result<()> {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode == "notifications" {
+            assert!(
+                tree.contains("Clear history")
+                    && tree.contains("Notifications · Close panel [toggled=True]"),
+                "{tree}"
+            );
+        }
         if mode.starts_with("route") {
             assert!(tree.contains("Route (R) [selected=true]"), "{tree}");
             if mode == "route" {

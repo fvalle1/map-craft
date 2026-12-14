@@ -73,3 +73,9 @@ The routing graphs in `crates/ui/tests/it/library_ui.rs` and
 `apps/mapcraft/tests/it/main.rs` use invented paths. The `map-route` and
 `map-route-failed` snapshots and AccessKit reports use MapCraft's original
 synthetic terrain. No OSM extract or personal track was used.
+
+## Desktop notification example
+
+The two session messages in the notifications preview are invented for the
+synthetic desktop library. The opt-in migration test does not save images or
+write the source data to the repository.

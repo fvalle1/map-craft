@@ -33,7 +33,7 @@ impl Desktop {
         if r.clicked() || r.drag_started() {
             r.request_focus()
         }
-        if !self.files.editing()
+        if !self.dialog_active()
             && !self.vectors.typing
             && self.edit.is_none()
             && (r.has_focus() || ui.memory(|m| m.focused().is_none()))
@@ -49,7 +49,7 @@ impl Desktop {
                 self.camera.pan(movement * 80.)
             }
         }
-        if !self.files.editing()
+        if !self.dialog_active()
             && !self.vectors.typing
             && !self.inspector.typing
             && self.edit.is_none()
