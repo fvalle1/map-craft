@@ -14,7 +14,7 @@ use tiles::{Cache, Source};
 use ui::{Camera, Desktop, install_fonts};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--graph <path>] [--dem <HGT directory>] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo | --vector-map <folder.gmap|network.osm.pbf>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
+const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--graph <path>] [--device-folder <dir>] [--dem <HGT directory>] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo | --vector-map <folder.gmap|network.osm.pbf>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
 
 fn main() -> ExitCode {
     match run() {
@@ -31,6 +31,7 @@ fn run() -> Result<()> {
     let mut zoom = None;
     let mut graph = None;
     let mut dem = None;
+    let mut device = None;
     let mut library = None;
     let mut local = None;
     let mut vector = None;
@@ -47,6 +48,7 @@ fn run() -> Result<()> {
                 zoom = Some(args.next().ok_or(USAGE)?.to_str().ok_or(USAGE)?.parse()?)
             }
             Some("--graph") => graph = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
+            Some("--device-folder") => device = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--dem") => dem = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--library") => library = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--vector-map" | "--gmap") => {
@@ -160,6 +162,9 @@ fn run() -> Result<()> {
     )
     .ok_or("invalid saved zoom")?;
     let mut app = Desktop::with_engine(engine, camera, source, cache, settings)?;
+    if let Some(path) = device {
+        app.set_device_folder(&path)?;
+    }
     if let Some(path) = dem {
         app.load_dem(&path)
             .map_err(|error| format!("Could not open terrain directory. {error}"))?;

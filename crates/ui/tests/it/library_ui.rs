@@ -807,6 +807,50 @@ fn keyboard_track_tools_reverse_the_selected_track_and_support_undo() {
 }
 
 #[test]
+fn mounted_device_picker_imports_the_selected_file_and_allows_undo()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut app, _, _) = fixture();
+    let ctx = context();
+    let root = std::env::temp_dir().join(format!("mapcraft-fake-volume-{}", std::process::id()));
+    std::fs::create_dir(&root)?;
+    let mounted = root.join("Trail GPS");
+    let gpx = mounted.join("GPX");
+    std::fs::create_dir_all(&gpx)?;
+    std::fs::write(gpx.join("walk.gpx"),br#"<gpx version="1.1" creator="MapCraft" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="44" lon="7"><name>Spring</name></wpt></gpx>"#)?;
+    app.set_device_folder(&mounted)?;
+    for label in ["Devices · Trail GPS", "walk.gpx", "Import GPX"] {
+        frame(&mut app, &ctx, 1100., None);
+        let tree = frame(&mut app, &ctx, 1100., None);
+        let rect = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some(label))
+            .and_then(|(_, n)| n.bounds())
+            .ok_or_else(|| format!("Missing {label}"))?;
+        let pos = pos2(
+            ((rect.x0 + rect.x1) / 2.) as f32,
+            ((rect.y0 + rect.y1) / 2.) as f32,
+        );
+        click(&mut app, &ctx, pos, Modifiers::NONE);
+    }
+    let list = app
+        .engine()
+        .library()
+        .lists()?
+        .into_iter()
+        .find(|l| l.name == "From device")
+        .ok_or("Missing device list")?;
+    let items = app.engine().library().summaries(View::List(list.id))?;
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].name, "Spring");
+    cmd(&mut app, &ctx, Key::Z);
+    assert!(app.engine().library().list(list.id).is_err());
+    assert!(gpx.join("walk.gpx").exists());
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
 fn hiding_tracks_removes_their_grade_overlay() -> Result<(), Box<dyn std::error::Error>> {
     let mut engine = Engine::new(Library::open_in_memory()?, Box::new(SystemClock))?;
     let item = Item::new(

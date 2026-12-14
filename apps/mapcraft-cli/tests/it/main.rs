@@ -300,3 +300,35 @@ fn legacy_import_creates_default_only_after_preview() -> Result<(), Box<dyn std:
     fs::remove_dir_all(root)?;
     Ok(())
 }
+
+#[test]
+fn explicit_device_folder_supports_receive_preview_and_send()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-usb-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let folder = root.join("GPX");
+    fs::create_dir(&folder)?;
+    let original=br#"<gpx version="1.1" creator="MapCraft" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="40" lon="7"><name>Spring</name></wpt></gpx>"#;
+    fs::write(folder.join("walk.gpx"), original)?;
+    let run = |id: &str,
+               args: serde_json::Value|
+     -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+        let out = isolated_cli(&root)
+            .args(["command", "run", id, "--device-folder"])
+            .arg(&root)
+            .arg("--args")
+            .arg(args.to_string())
+            .output()?;
+        assert!(out.status.success(), "{out:?}");
+        Ok(serde_json::from_slice(&out.stdout)?)
+    };
+    let received = run("device.receive", serde_json::json!({"file":"walk.gpx"}))?;
+    let args = serde_json::json!({"items":received["created"]});
+    run("device.preview", args.clone())?;
+    assert_eq!(fs::read_dir(&folder)?.count(), 1);
+    run("device.send", args)?;
+    assert_eq!(fs::read_dir(&folder)?.count(), 2);
+    assert_eq!(fs::read(folder.join("walk.gpx"))?, original);
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
