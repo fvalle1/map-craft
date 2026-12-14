@@ -2,6 +2,7 @@
 //! edits. A selection export never includes sibling items or source filenames.
 use super::failure;
 use crate::{CancelToken, Error};
+use geo::Coord;
 use gpx::{Gpx, Line, Point, Role};
 use library::{Geometry, Item, RoutePoint, Segment};
 use serde_json::{Value, json};
@@ -175,6 +176,91 @@ fn track_segment(
     Ok(old)
 }
 
+// The library codec stores route positions in units of 1e-7 degrees. Compare
+// at that precision so an unedited import keeps its original GPX vertices,
+// leg boundaries and any directions nested under rpt.
+fn stored_position(p: Coord) -> (i64, i64) {
+    (
+        (p.lat() * 1e7).round() as i64,
+        (p.lon() * 1e7).round() as i64,
+    )
+}
+
+fn route_points(
+    original: Vec<gpx::RoutePoint>,
+    points: &[RoutePoint],
+    path: &[Coord],
+) -> Result<Vec<gpx::RoutePoint>, Error> {
+    let same_stops = original
+        .iter()
+        .map(|p| (stored_position(p.point.at), p.role == Role::Shaping))
+        .eq(points.iter().map(|p| (stored_position(p.at), p.shaping)));
+    if same_stops
+        && original
+            .iter()
+            .flat_map(|p| p.path.iter().copied())
+            .map(stored_position)
+            .eq(path.iter().copied().map(stored_position))
+    {
+        return Ok(original);
+    }
+
+    let mut stops = Vec::new();
+    let mut prior = original.into_iter();
+    for p in points {
+        let old = prior.next();
+        // Without a cached path, shaping points are still needed to draw the route.
+        if p.shaping && !path.is_empty() {
+            continue;
+        }
+        let mut stop = old
+            .filter(|old| stored_position(old.point.at) == stored_position(p.at))
+            .unwrap_or_else(|| gpx::RoutePoint {
+                point: Point::new(p.at),
+                role: Role::Via,
+                path: Vec::new(),
+            });
+        stop.point.at = p.at;
+        stop.role = if p.shaping { Role::Shaping } else { Role::Via };
+        stop.path.clear();
+        stops.push(stop);
+    }
+    if !path.is_empty() {
+        split_path(&mut stops, path)?;
+    }
+    Ok(stops)
+}
+
+/// A cached library route has a single ordered path. Assign each vertex to
+/// exactly one outgoing leg, consuming the shared boundary on arrival.
+fn split_path(stops: &mut [gpx::RoutePoint], mut path: &[Coord]) -> Result<(), Error> {
+    let Some((_, mut legs)) = stops.split_last_mut().filter(|(_, legs)| !legs.is_empty()) else {
+        return Err(failure("A calculated route needs at least two via points"));
+    };
+    while let Some((leg, rest)) = legs.split_first_mut() {
+        let Some(next) = rest.first() else {
+            leg.path.extend_from_slice(path);
+            break;
+        };
+        let via = next.point.at;
+        // Stops picked off a trail can differ from their snapped vertices.
+        // Prefer the first exact occurrence on loops and out-and-back routes.
+        let boundary = path.iter().position(|&p| p == via).or_else(|| {
+            path.iter()
+                .enumerate()
+                .map(|(i, p)| (i, p.distance(via)))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(i, _)| i)
+        });
+        if let Some((head, tail)) = boundary.and_then(|i| path.split_at_checked(i + 1)) {
+            leg.path.extend_from_slice(head);
+            path = tail;
+        }
+        legs = rest;
+    }
+    Ok(())
+}
+
 pub(super) fn append(doc: &mut Gpx, item: Item) -> Result<(), Error> {
     let mut prior = match item.extra.get("gpx") {
         Some(Value::String(xml)) => gpx::parse(xml.as_bytes()).map_err(failure)?,
@@ -197,24 +283,10 @@ pub(super) fn append(doc: &mut Gpx, item: Item) -> Result<(), Error> {
             }
             doc.waypoints.push(p);
         }
-        Geometry::Route { points, .. } => {
+        Geometry::Route { points, path } => {
             let mut r = prior.routes.pop().unwrap_or_default();
             update_line(&mut r.line, &item);
-            let mut original = std::mem::take(&mut r.points).into_iter();
-            for point in points {
-                let mut p = original.next().unwrap_or_else(|| gpx::RoutePoint {
-                    point: Point::new(point.at),
-                    role: Role::Via,
-                    path: vec![],
-                });
-                p.point.at = point.at;
-                if point.shaping {
-                    p.role = Role::Shaping;
-                } else if p.role == Role::Shaping {
-                    p.role = Role::Via;
-                }
-                r.points.push(p);
-            }
+            r.points = route_points(r.points, points, path)?;
             doc.routes.push(r);
         }
         Geometry::Track { segments } => {
