@@ -1,5 +1,5 @@
 # 013 Icons and visual identity
-Status: claimed
+Status: done
 Owner: visual identity agent
 Branch: task/013-icons-visuals (PR #29)
 Depends on: —

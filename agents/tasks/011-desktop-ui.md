@@ -1,5 +1,5 @@
 # 011 Desktop UI: window, map view and panels
-Status: review
+Status: done
 Owner: desktop UI agent
 Branch: task/011-accessibility (PR #37)
 Depends on: 001, 010 and 012 (done)

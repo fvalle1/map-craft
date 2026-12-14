@@ -1,5 +1,5 @@
 # 016 Click-to-route on the desktop map
-Status: review
+Status: done
 Owner: Codex
 Branch: task/016-click-route (PR #43)
 Depends on: 001, 010, 012 and desktop milestone B (merged)

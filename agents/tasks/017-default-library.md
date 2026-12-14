@@ -1,5 +1,5 @@
 # 017 Default library location
-Status: review
+Status: done
 Owner: Codex
 Branch: `task/017-default-library` (PR #44)
 Depends on: 010 and desktop milestone B (merged)
