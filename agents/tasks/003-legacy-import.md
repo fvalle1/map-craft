@@ -9,7 +9,7 @@ Owns: `crates/legacy-import`, `apps/mapcraft-cli` (the `import-legacy` subcomman
 Read a reference-app library folder into plain Rust types: waypoints, routes, tracks, lists, folders. The library crate (task 010) stores them. This task only parses.
 
 ## Scope
-- Readers for `AllData.gdb`, `FolderData.gfi` and `TrackSegments/*`, following `docs/spec/formats/legacy-library.md`. **The spec is the only source:** clean room, no GPL code (GPSBabel's reader is off-limits).
+- Readers for `AllData.gdb`, `FolderData.gfi` and `TrackSegments/*`, following `docs/spec/formats/legacy-library.md`. The spec comes first. GPL-3.0-compatible readers, such as GPSBabel's `.gdb` reader (check its licence first), MAY be studied or ported under CLAUDE.md rule 5, with credit. Anything new you learn goes back into the format doc.
 - Fields to read:
   - waypoints: name, position, comment, times;
   - tracks: positions from the `T` blocks, joined by index with segment-file times and elevations;

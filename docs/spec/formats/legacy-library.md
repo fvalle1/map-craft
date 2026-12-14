@@ -1,6 +1,6 @@
 # Reference-app library format (clean-room notes)
 
-Used by the importer in ux.md §13. Everything here comes from **our own observation** of the user's library files, which were read read-only with `xxd` and small throwaway probes. No GPL source was consulted: GPSBabel has a `.gdb` reader, so it is off-limits, as are QMapShack and others. If any public, non-GPL description of the format is used later, list it under *Sources*.
+Used by the importer in ux.md §13. Everything here comes from **our own observation** of the user's library files, which were read read-only with `xxd` and small throwaway probes. So far no other project's code was consulted. Since MapCraft is GPL-3.0-or-later, readers such as GPSBabel's `.gdb` reader MAY be studied under CLAUDE.md rule 5, after checking their licence. Any source used goes under *Sources*.
 
 Status: **early.** The confirmed facts are marked ✅. Everything else is a hypothesis to test by differential observation (see *Method*).
 

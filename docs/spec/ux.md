@@ -360,7 +360,7 @@ Results are limited to a radius from the screen centre (default 500 miles), can 
   - Options are per device and are shown in the send sheet with a preview: points before and after simplification, and the route as a track if the device needs it.
   - Writing goes to the device's GPX folder in one new file per send, named with the date and the first item's name. Existing files are never overwritten.
 - **Eject:** ⌘E, with a warning if a write is still running.
-- **MTP devices (later, M5+):** newer units (watches, bike computers, recent handhelds) appear over MTP rather than as a disk. macOS has no built-in MTP support. MapCraft will speak MTP itself over USB through a permissively licensed Rust USB crate. LGPL `libmtp` can't be used (CLAUDE.md licence rule). Until then the device section says MTP devices aren't supported yet.
+- **MTP devices (later, M5+):** newer units (watches, bike computers, recent handhelds) appear over MTP rather than as a disk. macOS has no built-in MTP support. MapCraft will speak MTP itself over USB through a pure-Rust USB crate (preferred). LGPL `libmtp` is licence-compatible and is the fallback. Until then the device section says MTP devices aren't supported yet.
 - **Course files:** sending a route or track as a FIT course is planned for devices that prefer courses to GPX.
 - **No proprietary device protocols** beyond MTP and USB mass storage.
 - **Testing:** any folder can be designated a stand-in device (`--device-folder DIR`), so transfer is testable without hardware.

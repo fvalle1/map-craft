@@ -28,7 +28,7 @@ MapCraft's own look: an app icon, toolbar and menu icons, and the waypoint symbo
 
 ## Rules (clean room and licences)
 - **Draw everything new.** You MUST NOT copy, trace or adapt the reference app's icons or any GPS vendor's artwork. Screenshots may be used only to check *which* concepts need an icon, never how one looks.
-- **No third-party icon sets** unless their licence is on the permissive list in `CLAUDE.md` (e.g. CC0, MIT or ISC sets such as Maki or Lucide). Even then, prefer our own. Every borrowed file gets a line in `assets/ATTRIBUTION.md` with its source, licence and any changes.
+- **No third-party icon sets** unless their licence is compatible with GPL-3.0-or-later (CLAUDE.md rule 5; e.g. CC0, MIT or ISC sets such as Maki or Lucide). Even then, prefer our own. Every borrowed file gets a line in `assets/ATTRIBUTION.md` with its source, licence and any changes.
 - **File format:** SVG sources are hand-authored or exported clean. No embedded bitmaps, no fonts as outlines from proprietary typefaces, no editor metadata.
 - **Fonts:** no font files are added in this task.
 

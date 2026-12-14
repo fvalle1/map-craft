@@ -1,5 +1,5 @@
 # 012 App engine: commands, undo, background tasks
-Status: review
+Status: done
 Owner: app agent
 Branch: task/012-engine (PR #14)
 Depends on: 010 (library, PR #5). It may start stacked on `feat/app` while #5 is in review.
