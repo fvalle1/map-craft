@@ -203,7 +203,11 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
                 ms(w.created, now_ms),
             );
             item.notes = w.comment.clone();
-            item.extra = legacy_extra(serde_json::json!({ "class": w.class }));
+            let mut fields = serde_json::json!({ "class": w.class });
+            if let Some(words) = w.after_proximity {
+                fields["after_proximity"] = serde_json::json!(words);
+            }
+            item.extra = legacy_extra(fields);
             item
         };
         let id = add(lib, &mut out, ItemType::Waypoint, &w.key, &make)?;

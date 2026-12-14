@@ -3,7 +3,7 @@ Status: review
 Owner: Codex
 Branch: `task/015-import-followups`
 Depends on: 003 (done)
-Owns: `crates/legacy`, `apps/mapcraft-cli/src/import_legacy.rs` and its tests, and a read-only preview constructor in `crates/library/src/store.rs`
+Owns: `crates/legacy`, `apps/mapcraft-cli/src/import_legacy.rs` and its tests, a read-only preview constructor in `crates/library/src/store.rs` and the synthetic legacy waypoint initializer in `crates/engine/tests/it/main.rs`
 
 ## Goal
 Preview an import without writing files and keep more of each track's original data.
