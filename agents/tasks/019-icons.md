@@ -1,7 +1,7 @@
 # 019 Toolbar icons and waypoint symbols
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Codex
+Branch: `task/019-icons` (PR #48)
 Depends on: 011 and 013 (merged)
 Owns: icon loading and display in `crates/ui`, toolbar controls and waypoint rendering, related tests and desktop snapshot updates
 
