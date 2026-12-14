@@ -43,8 +43,18 @@
   Button  Show steep grade bands [toggled=False]
   Slider  Elevation profile. 0.00 km · 860 m. Total · 7.22 km  ·  ↑ 153 m  ↓ 77 m  ·  +1.1%  ·  1:12:00. Arrow keys move. Shift and arrows select a range.
   Button  Collapse Inspector [expanded=true]
-  Label  Valley walk
-track
+  TextInput  Name
+  Button  Pine
+  Button  Blue
+  Button  Violet
+  Button  Ochre
+  Button  Red
+  Button  Slate
+  TextInput  Activity
+  MultilineTextInput  Notes
+  Button  Segment 1 · 10 points
+  Button  Save
+  Button  Cancel
   Button  Notifications [toggled=False] [expanded=false]
   Status  Centre 44.39000°, 7.55000°. Offline. Zoom 13.0
   Heading  Track tools
