@@ -158,6 +158,7 @@ fn offline_snapshot() -> Result<()> {
     for mode in [
         "light",
         "dark",
+        "inspector",
         "gpx-import",
         "notifications",
         "osm",
@@ -201,6 +202,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
         }
+        if mode == "inspector" {
+            cmd.env("MAPCRAFT_SNAPSHOT_INSPECTOR", "1");
+        }
         if mode == "track-tools" {
             cmd.env("MAPCRAFT_SNAPSHOT_TRACK_TOOLS", "1");
         }
@@ -231,6 +235,11 @@ fn offline_snapshot() -> Result<()> {
                 "m contours",
                 "Steep ≥12%",
             ] {
+                assert!(tree.contains(label), "{tree}");
+            }
+        }
+        if mode == "inspector" {
+            for label in ["Latitude", "Longitude", "Elevation (m)", "Notes", "Cancel"] {
                 assert!(tree.contains(label), "{tree}");
             }
         }

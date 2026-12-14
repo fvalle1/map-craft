@@ -619,6 +619,57 @@ fn keep_straight_resolves_only_the_displayed_failure() -> Result<(), Box<dyn std
 }
 
 #[test]
+fn inspector_moves_a_waypoint_and_undo_restores_the_original_map_hit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut app, _, ids) = fixture();
+    let ctx = context();
+    let c = centre(&app);
+    let id = *ids.first().ok_or("no waypoint")?;
+    let original = app.engine().library().get_item(id)?;
+    let control = |app: &mut Desktop, label: &str| -> Result<Pos2, String> {
+        let tree = frame(app, &ctx, 1100., None);
+        let b = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| {
+                n.label() == Some(label)
+                    && matches!(
+                        n.role(),
+                        egui::accesskit::Role::TextInput | egui::accesskit::Role::Button
+                    )
+            })
+            .and_then(|(_, n)| n.bounds())
+            .ok_or_else(|| format!("no {label} control"))?;
+        Ok(pos2((b.x0 + b.x1) as f32 / 2., (b.y0 + b.y1) as f32 / 2.))
+    };
+    frame(&mut app, &ctx, 1100., None);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    let longitude = control(&mut app, "Longitude")?;
+    click(&mut app, &ctx, longitude, Modifiers::NONE);
+    cmd(&mut app, &ctx, Key::A);
+    let moved = app.camera.at(vec2(90., 0.));
+    input(
+        &mut app,
+        &ctx,
+        vec![Event::Text(moved.lon().to_string())],
+        Modifiers::NONE,
+    );
+    let save = control(&mut app, "Save")?;
+    click(&mut app, &ctx, save, Modifiers::NONE);
+    let edited = app.engine().library().get_item(id)?;
+    assert_ne!(original.geometry, edited.geometry);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    assert!(app.engine().view.selection.is_empty());
+    click(&mut app, &ctx, c + vec2(90., 0.), Modifiers::NONE);
+    assert_eq!(app.engine().view.selection, vec![id]);
+    cmd(&mut app, &ctx, Key::Z);
+    assert_eq!(app.engine().library().get_item(id)?, original);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    assert_eq!(app.engine().view.selection, vec![id]);
+    Ok(())
+}
+
+#[test]
 fn profile_links_the_map_keyboard_and_undoable_range_copy() -> Result<(), Box<dyn std::error::Error>>
 {
     let mut engine = Engine::new(Library::open_in_memory()?, Box::new(SystemClock))?;

@@ -47,6 +47,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             steep: Some(12),
         };
     }
+    let waypoint = std::env::var_os("MAPCRAFT_SNAPSHOT_INSPECTOR").is_some();
     if notifications {
         app.notify("Imported 2 waypoints, 1 route and 1 track.".into());
         app.notify("Exported 2 waypoints to GPX.".into());
@@ -72,6 +73,18 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
                     physical_key: None,
                     pressed,
                     repeat: false,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
+        if waypoint && (1..=3).contains(&frames) {
+            let pos = egui::pos2(706., 292.);
+            input.events.push(egui::Event::PointerMoved(pos));
+            if frames > 1 {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: frames == 2,
                     modifiers: input.modifiers,
                 });
             }
@@ -140,6 +153,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             renderer.update_texture(&device, &queue, *id, delta)
         }
         if app.settled()
+            && (!waypoint || frames >= 6)
             && (!import_dialog || frames >= 5)
             && (!route || frames >= 9)
             && (!profile || frames >= 10)

@@ -22,6 +22,23 @@ plain lists, existing smart lists, recent imports, Unlisted and Trash. The
 items pane sorts by name, type, date, distance and ascent. A route without
 a calculated path shows only its control points.
 
+## Inspector
+
+Select an item on the map or in the sidebar. Edit its details on the right
+and choose Save. Command-Z reverts the entire change, including a colour
+or symbol applied to several selected items. Cancel discards unsaved edits.
+Waypoints use decimal degrees and metres. Expand Symbol to search by name,
+category or keyword. For a track, expand its segment and select a point to
+edit its position or elevation.
+
+Track statistics count successive samples within one segment. Time and
+speed use adjacent samples with increasing timestamps. Moving time excludes
+stationary intervals. Missing elevations break climbs and descents. Route
+leg distances in the inspector are straight lines between via points.
+With a local `--dem` folder, Elevation from DEM fills the waypoint's draft
+height. Save to commit it. Custom symbols and route recalculation in the
+inspector are unavailable.
+
 ## Controls
 
 | Action | Input |

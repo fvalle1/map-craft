@@ -36,6 +36,25 @@ pub(crate) struct Theme {
     pub corner: f32,
 }
 impl Theme {
+    pub fn track_color(&self, value: Option<u32>) -> Color32 {
+        let Some(rgb) = value else { return self.track };
+        // Imported colours may be invisible over the white path casing.
+        // Resolve them to the closest high-contrast palette entry for display.
+        let distance = |color: u32| {
+            let [_, r, g, b] = rgb.to_be_bytes();
+            let [_, x, y, z] = color.to_be_bytes();
+            let square = |a: u8, b: u8| i32::from(a.abs_diff(b)).pow(2);
+            square(r, x) + square(g, y) + square(b, z)
+        };
+        engine::TRACK_COLORS
+            .iter()
+            .min_by_key(|(_, c)| distance(*c))
+            .map_or(self.track, |(_, c)| {
+                let [_, r, g, b] = c.to_be_bytes();
+                Color32::from_rgb(r, g, b)
+            })
+    }
+
     pub fn new(dark: bool) -> Self {
         let color = |light: [u8; 3], night: [u8; 3]| {
             let [r, g, b] = if dark { night } else { light };
