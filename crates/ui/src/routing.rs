@@ -13,6 +13,7 @@ use std::{
 
 enum Edit {
     Add(Coord, Mode),
+    Replan(Vec<(route::RoutePoint, Mode)>),
     Pop,
     Straight(usize),
     Shape(Handle, Coord),
@@ -27,6 +28,7 @@ enum Handle {
 #[derive(Default)]
 struct Preview {
     points: Vec<RoutePoint>,
+    controls: Vec<(route::RoutePoint, Mode)>,
     legs: Vec<Arc<Leg>>,
     stats: Stats,
     error: Option<&'static str>,
@@ -35,6 +37,9 @@ struct Preview {
 impl Preview {
     fn apply(plan: &mut Plan<'_>, edit: Edit) -> Self {
         let result = match edit {
+            Edit::Replan(stops) => stops
+                .into_iter()
+                .try_for_each(|(point, mode)| plan.push(point, mode)),
             Edit::Add(at, mode) => plan.push(route::RoutePoint::via(at), mode),
             Edit::Pop => {
                 plan.pop();
@@ -66,6 +71,25 @@ impl Preview {
             .collect();
         Self {
             points,
+            controls: plan
+                .points()
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    let straight = i
+                        .checked_sub(1)
+                        .and_then(|j| plan.legs().get(j))
+                        .is_some_and(|l| l.status == Status::Straight);
+                    (
+                        *p,
+                        if straight {
+                            Mode::Straight
+                        } else {
+                            Mode::Routed
+                        },
+                    )
+                })
+                .collect(),
             legs: plan.legs().to_vec(),
             stats: plan.stats(),
             error: result.err(),
@@ -110,14 +134,21 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(graph: Arc<Graph>) -> io::Result<Self> {
+    fn start(
+        graph: Arc<Graph>,
+        profile: Profile,
+        terrain: Option<Arc<dem::Dem>>,
+    ) -> io::Result<Self> {
         let (edits, requests) = mpsc::channel();
         let (results, updates) = mpsc::channel();
         std::thread::Builder::new()
             .name("route".into())
             .spawn(move || {
-                let profile = Profile::default();
-                let Ok(mut plan) = Plan::new(&graph, &profile, &NoElevation) else {
+                let elevation: &dyn route::ElevationSource = match terrain.as_deref() {
+                    Some(dem) => dem,
+                    None => &NoElevation,
+                };
+                let Ok(mut plan) = Plan::new(&graph, &profile, elevation) else {
                     return;
                 };
                 for edit in requests {
@@ -137,6 +168,8 @@ impl Worker {
 #[derive(Default)]
 pub(super) struct Routing {
     graph: Arc<Graph>,
+    pub profile: Profile,
+    pub terrain: Option<Arc<dem::Dem>>,
     worker: Option<Worker>,
     preview: Preview,
     drag: Option<Handle>,
@@ -144,6 +177,29 @@ pub(super) struct Routing {
 }
 
 impl Routing {
+    pub fn edges(&self) -> usize {
+        self.graph.edge_count()
+    }
+    pub fn has_draft(&self) -> bool {
+        !self.preview.points.is_empty() || self.pending()
+    }
+    pub fn configure(
+        &mut self,
+        graph: Option<Graph>,
+        profile: Profile,
+        terrain: Option<Arc<dem::Dem>>,
+    ) {
+        if let Some(graph) = graph {
+            self.graph = Arc::new(graph);
+        }
+        self.profile = profile;
+        self.terrain = terrain;
+        let controls = std::mem::take(&mut self.preview.controls);
+        self.clear();
+        if !controls.is_empty() {
+            self.edit(Edit::Replan(controls));
+        }
+    }
     pub fn clear(&mut self) {
         // Dropping the receiver also discards results from a cancelled search.
         self.worker = None;
@@ -159,7 +215,12 @@ impl Routing {
     fn edit(&mut self, edit: Edit) {
         self.finish = false;
         if self.worker.is_none() {
-            self.worker = Worker::start(self.graph.clone()).ok();
+            self.worker = Worker::start(
+                self.graph.clone(),
+                self.profile.clone(),
+                self.terrain.clone(),
+            )
+            .ok();
         }
         if let Some(worker) = &mut self.worker
             && worker.edits.send(edit).is_ok()
@@ -216,7 +277,7 @@ impl Routing {
         let missing = self.graph.edge_count() == 0;
         if let Some((i, reason)) = self.preview.failure() {
             let why = if missing {
-                "no graph loaded. Start with --graph"
+                "no graph loaded. File → Plan route or --graph"
             } else {
                 &reason
             };
@@ -224,7 +285,7 @@ impl Routing {
         }
         if self.preview.legs.is_empty() {
             return if missing {
-                "No graph loaded. Start with --graph or Alt-click for straight legs.".into()
+                "No graph loaded. Open File → Plan route or Alt-click for straight legs.".into()
             } else {
                 "Hiking · Click or press A at centre · Alt for straight".into()
             };
@@ -246,10 +307,25 @@ impl Routing {
         if self.pending() || self.preview.failure().is_some() || self.preview.legs.is_empty() {
             return None;
         }
+        let terrain = if self.terrain.is_none() || stats.flat_fallback_m >= stats.distance_m {
+            "no elevation".into()
+        } else {
+            format!(
+                "+{:.0} / −{:.0} m{}",
+                stats.ascent_m,
+                stats.descent_m,
+                if stats.flat_fallback_m > 0. {
+                    " partial"
+                } else {
+                    ""
+                }
+            )
+        };
         Some(format!(
-            "{:.2} km · est. {:.0} min · Tobler 1.0 · no elevation",
+            "{:.2} km · est. {:.0} min · Tobler {:.1} · {terrain}",
             stats.distance_m / 1000.,
-            (stats.seconds / 60.).ceil()
+            (stats.seconds / 60.).ceil(),
+            self.profile.pace
         ))
     }
 }

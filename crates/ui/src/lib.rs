@@ -7,6 +7,7 @@ mod icons;
 mod migration;
 mod notifications;
 mod overlay;
+mod planner;
 mod profile;
 mod routing;
 mod sidebar;
@@ -59,6 +60,7 @@ pub struct Desktop {
     previous: Option<Tool>,
     draft: Vec<geo::Coord>,
     routing: routing::Routing,
+    planner: planner::Planner,
     profile: profile::Dock,
     map_id: Option<egui::Id>,
     last_map_click: Option<Pos2>,
@@ -123,6 +125,7 @@ impl Desktop {
             previous: None,
             draft: Vec::new(),
             routing: Default::default(),
+            planner: Default::default(),
             profile: Default::default(),
             map_id: None,
             last_map_click: None,
@@ -149,8 +152,9 @@ impl Desktop {
         let t = Theme::new(ctx.style().visuals.dark_mode);
         let before = self.layout;
         self.poll_route();
+        self.planner_keys(ctx);
         self.poll_vectors(ctx);
-        if !self.migration.open {
+        if !self.migration.open && !self.planner.open {
             self.file_keys(ctx);
         }
         if !self.dialog_active() && !self.vectors.typing {
@@ -295,6 +299,7 @@ impl Desktop {
             });
         self.dialogs(ctx);
         self.file_dialog(ctx);
+        self.planner_sheet(ctx);
         self.notification_panel(ctx, &t);
         self.migration_sheet(ctx);
         let center = self.camera.center();

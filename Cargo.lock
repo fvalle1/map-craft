@@ -3559,6 +3559,7 @@ dependencies = [
  "route",
  "rstar",
  "serde_json",
+ "tempfile",
  "tiles",
 ]
 

@@ -17,6 +17,8 @@ legacy.workspace = true
 eframe.workspace = true
 geo.workspace = true
 image.workspace = true
+osm.workspace = true
+tempfile = "3"
 rstar = "0.12"
 route.workspace = true
 serde_json = "1"
@@ -27,5 +29,3 @@ tiles.workspace = true
 resvg = { version = "0.45.1", default-features = false }
 serde_json = "1"
 
-[dev-dependencies]
-osm.workspace = true

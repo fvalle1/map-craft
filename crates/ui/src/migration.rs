@@ -87,7 +87,7 @@ impl Migration {
 
 impl Desktop {
     pub(super) fn dialog_active(&self) -> bool {
-        self.files.editing() || self.migration.open
+        self.files.editing() || self.migration.open || self.planner.open
     }
     /// Only run discovery for an interactive launch. A dismissed offer is
     /// remembered in app preferences, independently of undoable library data.
