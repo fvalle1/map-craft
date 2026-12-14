@@ -33,3 +33,24 @@ pub enum Error {
     #[error("{0}")]
     Invalid(&'static str),
 }
+
+/// Resolve the per-user library shared by desktop and command-line clients.
+/// Relative or empty environment values must never redirect user data to
+/// the current working directory. This lookup creates no files.
+pub fn default_path() -> std::io::Result<std::path::PathBuf> {
+    let dir = |key| {
+        std::env::var_os(key)
+            .map(std::path::PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    #[cfg(target_os = "macos")]
+    let data = dir("HOME").map(|home| home.join("Library/Application Support"));
+    #[cfg(windows)]
+    let data =
+        dir("LOCALAPPDATA").or_else(|| dir("USERPROFILE").map(|home| home.join("AppData/Local")));
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let data = dir("XDG_DATA_HOME").or_else(|| dir("HOME").map(|home| home.join(".local/share")));
+    Ok(data
+        .ok_or_else(|| std::io::Error::other("no user data directory, pass --library <file>"))?
+        .join("MapCraft/library.mapcraft"))
+}
