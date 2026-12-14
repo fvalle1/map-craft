@@ -1,7 +1,7 @@
 # 013 Icons and visual identity
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: visual identity agent
+Branch: task/013-icons-visuals (PR #29)
 Depends on: —
 Owns: `assets/icons/`, `assets/brand/`, `docs/design/visual-identity.md`, `assets/ATTRIBUTION.md` (append only)
 
