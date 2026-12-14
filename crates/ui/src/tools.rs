@@ -38,6 +38,14 @@ impl Desktop {
         if typing {
             return;
         }
+        if ctx.input(|i| i.modifiers.shift && i.key_pressed(Key::F10)) {
+            self.open_track_tools(false);
+            return;
+        }
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::J)) {
+            self.open_track_tools(true);
+            return;
+        }
         if ctx.input(|i| i.key_pressed(Key::F2))
             && self.browser.view != View::Trash
             && let [id] = self.engine.view.selection.as_slice()

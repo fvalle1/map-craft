@@ -4,6 +4,7 @@ mod browser;
 mod camera;
 mod files;
 mod icons;
+mod inspector;
 mod migration;
 mod notifications;
 mod overlay;
@@ -12,6 +13,7 @@ mod profile;
 mod routing;
 mod sidebar;
 mod tools;
+mod track_tools;
 use engine::{Engine, Tool};
 use library::Library;
 mod layout;
@@ -54,7 +56,9 @@ pub struct Desktop {
     engine: Engine,
     browser: browser::Browser,
     files: files::Files,
+    track_tools: Option<track_tools::Dialog>,
     edit: Option<(sidebar::Edit, String)>,
+    inspector: inspector::Inspector,
     layers: bool,
     vectors: vectors::VectorMaps,
     previous: Option<Tool>,
@@ -119,7 +123,9 @@ impl Desktop {
             engine,
             browser,
             files: Default::default(),
+            track_tools: None,
             edit: None,
+            inspector: Default::default(),
             layers: false,
             vectors: Default::default(),
             previous: None,
@@ -154,10 +160,10 @@ impl Desktop {
         self.poll_route();
         self.planner_keys(ctx);
         self.poll_vectors(ctx);
-        if !self.migration.open && !self.planner.open {
+        if !self.dialog_active() {
             self.file_keys(ctx);
         }
-        if !self.dialog_active() && !self.vectors.typing {
+        if !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
@@ -219,33 +225,13 @@ impl Desktop {
                     self.profile.close();
                 }
                 if self.layout.inspector {
-                    pane(
+                    self.inspector_panel(
                         ui,
                         &t,
                         Rect::from_min_max(pos2(right, top), pos2(full.right(), bottom)),
-                        "Inspector",
-                        &self
-                            .engine
-                            .view
-                            .selection
-                            .first()
-                            .and_then(|id| self.browser.row(*id))
-                            .map_or_else(
-                                || "Nothing selected".into(),
-                                |r| {
-                                    if self.engine.view.selection.len() > 1 {
-                                        format!("{} selected", self.engine.view.selection.len())
-                                    } else {
-                                        format!(
-                                            "{}\n{}",
-                                            r.item.name.chars().take(24).collect::<String>(),
-                                            r.item.kind().as_str()
-                                        )
-                                    }
-                                },
-                            ),
-                        &mut self.layout.inspector,
                     )
+                } else {
+                    self.inspector.typing = false;
                 }
                 self.notice_toggle(ui, &t, full, bottom);
                 let painter = ui.painter();
@@ -300,6 +286,7 @@ impl Desktop {
         self.dialogs(ctx);
         self.file_dialog(ctx);
         self.planner_sheet(ctx);
+        self.track_dialog(ctx, &t);
         self.notification_panel(ctx, &t);
         self.migration_sheet(ctx);
         let center = self.camera.center();

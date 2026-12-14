@@ -61,8 +61,18 @@ impl Default for Registry {
         builders.insert("library.add_to_list", build::<AddToList>);
         builders.insert("library.remove_from_list", build::<RemoveFromList>);
         builders.insert("item.rename", build::<Rename>);
+        builders.insert("item.update", build::<crate::inspector::Update>);
         builders.insert("library.import_legacy", build::<crate::ImportLegacy>);
         builders.insert("library.import", build::<crate::ImportGpx>);
+        for id in [
+            "item.reverse",
+            "item.join",
+            "item.split",
+            "track.trim",
+            "track.simplify",
+        ] {
+            builders.insert(id, crate::tracks::build);
+        }
         Self { builders }
     }
 }

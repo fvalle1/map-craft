@@ -619,6 +619,57 @@ fn keep_straight_resolves_only_the_displayed_failure() -> Result<(), Box<dyn std
 }
 
 #[test]
+fn inspector_moves_a_waypoint_and_undo_restores_the_original_map_hit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut app, _, ids) = fixture();
+    let ctx = context();
+    let c = centre(&app);
+    let id = *ids.first().ok_or("no waypoint")?;
+    let original = app.engine().library().get_item(id)?;
+    let control = |app: &mut Desktop, label: &str| -> Result<Pos2, String> {
+        let tree = frame(app, &ctx, 1100., None);
+        let b = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| {
+                n.label() == Some(label)
+                    && matches!(
+                        n.role(),
+                        egui::accesskit::Role::TextInput | egui::accesskit::Role::Button
+                    )
+            })
+            .and_then(|(_, n)| n.bounds())
+            .ok_or_else(|| format!("no {label} control"))?;
+        Ok(pos2((b.x0 + b.x1) as f32 / 2., (b.y0 + b.y1) as f32 / 2.))
+    };
+    frame(&mut app, &ctx, 1100., None);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    let longitude = control(&mut app, "Longitude")?;
+    click(&mut app, &ctx, longitude, Modifiers::NONE);
+    cmd(&mut app, &ctx, Key::A);
+    let moved = app.camera.at(vec2(90., 0.));
+    input(
+        &mut app,
+        &ctx,
+        vec![Event::Text(moved.lon().to_string())],
+        Modifiers::NONE,
+    );
+    let save = control(&mut app, "Save")?;
+    click(&mut app, &ctx, save, Modifiers::NONE);
+    let edited = app.engine().library().get_item(id)?;
+    assert_ne!(original.geometry, edited.geometry);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    assert!(app.engine().view.selection.is_empty());
+    click(&mut app, &ctx, c + vec2(90., 0.), Modifiers::NONE);
+    assert_eq!(app.engine().view.selection, vec![id]);
+    cmd(&mut app, &ctx, Key::Z);
+    assert_eq!(app.engine().library().get_item(id)?, original);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    assert_eq!(app.engine().view.selection, vec![id]);
+    Ok(())
+}
+
+#[test]
 fn profile_links_the_map_keyboard_and_undoable_range_copy() -> Result<(), Box<dyn std::error::Error>>
 {
     let mut engine = Engine::new(Library::open_in_memory()?, Box::new(SystemClock))?;
@@ -713,4 +764,44 @@ fn profile_links_the_map_keyboard_and_undoable_range_copy() -> Result<(), Box<dy
     assert!(app.engine().library().get_item(new_id).is_err());
     assert!(app.engine().library().get_item(id).is_ok());
     Ok(())
+}
+
+#[test]
+fn keyboard_track_tools_reverse_the_selected_track_and_support_undo() {
+    let (mut app, _, ids) = fixture();
+    let ctx = context();
+    let c = centre(&app);
+    frame(&mut app, &ctx, 1100., None);
+    click(&mut app, &ctx, c + vec2(-90., -75.), Modifiers::NONE);
+    let id = ids[1];
+    let geometry = |app: &Desktop| app.engine().library().get_item(id).unwrap().geometry;
+    let original = geometry(&app);
+    let m = Modifiers::SHIFT;
+    input(
+        &mut app,
+        &ctx,
+        vec![key(Key::F10, true, m), key(Key::F10, false, m)],
+        m,
+    );
+    let tree = frame(&mut app, &ctx, 1100., None);
+    let button = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("Reverse track"))
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    click(
+        &mut app,
+        &ctx,
+        pos2(
+            ((button.x0 + button.x1) / 2.) as f32,
+            ((button.y0 + button.y1) / 2.) as f32,
+        ),
+        Modifiers::NONE,
+    );
+    assert_ne!(geometry(&app), original);
+    cmd(&mut app, &ctx, Key::Z);
+    assert_eq!(geometry(&app), original);
 }

@@ -89,39 +89,51 @@ pub(super) fn import(doc: Gpx, cancel: &CancelToken) -> Result<Vec<Item>, Error>
         items.push(item);
     }
     for t in doc.tracks {
-        let mut segments = Vec::new();
-        let mut partial = serde_json::Map::new();
-        let mut first = None;
-        for (index, segment) in t.segments.iter().enumerate() {
-            if cancel.is_cancelled() {
-                return Err(Error::Cancelled);
-            }
-            let mut s = Segment::default();
-            let mut times = Vec::new();
-            for p in &segment.points {
-                first = first.or(p.point.time);
-                s.points.push(p.point.at);
-                s.elevation.push(p.point.ele);
-                times.push(p.point.time);
-            }
-            if s.elevation.iter().all(Option::is_none) {
-                s.elevation.clear();
-            }
-            if times.iter().all(Option::is_some) {
-                s.times = times.into_iter().flatten().collect();
-            } else if times.iter().any(Option::is_some) {
-                partial.insert(index.to_string(), json!(times));
-            }
-            segments.push(s);
+        items.push(track_item(t, fallback, cancel, true)?);
+    }
+    Ok(items)
+}
+
+pub(crate) fn track_item(
+    t: gpx::Track,
+    fallback: i64,
+    cancel: &CancelToken,
+    keep_xml: bool,
+) -> Result<Item, Error> {
+    let mut segments = Vec::new();
+    let mut partial = serde_json::Map::new();
+    let mut first = None;
+    for (index, segment) in t.segments.iter().enumerate() {
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
         }
-        let mut item = line_item(
-            &t.line,
-            Geometry::Track { segments },
-            first.unwrap_or(fallback),
-        );
-        if !partial.is_empty() {
-            item.extra["partial_times"] = Value::Object(partial);
+        let mut s = Segment::default();
+        let mut times = Vec::new();
+        for p in &segment.points {
+            first = first.or(p.point.time);
+            s.points.push(p.point.at);
+            s.elevation.push(p.point.ele);
+            times.push(p.point.time);
         }
+        if s.elevation.iter().all(Option::is_none) {
+            s.elevation.clear();
+        }
+        if times.iter().all(Option::is_some) {
+            s.times = times.into_iter().flatten().collect();
+        } else if times.iter().any(Option::is_some) {
+            partial.insert(index.to_string(), json!(times));
+        }
+        segments.push(s);
+    }
+    let mut item = line_item(
+        &t.line,
+        Geometry::Track { segments },
+        first.unwrap_or(fallback),
+    );
+    if !partial.is_empty() {
+        item.extra["partial_times"] = Value::Object(partial);
+    }
+    if keep_xml {
         save(
             &mut item,
             Gpx {
@@ -129,9 +141,8 @@ pub(super) fn import(doc: Gpx, cancel: &CancelToken) -> Result<Vec<Item>, Error>
                 ..Default::default()
             },
         );
-        items.push(item);
     }
-    Ok(items)
+    Ok(item)
 }
 
 fn update_line(line: &mut Line, item: &Item) {
@@ -261,7 +272,7 @@ fn split_path(stops: &mut [gpx::RoutePoint], mut path: &[Coord]) -> Result<(), E
     Ok(())
 }
 
-pub(super) fn append(doc: &mut Gpx, item: Item) -> Result<(), Error> {
+pub(crate) fn append(doc: &mut Gpx, item: Item) -> Result<(), Error> {
     let mut prior = match item.extra.get("gpx") {
         Some(Value::String(xml)) => gpx::parse(xml.as_bytes()).map_err(failure)?,
         Some(_) => return Err(failure("Invalid stored GPX fragment")),

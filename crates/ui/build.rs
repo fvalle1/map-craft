@@ -55,7 +55,8 @@ fn main() -> Result<()> {
     let catalogue = symbols.join("symbols.json");
     println!("cargo:rerun-if-changed={}", catalogue.display());
     let entries: Vec<serde_json::Value> = serde_json::from_slice(&fs::read(catalogue)?)?;
-    let mut code = format!("const SIDE: usize = {SIDE};\nconst SYMBOLS: &[Symbol] = &[\n");
+    let mut code =
+        format!("const SIDE: usize = {SIDE};\npub(super) const SYMBOLS: &[Symbol] = &[\n");
     for entry in entries {
         let field = |key: &str| {
             entry
@@ -64,11 +65,21 @@ fn main() -> Result<()> {
                 .ok_or("invalid symbol catalogue")
         };
         let (id, name, file) = (field("id")?, field("name")?, field("file")?);
+        let keywords = entry
+            .get("keywords")
+            .and_then(|v| v.as_array())
+            .ok_or("missing symbol keywords")?;
+        let search = [id, name, field("category")?]
+            .into_iter()
+            .chain(keywords.iter().filter_map(|v| v.as_str()))
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
         let key = format!("symbol-{id}");
         bake(&symbols.join(file), &out.join(&key))?;
         writeln!(
             code,
-            "Symbol {{ id: {id:?}, name: {name:?}, icon: icon!({key:?}) }},"
+            "Symbol {{ id: {id:?}, name: {name:?}, search: {search:?}, icon: icon!({key:?}) }},"
         )?;
     }
     code.push_str("];\n");

@@ -22,6 +22,23 @@ plain lists, existing smart lists, recent imports, Unlisted and Trash. The
 items pane sorts by name, type, date, distance and ascent. A route without
 a calculated path shows only its control points.
 
+## Inspector
+
+Select an item on the map or in the sidebar. Edit its details on the right
+and choose Save. Command-Z reverts the entire change, including a colour
+or symbol applied to several selected items. Cancel discards unsaved edits.
+Waypoints use decimal degrees and metres. Expand Symbol to search by name,
+category or keyword. For a track, expand its segment and select a point to
+edit its position or elevation.
+
+Track statistics count successive samples within one segment. Time and
+speed use adjacent samples with increasing timestamps. Moving time excludes
+stationary intervals. Missing elevations break climbs and descents. Route
+leg distances in the inspector are straight lines between via points.
+With a local `--dem` folder, Elevation from DEM fills the waypoint's draft
+height. Save to commit it. Custom symbols and route recalculation in the
+inspector are unavailable.
+
 ## Controls
 
 | Action | Input |
@@ -137,3 +154,23 @@ with built-in styles. Packed IMG files, extended objects, routing labels, custom
 TYP styles and encrypted products are unsupported. Some trails, features or
 names may be missing or styled differently. The map is independent of the
 routing graph. No source map is copied into the library.
+
+### Track tools
+
+Select a track in the library and press **Shift+F10**, or choose **Track tools**
+from its context menu. A profile selection fills in the range. The split point
+uses an interior cursor or the beginning of a range. You can also enter point
+numbers starting at one. Both endpoints
+are included when you trim or copy a range. A split keeps the chosen point in
+both halves. Simplification keeps the endpoints of every segment. Reversing
+also reverses timestamps, so recorded times stay attached to their points.
+
+Select several tracks and press **⌘J** (Ctrl+J on Linux and Windows) to create a
+joined track in selection order. The originals stay in the library. Each edit
+is one undo step.
+
+The CLI command runner uses zero-based point indices across segments.
+`item.reverse` takes `item`, `item.split` takes `item` and `point`, and
+`item.join` takes an ordered `items` array. Use `track.trim` with `item`,
+`start`, `end` and optional `copy`. Use `track.simplify` with `item` and
+`max_points`. These commands currently support tracks only.
