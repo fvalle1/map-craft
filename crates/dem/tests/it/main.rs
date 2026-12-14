@@ -138,3 +138,5 @@ fn hostile_tile_files() {
     fs::write(dir.0.join("N10E010.SRTMGL1.hgt"), b"mixed").unwrap();
     assert!(Dem::open(&dir.0).is_err());
 }
+
+mod profiles;
