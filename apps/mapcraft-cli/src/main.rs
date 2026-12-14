@@ -26,6 +26,11 @@ fn main() -> ExitCode {
     }
 }
 
+/// Usage for every subcommand.
+fn help() -> String {
+    format!("{USAGE}\n{}\n{}", command::USAGE, import_legacy::USAGE)
+}
+
 fn run() -> Result<()> {
     let args: Vec<_> = env::args_os()
         .skip(1)
@@ -40,8 +45,10 @@ fn run() -> Result<()> {
         [route, cmd, rest @ ..] if route == "route" && cmd == "plan" => plan(rest),
         [cmd, rest @ ..] if cmd == "command" => command::main(rest),
         [cmd, rest @ ..] if cmd == "import-legacy" => import_legacy::main(rest),
-        [flag] if flag == "--help" || flag == "-h" => Ok(writeln!(io::stdout().lock(), "{USAGE}")?),
-        _ => Err(USAGE.into()),
+        [flag] if flag == "--help" || flag == "-h" => {
+            Ok(writeln!(io::stdout().lock(), "{}", help())?)
+        }
+        _ => Err(help().into()),
     }
 }
 
