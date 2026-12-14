@@ -196,7 +196,7 @@ impl Desktop {
             credit.clone(),
             t.small.clone(),
             t.text,
-            (area.width() - bar.width() - 3. * t.gap).max(100.),
+            (area.width() - bar.width() - 3. * t.gap - 16.).max(100.),
         );
         let rect = Rect::from_min_size(
             area.right_bottom() - galley.size() - vec2(t.gap + 16., t.gap + 10.),
@@ -204,12 +204,8 @@ impl Desktop {
         );
         painter.rect_filled(rect, t.corner, t.surface);
         painter.galley(rect.min + vec2(8., 5.), galley, t.text);
-        node(
-            ui,
-            r.id.with("credit"),
-            Role::Label,
-            &format!("{scale}. {credit}"),
-        );
+        node(ui, r.id.with("scale"), Role::Label, &scale);
+        node(ui, r.id.with("credit"), Role::Label, credit);
         if self.settled() && !self.has_map() {
             painter.text(
                 area.center(),

@@ -14,7 +14,7 @@ use tiles::{Cache, Source};
 use ui::{Camera, Desktop, install_fonts};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--library <path>] [--tiles <XYZ directory>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
+const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
 
 fn main() -> ExitCode {
     match run() {
@@ -31,6 +31,7 @@ fn run() -> Result<()> {
     let mut zoom = None;
     let mut library = None;
     let mut local = None;
+    let mut cached = None;
     let mut output = None;
     let mut dark = false;
     let mut cap = 256_u64;
@@ -44,6 +45,13 @@ fn run() -> Result<()> {
             }
             Some("--library") => library = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--tiles") => local = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
+            Some("--cached-map") => {
+                cached = Some(match args.next().as_deref().and_then(|s| s.to_str()) {
+                    Some("osm") => Source::streets().cache_only(),
+                    Some("topo") => Source::topo().cache_only(),
+                    _ => return Err(USAGE.into()),
+                })
+            }
             Some("--snapshot") => output = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
             Some("--dark") => dark = true,
             Some("--cache-mib") => {
@@ -88,6 +96,9 @@ fn run() -> Result<()> {
     let storage = env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| home.map(|p| p.join(".cache")));
+    if cached.is_some() && (local.is_some() || output.is_none()) {
+        return Err("--cached-map requires --snapshot and cannot be combined with --tiles".into());
+    }
     let (source, cache) = if let Some(root) = local {
         if !root.is_dir() {
             return Err("expected an XYZ directory".into());
@@ -100,7 +111,9 @@ fn run() -> Result<()> {
         }
         (source, None)
     } else {
-        let source = if let Ok(template) = env::var("MAPCRAFT_TILE_URL") {
+        let source = if let Some(source) = cached {
+            source
+        } else if let Ok(template) = env::var("MAPCRAFT_TILE_URL") {
             let credit = env::var("MAPCRAFT_TILE_ATTRIBUTION")
                 .map_err(|_| "custom tiles require MAPCRAFT_TILE_ATTRIBUTION")?;
             if !template.starts_with("https://")

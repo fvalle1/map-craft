@@ -38,3 +38,10 @@ The Part B screenshots and AccessKit reports in `apps/mapcraft/tests/snapshots/`
 use the same synthetic terrain as Stage A. The names, points, track heights,
 dates and list structure in `apps/mapcraft/tests/it/main.rs` and
 `crates/ui/tests/it/library_ui.rs` are invented for these tests.
+
+## Online source credit previews
+
+`map-osm.png` and `map-topo.png` under `apps/mapcraft/tests/snapshots/`
+show the credits for the built-in online sources. The underlying images use
+the same original synthetic terrain and library data as the local previews,
+loaded from an isolated cache. No map tiles were downloaded.
