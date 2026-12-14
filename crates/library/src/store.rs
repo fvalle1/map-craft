@@ -3,7 +3,7 @@ use crate::model::*;
 use crate::rule::Rule;
 use crate::{Error, schema};
 use geo::{Bounds, Coord};
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params};
 use std::path::Path;
 use uuid::Uuid;
 
@@ -95,6 +95,60 @@ impl Library {
     pub fn open_in_memory() -> Result<Self, Error> {
         let mut conn = Connection::open_in_memory()?;
         schema::migrate(&mut conn)?;
+        Ok(Self { conn })
+    }
+
+    /// Preview imports without creating a database, running migrations or
+    /// creating SQLite's WAL and shared-memory files.
+    pub fn open_for_preview(path: &Path) -> Result<Self, Error> {
+        let exists = |p: &Path| {
+            p.try_exists()
+                .map_err(|_| Error::Invalid("cannot inspect library files"))
+        };
+        if !exists(path)? {
+            return Self::open_in_memory();
+        }
+        let path = path
+            .canonicalize()
+            .map_err(|_| Error::Invalid("cannot locate library"))?;
+        let sidecar = |suffix: &str| {
+            let mut file = path.as_os_str().to_owned();
+            file.push(suffix);
+            exists(Path::new(&file))
+        };
+        let read_only = OpenFlags::SQLITE_OPEN_READ_ONLY;
+        let conn = match (sidecar("-wal")?, sidecar("-shm")?) {
+            // Use SQLite locking and read committed changes still in the WAL.
+            (true, true) => Connection::open_with_flags(&path, read_only)?,
+            (false, false) if !sidecar("-journal")? => {
+                // Even a read-only connection can create both sidecars for a
+                // closed WAL database. immutable=1 prevents that, but ignores
+                // journals, so only use it on a cleanly closed library.
+                let name = path
+                    .to_str()
+                    .ok_or(Error::Invalid("invalid library path"))?;
+                #[cfg(windows)]
+                let name = name.trim_start_matches(r"\\?\").replace('\\', "/");
+                let escaped = name
+                    .replace('%', "%25")
+                    .replace('?', "%3F")
+                    .replace('#', "%23");
+                let uri = format!("file:{escaped}?immutable=1");
+                Connection::open_with_flags(uri, read_only | OpenFlags::SQLITE_OPEN_URI)?
+            }
+            _ => {
+                return Err(Error::Invalid(
+                    "close or recover the library before previewing",
+                ));
+            }
+        };
+        let found: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if found > schema::VERSION {
+            return Err(Error::NewerSchema {
+                found,
+                known: schema::VERSION,
+            });
+        }
         Ok(Self { conn })
     }
 

@@ -36,17 +36,18 @@ pub fn main(args: &[String]) -> Result<()> {
             format!("--library <file> is required unless --dry-run\nUsage\n{USAGE}").into(),
         );
     }
-    let data = legacy::read_library(&path)?;
     let mut out = io::stdout().lock();
     if dry_run {
+        let data = legacy::preview_library(&path)?;
         let lib = match &library {
-            Some(file) => Library::open(file)?,
+            Some(file) => Library::open_for_preview(file)?,
             None => Library::open_in_memory()?,
         };
         let now = SystemClock.now_ms();
         let plan = legacy::prepare(&data, &lib, now)?;
         return report(&mut out, &data, &plan, json, true);
     }
+    let data = legacy::read_library(&path)?;
     let file = library.ok_or("--library <file> is required")?;
     let mut engine = Engine::new(Library::open(&file)?, Box::new(SystemClock))?;
     // Preview against the real library first, so the report matches what is written.

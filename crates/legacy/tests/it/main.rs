@@ -151,6 +151,59 @@ fn import_keeps_the_tree_and_turns_smart_lists_into_plain_ones() {
 }
 
 #[test]
+fn sparse_times_keep_their_segment_and_point_indices_through_storage() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut source = synth::library();
+    let attrs: Vec<_> = (0..130)
+        .map(|i| (None, (i == 1 || i == 100).then_some(synth::T0 + i)))
+        .collect();
+    source.segment = synth::segment_file(&attrs);
+    source.write(dir.path());
+    let mut data = legacy::preview_library(dir.path()).unwrap();
+    let track = &mut data.tracks[0];
+    track.created = None;
+    let mut dense = track.segments[0].clone();
+    dense.times.fill(Some(i64::from(synth::T0)));
+    track.segments.insert(0, dense);
+    let mut empty = track.segments[1].clone();
+    empty.times.clear();
+    track.segments.push(empty);
+
+    let lib = Library::open_in_memory().unwrap();
+    let plan = prepare(&data, &lib, NOW).unwrap();
+    assert!(!plan.issues.iter().any(|i| i.severity == Severity::Partial));
+    lib.transaction(|l| plan.apply(l, NOW)).unwrap();
+    let item = plan
+        .items
+        .iter()
+        .find(|i| matches!(i.geometry, Geometry::Track { .. }))
+        .unwrap();
+    let saved = lib.get_item(item.id).unwrap();
+    assert!(data.issues.iter().any(
+        |issue| issue.subject == "track colours" && issue.severity == Severity::NotImportedYet
+    ));
+    assert!(saved.color.is_none());
+    let expected: Vec<_> = attrs
+        .iter()
+        .map(|(_, t)| t.map(|t| i64::from(t) * 1000))
+        .collect();
+    assert_eq!(
+        saved.extra["partial_times"],
+        serde_json::json!({"1": expected})
+    );
+    let Geometry::Track { segments } = saved.geometry else {
+        panic!("not a track")
+    };
+    assert_eq!(
+        segments[0].times,
+        vec![i64::from(synth::T0) * 1000; attrs.len()]
+    );
+    assert!(segments[1].times.is_empty() && segments[2].times.is_empty());
+    assert_eq!(segments[1].points.len(), expected.len());
+    assert!(prepare(&data, &lib, NOW).unwrap().is_empty());
+}
+
+#[test]
 fn reimport_adds_nothing() {
     let (_dir, data) = written();
     let lib = Library::open_in_memory().unwrap();
