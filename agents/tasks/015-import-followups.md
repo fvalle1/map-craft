@@ -23,4 +23,4 @@ UI changes, changing the track geometry storage format and writing to the source
 - Cover the behaviour with synthetic tests.
 
 ## Open format question
-The colour field and its mapping need two independent, controlled observations. PR #36 requests this evidence. Until then the importer explicitly reports track colours as unsupported.
+The colour field and its mapping need two independent, controlled observations. PR #38 requests this evidence. Until then the importer explicitly reports track colours as unsupported.
