@@ -1,9 +1,9 @@
 # 015 Legacy import previews and track metadata
-Status: claimed
+Status: review
 Owner: Codex
 Branch: `task/015-import-followups`
 Depends on: 003 (done)
-Owns: `crates/legacy`, `apps/mapcraft-cli/src/import_legacy.rs` and its tests, and a read-only preview constructor in `crates/library/src/store.rs`
+Owns: `crates/legacy`, `apps/mapcraft-cli/src/import_legacy.rs` and its tests, a read-only preview constructor in `crates/library/src/store.rs` and the synthetic legacy waypoint initializer in `crates/engine/tests/it/main.rs`
 
 ## Goal
 Preview an import without writing files and keep more of each track's original data.
@@ -21,3 +21,6 @@ UI changes, changing the track geometry storage format and writing to the source
 - Missing timestamps leave gaps. Existing times survive a library round trip. Fully timed segments retain their existing representation.
 - Verified track colours map to the nearest palette colour. If the encoding is unknown, record the missing evidence in the PR and keep the import report explicit about the limitation.
 - Cover the behaviour with synthetic tests.
+
+## Open format question
+The colour field and its mapping need two independent, controlled observations. PR #38 requests this evidence. Until then the importer explicitly reports track colours as unsupported.

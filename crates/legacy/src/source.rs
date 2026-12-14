@@ -148,8 +148,8 @@ fn io(path: &Path) -> impl FnOnce(std::io::Error) -> Error + '_ {
     }
 }
 
-/// Copies one regular file. Links and oversized files are refused.
-fn copy_file(from: &Path, to: &Path) -> Result<(), Error> {
+/// Make a private copy in memory. Links and oversized files are refused.
+fn read_copy(from: &Path) -> Result<Vec<u8>, Error> {
     let meta = fs::symlink_metadata(from).map_err(io(from))?;
     if !meta.file_type().is_file() {
         return Err(Error::Io {
@@ -163,13 +163,25 @@ fn copy_file(from: &Path, to: &Path) -> Result<(), Error> {
             source: std::io::Error::other("the file is too large"),
         });
     }
-    // Read then write, so the source is only ever opened for reading.
-    let bytes = fs::read(from).map_err(io(from))?;
-    fs::write(to, bytes).map_err(io(to))
+    fs::read(from).map_err(io(from))
+}
+
+fn copy_file(from: &Path, to: &Path) -> Result<(), Error> {
+    fs::write(to, read_copy(from)?).map_err(io(to))
 }
 
 fn segment_name_ok(name: &str) -> bool {
     !name.is_empty() && name.len() <= 64 && name.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
+/// Preview without creating a temporary directory. Each parser receives a
+/// private in-memory copy of its file, including for backup and segment files.
+pub fn preview_library(path: &Path) -> Result<LegacyData, Error> {
+    let found = locate(path)?;
+    let mut data = read_database(&found.database)?;
+    data.issues
+        .extend(not_imported(&found.database, found.library.as_deref()));
+    Ok(data)
 }
 
 /// Copies the library to a temporary folder, then reads the copy.
@@ -234,22 +246,12 @@ fn parse_with_backup<T>(
     if !main.is_file() {
         return Ok(None);
     }
-    let read = |p: &Path| -> Result<Vec<u8>, Error> {
-        let meta = fs::metadata(p).map_err(io(p))?;
-        if meta.len() > MAX_FILE {
-            return Err(Error::Io {
-                path: p.to_path_buf(),
-                source: std::io::Error::other("the file is too large"),
-            });
-        }
-        fs::read(p).map_err(io(p))
-    };
-    match parse(&read(&main)?) {
+    match parse(&read_copy(&main)?) {
         Ok(v) => Ok(Some(v)),
         Err(main_err) => {
             let bak = dir.join(format!("{name}.bak"));
             let backup = if bak.is_file() {
-                read(&bak).and_then(|b| parse(&b)).ok()
+                read_copy(&bak).and_then(|b| parse(&b)).ok()
             } else {
                 None
             };
@@ -307,8 +309,8 @@ pub fn read_database(dir: &Path) -> Result<LegacyData, Error> {
                 None => Err("the track names no segment file".to_owned()),
                 Some(f) => {
                     let p = dir.join(SEGMENTS).join(f);
-                    match fs::read(&p) {
-                        Err(_) => Err(format!("its segment file {f} is missing")),
+                    match read_copy(&p) {
+                        Err(_) => Err(format!("its segment file {f} is missing or unreadable")),
                         Ok(b) => segments::parse(&b).map_err(|e| e.to_string()),
                     }
                 }
