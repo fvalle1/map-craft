@@ -7,6 +7,8 @@ impl Coord {
         let input = input.trim().to_ascii_uppercase();
         let (lat, lon) = if let Some(pair) = input.split_once(',') {
             pair
+        } else if input.starts_with(['N', 'S']) {
+            input.split_at_checked(input.find(['E', 'W'])?)?
         } else if let Some(i) = input.find(['N', 'S']) {
             input.split_at_checked(i + 1)?
         } else {
@@ -23,15 +25,34 @@ impl Coord {
 
 fn angle(input: &str, positive: char, negative: char) -> Option<f64> {
     let token = input.trim();
-    let hemisphere = token.ends_with([positive, negative]);
+    let hemisphere =
+        token.ends_with([positive, negative]) || token.starts_with([positive, negative]);
     let raw = token
         .strip_suffix([positive, negative])
+        .or_else(|| token.strip_prefix([positive, negative]))
         .unwrap_or(token)
         .trim();
     if hemisphere && raw.starts_with(['-', '+']) {
         return None;
     }
-    let normalized = raw.replace(['°', '′', '″', '\'', '"'], " ");
+    let mut normalized = String::new();
+    let mut next = 0;
+    for ch in raw.chars() {
+        let marker = match ch {
+            '°' => 1,
+            '′' | '\'' => 2,
+            '″' | '"' => 3,
+            _ => {
+                normalized.push(ch);
+                continue;
+            }
+        };
+        if marker <= next || normalized.split_whitespace().count() != marker {
+            return None;
+        }
+        next = marker;
+        normalized.push(' ');
+    }
     let mut parts = normalized.split_whitespace();
     let degrees = parts.next()?.parse::<f64>().ok()?;
     let mut n = degrees.abs();
@@ -49,11 +70,13 @@ fn angle(input: &str, positive: char, negative: char) -> Option<f64> {
             n += s / 3600.;
         }
     }
-    Some(if token.ends_with(negative) || degrees.is_sign_negative() {
-        -n
-    } else {
-        n
-    })
+    Some(
+        if token.ends_with(negative) || token.starts_with(negative) || degrees.is_sign_negative() {
+            -n
+        } else {
+            n
+        },
+    )
 }
 
 #[cfg(test)]
@@ -67,6 +90,7 @@ mod tests {
             "44°30′00″ S 007°15′00″ E",
             "-44 30, 7 15",
             "44.5s,7.25e",
+            "S44°30′ E7°15′",
         ] {
             assert_eq!(
                 Coord::parse_position(input),
@@ -86,6 +110,8 @@ mod tests {
             "7W,4N",
             "44 7 2",
             "44°N,7N",
+            "44°°N, 7°E",
+            "44′, 7″",
         ] {
             assert!(Coord::parse_position(bad).is_none(), "{bad}");
         }

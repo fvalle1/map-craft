@@ -136,6 +136,8 @@ fn offline_snapshot() -> Result<()> {
     for mode in [
         "light",
         "dark",
+        "find",
+        "palette",
         "inspector",
         "gpx-import",
         "notifications",
@@ -179,6 +181,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
         }
+        if matches!(mode, "find" | "palette") {
+            cmd.env("MAPCRAFT_SNAPSHOT_FIND", mode);
+        }
         if mode == "inspector" {
             cmd.env("MAPCRAFT_SNAPSHOT_INSPECTOR", "1");
         }
@@ -198,6 +203,19 @@ fn offline_snapshot() -> Result<()> {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode == "find" {
+            assert!(
+                tree.contains("Name, notes or coordinates")
+                    && tree.contains("Save filters as a smart list"),
+                "{tree}"
+            );
+        }
+        if mode == "palette" {
+            assert!(
+                tree.contains("Search commands") && tree.contains("tool.measure"),
+                "{tree}"
+            );
+        }
         if mode == "inspector" {
             for label in ["Latitude", "Longitude", "Elevation (m)", "Notes", "Cancel"] {
                 assert!(tree.contains(label), "{tree}");

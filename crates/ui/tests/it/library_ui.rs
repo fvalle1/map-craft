@@ -805,3 +805,91 @@ fn keyboard_track_tools_reverse_the_selected_track_and_support_undo() {
     cmd(&mut app, &ctx, Key::Z);
     assert_eq!(geometry(&app), original);
 }
+
+#[test]
+fn find_selects_an_offscreen_item_by_its_notes_and_jumps_to_coordinates()
+-> Result<(), Box<dyn std::error::Error>> {
+    let mut engine = Engine::new(Library::open_in_memory()?, Box::new(SystemClock))?;
+    let at = Coord::new(47., 8.).ok_or("coordinate")?;
+    let mut item = Item::new(
+        "Marker",
+        Geometry::Waypoint {
+            at,
+            elevation: None,
+        },
+        1,
+    );
+    item.notes = "Orchard above the river".into();
+    engine.library().put_item(&item)?;
+    engine.run("library.new_list", json!({"name":"Empty"}))?;
+    let list = engine.library().lists()?.first().ok_or("list")?.id;
+    let mut app = desktop(engine);
+    app.open_view(View::List(list))?;
+    let ctx = context();
+    frame(&mut app, &ctx, 1100., None);
+    cmd(&mut app, &ctx, Key::F);
+    let tree = input(
+        &mut app,
+        &ctx,
+        vec![Event::Text("ORCHARD".into())],
+        Modifiers::NONE,
+    );
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label().is_some_and(|s| s.contains("Marker · waypoint")))
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    assert_eq!(app.engine().view.selection, [item.id]);
+    assert!(app.camera.center().distance(at) < 1.);
+    cmd(&mut app, &ctx, Key::L);
+    input(
+        &mut app,
+        &ctx,
+        vec![Event::Text("44°30′N, 7°15′E".into())],
+        Modifiers::NONE,
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    assert!(
+        app.camera
+            .center()
+            .distance(Coord::new(44.5, 7.25).ok_or("coordinate")?)
+            < 1.
+    );
+    Ok(())
+}
+
+#[test]
+fn palette_search_is_fuzzy_and_escape_preserves_selection() -> Result<(), Box<dyn std::error::Error>>
+{
+    let (mut app, _, ids) = fixture();
+    let ctx = context();
+    frame(&mut app, &ctx, 1100., None);
+    let p = centre(&app);
+    click(&mut app, &ctx, p, Modifiers::NONE);
+    cmd(&mut app, &ctx, Key::K);
+    let catalogue = frame(&mut app, &ctx, 1100., None);
+    for command in app.engine().registry().catalogue() {
+        assert!(
+            catalogue
+                .nodes
+                .iter()
+                .any(|(_, n)| n.label().is_some_and(|s| s.starts_with(&command.id))),
+            "missing {}",
+            command.id
+        );
+    }
+    input(
+        &mut app,
+        &ctx,
+        vec![Event::Text("tlmsr".into())],
+        Modifiers::NONE,
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    assert_eq!(app.engine().view.tool, Tool::Measure);
+    cmd(&mut app, &ctx, Key::F);
+    frame(&mut app, &ctx, 1100., Some(Key::Escape));
+    assert_eq!(app.engine().view.selection.first(), ids.first());
+    assert_eq!(app.engine().view.tool, Tool::Measure);
+    Ok(())
+}

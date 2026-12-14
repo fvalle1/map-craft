@@ -116,7 +116,7 @@ impl Find {
                 ("Routes", Some(Kind::Route)),
                 ("Tracks", Some(Kind::Track)),
             ] {
-                ui.selectable_value(&mut self.kind, kind, label);
+                ui.radio_value(&mut self.kind, kind, label);
             }
         });
         ui.horizontal_wrapped(|ui| {
@@ -126,7 +126,7 @@ impl Find {
                 ("Near centre", Scope::Radius),
                 ("Near selection", Scope::Selection),
             ] {
-                ui.selectable_value(&mut self.scope, scope, label);
+                ui.radio_value(&mut self.scope, scope, label);
             }
         });
         if matches!(self.scope, Scope::Radius | Scope::Selection) {
@@ -232,7 +232,11 @@ impl Find {
                     let (available, key) = shortcut(&command.id);
                     let enabled = available || command.status == CommandStatus::Implemented;
                     let suffix = if !enabled { "Not implemented yet" } else { key };
-                    let label = format!("{}   {suffix}", command.id);
+                    let mut label = command.id.clone();
+                    if !suffix.is_empty() {
+                        label.push_str("   ");
+                        label.push_str(&platform_key(suffix));
+                    }
                     if ui
                         .add_enabled(enabled, egui::Button::new(label).frame(false))
                         .clicked()
@@ -246,7 +250,13 @@ impl Find {
     }
 
     fn contents(&mut self, ui: &mut Ui, desktop: &Desktop, map: Rect, t: &Theme) -> Option<Action> {
-        ui.set_min_width(t.side * 1.6);
+        ui.set_min_width(t.side * 1.8);
+        ui.style_mut().override_font_id = Some(t.body.clone());
+        ui.visuals_mut().override_text_color = Some(t.text);
+        ui.visuals_mut().selection.bg_fill = t.tint;
+        ui.visuals_mut().selection.stroke = egui::Stroke::new(t.icon, t.accent);
+        ui.spacing_mut().interact_size.y = t.control - t.gap / 2.;
+        ui.spacing_mut().item_spacing.y = t.gap / 2.;
         if let Some(command) = &self.command {
             ui.strong(command);
             ui.label("Arguments (JSON)");
@@ -288,7 +298,7 @@ impl Find {
     }
 }
 
-/// Prefer direct substrings over fuzzy matches, then shorter spans.
+/// Prefer direct substrings over fuzzy matches, then earlier matches.
 fn score(id: &str, query: &str) -> Option<(bool, usize)> {
     if let Some(i) = id.find(query) {
         return Some((false, i));
@@ -301,6 +311,17 @@ fn score(id: &str, query: &str) -> Option<(bool, usize)> {
     Some((true, end))
 }
 
+fn platform_key(key: &str) -> String {
+    if cfg!(target_os = "macos") {
+        key.to_owned()
+    } else {
+        key.replace('⌘', "Ctrl+")
+            .replace('⌥', "Alt+")
+            .replace('⇧', "Shift+")
+    }
+}
+
+/// Whether the shell supplies its own action, plus any keyboard shortcut.
 fn shortcut(id: &str) -> (bool, &'static str) {
     match id {
         "search.focus" => (true, "⌘F"),
@@ -378,12 +399,15 @@ impl Desktop {
             ui.style_mut().override_font_id = Some(t.body.clone());
             let response = ui
                 .menu_button("Find", |ui| {
-                    for (title, palette, smart) in [
-                        ("Library or coordinates", false, false),
-                        ("New smart list", false, true),
-                        ("Command palette", true, false),
+                    for (title, key, palette, smart) in [
+                        ("Library or coordinates", "⌘F", false, false),
+                        ("New smart list", "⌥⌘N", false, true),
+                        ("Command palette", "⌘K", true, false),
                     ] {
-                        if ui.button(title).clicked() {
+                        if ui
+                            .button(format!("{title}   {}", platform_key(key)))
+                            .clicked()
+                        {
                             self.start_find(palette, smart);
                             ui.close();
                         }
@@ -408,6 +432,7 @@ impl Desktop {
         egui::Window::new(title)
             .open(&mut open)
             .collapsible(false)
+            .vscroll(map.height() < t.side * 2.)
             .resizable(false)
             .default_pos(egui::pos2(t.gap, t.bar + t.gap))
             .show(ctx, |ui| {
@@ -423,6 +448,10 @@ impl Desktop {
             Some(Action::Select(id, location)) => {
                 if let Err(e) = self.open_view(View::All) {
                     self.notify(e.to_string());
+                    return;
+                }
+                if self.browser.row(id).is_none() {
+                    self.notify("That item is no longer available.".into());
                     return;
                 }
                 self.select(id, false, false);
@@ -472,7 +501,7 @@ impl Desktop {
             "library.import_legacy" => self.open_migration(),
             "library.export_selection" => self.open_file(files::Action::Selection),
             "library.export_list" => self.open_file(files::Action::List),
-            "library.export_all" | "library.export" => self.open_file(files::Action::All),
+            "library.export_all" => self.open_file(files::Action::All),
             "edit.undo" | "edit.redo" => self.run(id, json!({})),
             "view.sidebar" => self.layout.sidebar = !self.layout.sidebar,
             "view.inspector" => self.layout.inspector = !self.layout.inspector,
