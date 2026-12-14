@@ -143,6 +143,13 @@ Building the reader confirmed the structure below. These facts hold on every rec
   - a `D` record with a 2-byte body;
   - an `A` record with 2 bytes, a build tag, a date and a time;
   - the creating program's name as a C string.
+- **Waypoint elevation and proximity** (step 6: one waypoint saved with elevation 2000 m and proximity 1000):
+  - Read backwards from the time stamps, a waypoint ends with six zero bytes, then the elevation, then a `00` that closes an optional field which is empty in every observed record.
+  - The elevation is `01` + `f64` metres when it is set, or a single `00` when it isn't.
+  - Proximity is the first field after the comment, as `01` + `f64`. It stored 1000.0 for 1000 km, so its unit is unclear, and it isn't imported.
+  - On the user's library, 78 of 212 waypoints have an elevation (11–2608 m).
+  - An all-zero value can't be told apart from "no elevation", so it is treated as unknown. So are 11 records with a different layout in this area.
+- **Splitting a track** (step 6) creates two separate `T` records, each with its own segment file. It doesn't make a track with several segments, so that layout is still unobserved.
 - **Waypoint times.** The two times sit at fixed offsets from the end of the record: a `01` flag and the first time, ten zero bytes, a `01` flag and the second time, then 15 more bytes. This held on 204 of 212 waypoints; the reader treats the times as optional.
 - **Track `T` record:**
   - After the time come a `u32` that is always 1 (probably the segment count) and a `u32` block count.
@@ -174,9 +181,9 @@ Building the reader confirmed the structure below. These facts hold on every rec
 | Question | Experiment in the reference app |
 |---|---|
 | Sizes of segment fields 2–4 and 8–16 | Record a track with a device that logs depth, power or other sensors, then diff |
-| Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Split one track into two segments, then diff |
+| Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Not reachable with Split, which makes two tracks. Import a GPX file whose track has two `trkseg`, then diff |
 | The route's activity | Change only a route's activity, then diff. (Via vs shaping is not needed: the user decided imported route points are all via points, 2026-12-14) |
-| Waypoint elevation and symbol | Set an elevation, then change the symbol; diff after each change |
+| Waypoint symbol | Change only a waypoint's symbol, then diff (elevation is settled, see above) |
 | List kinds 4 and 5 | Rename the "recently imported" list, then diff |
 
 Until these are settled, the importer reports the affected data as "not imported yet".
