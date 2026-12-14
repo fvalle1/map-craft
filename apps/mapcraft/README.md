@@ -77,3 +77,16 @@ isolated temporary cache for both online sources, and makes no web requests.
 ```sh
 MAPCRAFT_SNAPSHOT_DIR="$PWD/apps/mapcraft/tests/snapshots" cargo test -p mapcraft --test it offline_snapshot
 ```
+
+### Offline vector maps
+
+Open **Layers**, paste or drop an unpacked `.gmap` folder, and choose **Open map**.
+The camera stays where it is. Use **Show coverage** to jump into the product.
+You can also start the desktop with `--gmap /path/to/region.gmap`, or supply
+`--vector-map /path/to/network.osm.pbf` for the walking network only.
+
+This preview renders standard loose TRE, RGN and Western European LBL sections
+with built-in styles. Packed IMG files, extended objects, routing labels, custom
+TYP styles and encrypted products are unsupported. Some trails, features or
+names may be missing or styled differently. The map is independent of the
+routing graph. No source map is copied into the library.
