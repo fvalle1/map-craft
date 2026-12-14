@@ -7,3 +7,7 @@
 
 # Reference-app screenshots: kept locally, never published
 /docs/spec/screens/
+
+# Throwaway reference-app libraries used for format observation; fixtures are copied out deliberately
+*.bclibrary/
+/legacy-snapshots/

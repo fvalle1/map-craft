@@ -37,22 +37,38 @@ Records start right after the creator string. Don't hard-code 0x39: scan past th
 
 ## Records in `AllData.gdb`
 
-Hypothesis, consistent with the first record seen:
+**Record chain ✅.** After the common header, the file is a sequence of records:
 
-- `u32` little-endian record length, then a `u8` record type, then the payload.
-  - Example: length `0xd0`, type `'W'` (0x57) = waypoint. Other expected types (`R` route, `T` track, `L` link, `V` end marker) are unconfirmed.
-- **Waypoint payload, start:**
-  - NUL-terminated UTF-8 name ✅ (e.g. accented characters decode correctly as UTF-8);
-  - 4 zero bytes;
-  - then **latitude and longitude as `i32` LE "semicircles"** (degrees = value × 180 / 2³¹) ✅. Checked: the first waypoint decodes to 44.52 N, 8.60 E, which matches its comment "Tiglieto, Liguria, Italia".
-- Then, unconfirmed:
-  - the comment string (NUL-terminated; it can contain `\n`);
-  - address parts as several NUL-terminated strings (city, region, country seen);
-  - flags, elevation and depth;
-  - a symbol id (`u16`?);
-  - display mode;
-  - time;
-  - a link / URL list.
+```
+u32 LE  length   // payload length; it excludes these 4 bytes and the type byte
+u8      type     // ASCII letter
+[length] payload
+```
+
+Walking the chain from the end of the header lands exactly on the end of the file. This holds for both the user's library and the step-1 snapshot.
+
+| Type | Meaning | Status |
+|---|---|---|
+| `W` | Waypoint | ✅ |
+| `V` | 2-byte record after the data (`00 01`). Purpose unknown; possibly a version or flags | seen |
+| `E` | 8 zero bytes. Purpose unknown | seen |
+| `X` | End of file. Payload `"EndOfFile\0"` | ✅ |
+| `T`, `R`, … | Track and route records. Not yet observed | — |
+
+A reader MUST skip record types it doesn't know by using `length`. It MUST stop at `X`, or with an error at a truncated record.
+
+**Waypoint payload (`W`):**
+
+| Field | Encoding | Status |
+|---|---|---|
+| name | NUL-terminated UTF-8 | ✅ |
+| (4 bytes) | zeros in every sample | seen |
+| latitude, longitude | `i32` LE each, semicircles: degrees = v × 180 / 2³¹ | ✅ |
+| comment | NUL-terminated UTF-8. It can contain `\n` | ✅ |
+| … | flags, symbol, display mode, elevation, depth, address strings | to do |
+| creation time, modification time | `u32` LE Unix seconds (UTC), each preceded by a `01` "present" byte | ✅ (step 1: both equal the creation moment) |
+
+**Step 1 check:** a waypoint "test waypoint" at N44° 23.372′ E7° 32.869′, as shown in the reference app. It decodes to 44.389538, 7.547812: exact to the displayed 0.001′. Its comment was filled automatically with the nearest address. Its times decode to the moment it was created (2026-12-14 21:04:51 UTC).
 
 ## Track segments (`TrackSegments/<UUID>`)
 
@@ -66,14 +82,25 @@ Hypothesis, consistent with the first record seen:
 
 ## `FolderData.gfi`
 
-After the common header:
+The common header is followed by the same record chain as `AllData.gdb` (`u32` length, `u8` type). Step 1 (one waypoint, no lists) holds:
 
-- a record holding `ffff ffff` (no parent?) followed by `"My Collection\0"` (the root) ✅;
-- then arrays of small `u32` values, probably child folder/list ids and item references into `AllData.gdb`.
+- **Record `F` (folder):**
+  - `i32` parent = −1;
+  - name `"My Collection\0"`;
+  - `i32` −1;
+  - child counts or ids (`01 00 00 00`, …);
+  - a `u32` Unix time (2026-12-14 21:04:12 UTC, when the library was created).
+- **Record `I` (list):**
+  - name `"Unlisted Data\0"`;
+  - then a reference to the waypoint by **type letter `W` and name** (`"test waypoint"`), not by a numeric id.
 
-To determine: list names, nesting, smart-list rules, and how items are referenced (index or id).
+  So items are probably matched by (type, name), which matches the app's requirement that names be unique per type.
+
+To determine from steps 2–4: how a rename updates the reference; list records; nesting; smart-list rules.
 
 ## Method (how to extend this doc)
+
+Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**.
 
 1. **Use the free before/after pair:** `AllData.gdb` and `.bak` are the same size in the current library and differ in a few bytes. `cmp -l` shows which fields change on an ordinary save.
 2. **Differential observation**, which the user does in the reference app on a throwaway library (Settings ▸ Library ▸ New Library):
@@ -89,4 +116,5 @@ To determine: list names, nesting, smart-list rules, and how items are reference
 ## Sources
 
 - The user's own library files, observed 2026-12-14 (read-only).
+- A throwaway library made by the user for this purpose (`*.bclibrary`, gitignored), step 1 on 2026-12-14.
 - Nothing else.
