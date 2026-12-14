@@ -1,5 +1,5 @@
 # 020 Local vector map rendering
-Status: claimed
+Status: review
 Owner: app agent (Codex)
 Branch: task/020-vector-render (PR #40)
 Depends on: 001 and 011 stage A (merged)
