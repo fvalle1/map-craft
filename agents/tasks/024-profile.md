@@ -1,7 +1,7 @@
 # 024 Map-linked elevation dock
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Codex
+Branch: task/024-profile (PR #54)
 Depends on: 004, 010, 011 milestone B and 012 (merged)
 Owns: `crates/ui/src/profile.rs`, the profile dock and keyboard hooks in the desktop shell, the desktop `--dem` option, corresponding tests, snapshots and controls documentation
 
