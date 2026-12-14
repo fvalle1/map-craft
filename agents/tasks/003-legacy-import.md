@@ -1,7 +1,7 @@
 # 003 Reference-app library importer
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: legacy import agent
+Branch: feat/legacy-import
 Depends on: 001 (workspace exists on `main`)
 Owns: `crates/legacy-import`, `apps/mapcraft-cli` (the `import-legacy` subcommand only)
 
