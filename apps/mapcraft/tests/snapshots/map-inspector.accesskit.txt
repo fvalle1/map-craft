@@ -44,6 +44,7 @@
   TextInput  Latitude
   TextInput  Longitude
   TextInput  Elevation (m)
+  Button  Elevation from DEM
   MultilineTextInput  Notes
   Button  Save
   Button  Cancel

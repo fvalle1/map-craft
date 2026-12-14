@@ -35,7 +35,9 @@ Track statistics count successive samples within one segment. Time and
 speed use adjacent samples with increasing timestamps. Moving time excludes
 stationary intervals. Missing elevations break climbs and descents. Route
 leg distances in the inspector are straight lines between via points.
-Custom symbols, inspector DEM lookup and route recalculation are unavailable.
+With a local `--dem` folder, Elevation from DEM fills the waypoint's draft
+height. Save to commit it. Custom symbols and route recalculation in the
+inspector are unavailable.
 
 ## Controls
 

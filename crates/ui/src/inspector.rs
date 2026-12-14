@@ -329,7 +329,7 @@ impl Inspector {
         }
     }
 
-    fn fields(&mut self, ui: &mut Ui, item: &Item, t: &Theme) {
+    fn fields(&mut self, ui: &mut Ui, item: &Item, t: &Theme, dem: Option<&dem::Dem>) {
         let one = self.selection.len() == 1;
         if one {
             ui.strong(match item.kind() {
@@ -346,6 +346,25 @@ impl Inspector {
                 self.symbol_picker(ui, t);
                 if one {
                     self.draft.point.edit(ui, &mut self.typing);
+                    if ui.button("Elevation from DEM").clicked() {
+                        let point = &mut self.draft.point;
+                        let result = (|| {
+                            let dem = dem.ok_or("Open MapCraft with --dem and an HGT folder.")?;
+                            let at =
+                                Coord::new(number(&point.latitude)?, number(&point.longitude)?)
+                                    .ok_or("Invalid latitude or longitude.")?;
+                            dem.try_elevation_m(at)
+                                .map_err(|e| e.to_string())?
+                                .ok_or_else(|| "No elevation at this position.".to_owned())
+                        })();
+                        match result {
+                            Ok(height) => {
+                                point.elevation = format!("{height:.1}");
+                                self.error = None;
+                            }
+                            Err(message) => self.error = Some(message),
+                        }
+                    }
                 }
             }
             Some(Kind::Track) => self.palette(ui, t),
@@ -430,6 +449,7 @@ impl Desktop {
         child.visuals_mut().override_text_color = Some(t.text);
         child.spacing_mut().interact_size.y = t.control - t.gap / 2.;
         let mut save = false;
+        let dem = self.dem();
         let mut cancel = false;
         egui::ScrollArea::vertical()
             .auto_shrink([false, true])
@@ -439,7 +459,7 @@ impl Desktop {
                     return;
                 }
                 ui.spacing_mut().item_spacing = vec2(t.gap / 2., t.gap / 2.);
-                self.inspector.fields(ui, &row.item, t);
+                self.inspector.fields(ui, &row.item, t, dem.as_deref());
                 if let Some(message) = &self.inspector.error {
                     ui.label(message);
                 }
