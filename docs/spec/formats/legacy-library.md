@@ -175,7 +175,7 @@ Building the reader confirmed the structure below. These facts hold on every rec
 |---|---|
 | Sizes of segment fields 2–4 and 8–16 | Record a track with a device that logs depth, power or other sensors, then diff |
 | Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Split one track into two segments, then diff |
-| Shaping vs via route points; the route's activity | Add a shaping point to a 3-point route, then change its activity; diff after each step |
+| The route's activity | Change only a route's activity, then diff. (Via vs shaping is not needed: the user decided imported route points are all via points, 2026-12-14) |
 | Waypoint elevation and symbol | Set an elevation, then change the symbol; diff after each change |
 | List kinds 4 and 5 | Rename the "recently imported" list, then diff |
 
