@@ -1,15 +1,39 @@
-# Stage A desktop map
+# Desktop map and library
 
-Run the window with `cargo run -p mapcraft`. The app uses eframe and wgpu,
-a system typeface and the system light or dark preference. The panels start
-empty. This stage displays raster maps and has no library or engine wiring.
+Run `cargo run -p mapcraft -- --library ./walks.mapcraft` to open or create
+a library. Without that flag the native window uses
+`~/Library/Application Support/MapCraft/library.mapcraft` on macOS and the
+platform data directory elsewhere. Camera and panel visibility follow the
+library. An existing library gets a timestamped backup on launch. The newest
+five are kept in the adjacent `Backups` directory. If the file fails its
+integrity check, the app opens a separate recovery copy of the newest usable
+backup and displays its filename. Open that copy with `--library` next time.
+A newer schema is refused.
+
+Select a collection to see its items on the map. The tree includes folders,
+plain lists, existing smart lists, recent imports, Unlisted and Trash. The
+items pane sorts by name, type, date, distance and ascent. A route without
+a calculated path shows only its control points. The elevation panel and
+detailed inspector are future work.
 
 ## Controls
 
 | Action | Input |
 | --- | --- |
 | Pan | Drag, arrow keys with the map focused, or hold Space while dragging |
-| Select pan or zoom box | H or Z |
+| Select, pan or zoom box | V, H or Z |
+| Add a waypoint | W, then click |
+| Draw a track or place unrouted route points | T or R, then click points and press Enter or Finish |
+| Measure distance and bearing | M, then click points |
+| Cancel drawing and return to Select | Escape |
+| Select multiple items | Shift for a range or Command to toggle |
+| Jump to an item | Type its name while an item row has focus |
+| Centre the map on an item | Double-click its row |
+| Rename | F2 or the row context menu |
+| Add items to another plain list | Drag the items to the list |
+| Remove from the active plain list | Delete |
+| Move to Trash | Command-Delete, or Delete outside a plain list |
+| Undo or redo | Command-Z or Command-Shift-Z |
 | Zoom at the pointer | Pinch, scroll, double-click or Option-double-click |
 | Zoom at the centre | + or − |
 | Reverse scroll direction | ⇅ in the toolbar |
@@ -38,7 +62,7 @@ cargo run -p mapcraft -- --tiles ./xyz --center 44.39,7.55 --zoom 13 --snapshot 
 
 The command creates a PNG and an adjacent `out.accesskit.txt`. It waits for the
 visible tiles and exits unsuccessfully if the map has no coverage. It uses
-a clean layout, ignores saved user preferences and accepts `--dark`. It needs
+an in-memory library unless you supply an existing `--library` path. It accepts `--dark`. It needs
 a wgpu adapter, which may be a software renderer. No display server is required.
 
 To reproduce both snapshots and reports with original synthetic data, run
