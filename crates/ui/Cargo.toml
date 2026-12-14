@@ -18,3 +18,8 @@ image.workspace = true
 rstar = "0.12"
 serde_json = "1"
 tiles.workspace = true
+
+[build-dependencies]
+# MIT or Apache-2.0. Only our checked-in vector artwork is rasterised.
+resvg = { version = "0.45.1", default-features = false }
+serde_json = "1"

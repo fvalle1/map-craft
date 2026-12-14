@@ -180,7 +180,8 @@ impl Overlay {
         );
     }
 
-    fn hit(&self, rows: &[Record], point: Pos2, radius: f32) -> Option<ItemId> {
+    fn hit(&self, rows: &[Record], point: Pos2, t: &Theme) -> Option<ItemId> {
+        let radius = t.hit_radius.max(t.symbol / 2.);
         let b = Rect::from_center_size(point, vec2(radius, radius) * 2.);
         self.index
             .locate_in_envelope_intersecting(&AABB::from_corners(b.min.into(), b.max.into()))
@@ -191,6 +192,11 @@ impl Overlay {
                     return None;
                 }
                 let d = f.distance(point);
+                let radius = if item.kind() == Kind::Waypoint {
+                    t.symbol / 2.
+                } else {
+                    t.hit_radius
+                };
                 (d <= radius).then_some((item.kind() != Kind::Waypoint, d, entry.0, item.id))
             })
             .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(b.2.cmp(&a.2)))
@@ -207,7 +213,7 @@ impl Overlay {
                 (item.kind() == Kind::Waypoint && self.waypoints).then(|| {
                     f.line
                         .first()
-                        .map(|p| Rect::from_center_size(*p, vec2(16., 16.)))
+                        .map(|p| Rect::from_center_size(*p, egui::Vec2::splat(t.symbol)))
                 })?
             })
             .collect();
@@ -227,7 +233,12 @@ impl Overlay {
             };
             let selected = selection.contains(&r.item.id);
             let width = t.path_width + if selected { 2. } else { 0. };
-            if f.line.len() == 1 {
+            if let Some(symbol) = r.symbol {
+                if selected {
+                    paint.circle_stroke(start, t.symbol / 2. + t.bold, Stroke::new(t.bold, color));
+                }
+                symbol.icon.paint(paint, start, t.symbol, t.raster);
+            } else if f.line.len() == 1 {
                 if selected {
                     paint.circle_stroke(start, t.hit_radius + 2., Stroke::new(t.bold, color));
                 }
@@ -256,11 +267,16 @@ impl Overlay {
             {
                 let name: String = r.item.name.chars().take(36).collect();
                 let text = paint.layout_no_wrap(name, t.small.clone(), t.text);
+                let gap = if r.symbol.is_some() {
+                    t.symbol / 2. + t.gap
+                } else {
+                    t.gap
+                };
                 let candidates = [
-                    (Align2::LEFT_CENTER, vec2(t.gap, 0.)),
-                    (Align2::RIGHT_CENTER, vec2(-t.gap, 0.)),
-                    (Align2::CENTER_BOTTOM, vec2(0., -t.gap)),
-                    (Align2::CENTER_TOP, vec2(0., t.gap)),
+                    (Align2::LEFT_CENTER, vec2(gap, 0.)),
+                    (Align2::RIGHT_CENTER, vec2(-gap, 0.)),
+                    (Align2::CENTER_BOTTOM, vec2(0., -gap)),
+                    (Align2::CENTER_TOP, vec2(0., gap)),
                 ];
                 if let Some(rect) = candidates
                     .into_iter()
@@ -294,7 +310,7 @@ impl Desktop {
         if self.browser.view != View::Trash {
             let overlay = &mut self.browser.overlay;
             overlay.project(self.camera, area, &self.browser.rows);
-            hit = hovered.and_then(|p| overlay.hit(&self.browser.rows, p, t.hit_radius));
+            hit = hovered.and_then(|p| overlay.hit(&self.browser.rows, p, t));
         }
         if let Some(id) = hit
             && let Some(row) = self.browser.row(id)

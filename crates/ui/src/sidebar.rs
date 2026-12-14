@@ -242,11 +242,6 @@ impl Desktop {
             for row in self.browser.rows.get(range).into_iter().flatten() {
                 let id = row.item.id;
                 let selected = self.engine.view.selection.contains(&id);
-                let icon = match row.item.kind() {
-                    Kind::Waypoint => "●",
-                    Kind::Route => "◇",
-                    Kind::Track => "∿",
-                };
                 let date = DateTime::<Utc>::from_timestamp_millis(row.item.created_at)
                     .map(|d| d.format("%d %b %Y").to_string())
                     .unwrap_or_default();
@@ -292,12 +287,18 @@ impl Desktop {
                         egui::StrokeKind::Inside,
                     );
                 }
-                paint.text(
-                    rect.left_center() + vec2(t.gap, 0.),
-                    egui::Align2::CENTER_CENTER,
-                    icon,
-                    t.title.clone(),
-                    t.accent,
+                let (icon, tint) = match row.symbol {
+                    Some(symbol) => (symbol.icon, t.raster),
+                    None if row.item.kind() == Kind::Route => {
+                        (crate::icons::tool(engine::Tool::Route), t.accent)
+                    }
+                    None => (crate::icons::tool(engine::Tool::Track), t.accent),
+                };
+                icon.paint(
+                    &paint,
+                    rect.left_center() + vec2(t.gap + 2., 0.),
+                    t.glyph,
+                    tint,
                 );
                 paint.text(
                     rect.min + vec2(27., 4.),

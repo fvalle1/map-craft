@@ -341,3 +341,31 @@ fn web_credits_fit_on_the_map_and_do_not_cover_the_scale() {
         }
     }
 }
+
+#[test]
+fn toolbar_targets_stay_separate_when_labels_collapse() -> Result<(), Box<dyn std::error::Error>> {
+    let ctx = context();
+    let mut app = Desktop::new(camera(), Source::streets().cache_only(), None, None)?;
+    for width in [760., 940., 1080., 1140., 1250., 1280., 1470., 1600.] {
+        let tree = frame(&mut app, &ctx, width, None);
+        let mut edge = 0.;
+        let mut reached_end = false;
+        for node in reading_order(&tree) {
+            if node.role() == egui::accesskit::Role::Button {
+                let bounds = node.bounds().ok_or("missing button bounds")?;
+                assert!(
+                    bounds.x0 >= edge && bounds.x1 <= f64::from(width),
+                    "{:?} at {width}",
+                    node.label()
+                );
+                edge = bounds.x1;
+                if node.label() == Some("Hide inspector") {
+                    reached_end = true;
+                    break;
+                }
+            }
+        }
+        assert!(reached_end);
+    }
+    Ok(())
+}
