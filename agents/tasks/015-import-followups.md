@@ -1,5 +1,5 @@
 # 015 Legacy import previews and track metadata
-Status: review
+Status: done
 Owner: Codex
 Branch: `task/015-import-followups`
 Depends on: 003 (done)
