@@ -335,3 +335,67 @@ fn a_failed_task_is_reported_not_applied() {
     assert!(matches!(e.tasks()[0].state, TaskState::Failed(_)));
     assert_eq!(snapshot(&e), before);
 }
+
+fn legacy_data() -> legacy::LegacyData {
+    let waypoint = |name: &str, lat: f64| legacy::gdb::Waypoint {
+        name: name.into(),
+        class: 0,
+        at: Coord::new(lat, 7.0).unwrap(),
+        comment: String::new(),
+        created: Some(1_700_000_000),
+        key: format!("W:{name}"),
+    };
+    legacy::LegacyData {
+        waypoints: vec![waypoint("north", 45.0), waypoint("south", 44.0)],
+        lists: vec![legacy::gfi::List {
+            id: 1,
+            name: "trip".into(),
+            kind: legacy::gfi::ListKind::Plain,
+            folder: Some(-1),
+            members: vec![(legacy::ItemType::Waypoint, "north".into())],
+        }],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn legacy_import_is_one_undoable_step_and_does_not_repeat() {
+    let mut e = engine();
+    seed(&mut e, 1);
+    let before = snapshot(&e);
+    let out = e
+        .execute(Box::new(ImportLegacy::from_data(legacy_data())))
+        .unwrap();
+    assert!(out.message.starts_with("Imported"), "{}", out.message);
+    let imported = snapshot(&e);
+    assert_ne!(imported, before);
+
+    let again = e
+        .execute(Box::new(ImportLegacy::from_data(legacy_data())))
+        .unwrap();
+    assert!(
+        again.message.starts_with("Nothing new"),
+        "{}",
+        again.message
+    );
+    assert_eq!(snapshot(&e), imported);
+
+    e.undo().unwrap();
+    e.undo().unwrap();
+    assert_eq!(snapshot(&e), before);
+    e.redo().unwrap();
+    assert_eq!(snapshot(&e), imported);
+}
+
+#[test]
+fn legacy_import_of_a_missing_folder_changes_nothing() {
+    let mut e = engine();
+    let before = snapshot(&e);
+    let r = e.run(
+        "library.import_legacy",
+        json!({"path": "/nonexistent/mapcraft-test-library"}),
+    );
+    assert!(r.is_err());
+    assert_eq!(snapshot(&e), before);
+    assert!(!e.can_undo());
+}

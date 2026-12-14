@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 engine.workspace = true
 geo.workspace = true
+legacy.workspace = true
 library.workspace = true
 osm.workspace = true
 route.workspace = true
