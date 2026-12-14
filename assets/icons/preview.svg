@@ -1,0 +1,813 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="1912" viewBox="0 0 1280 1912" font-family="Lato, DejaVu Sans, sans-serif">
+<title>MapCraft icon review at 16, 24 and 48 pixels</title>
+<defs>
+<g id="mark">
+  <title>MapCraft</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#65D9CE"/>
+      <stop offset=".54" stop-color="#E9F6CE"/>
+    </linearGradient>
+    <linearGradient id="slope" x2=".28" y2="1">
+      <stop stop-color="#268C82"/>
+      <stop offset="1" stop-color="#005355"/>
+    </linearGradient>
+    <linearGradient id="meadow" x2=".85" y2=".6">
+      <stop stop-color="#DAF59E"/>
+      <stop offset="1" stop-color="#63CF91"/>
+    </linearGradient>
+    <linearGradient id="forest" x1="0" y1="0" x2=".9" y2=".7">
+      <stop stop-color="#007466"/>
+      <stop offset="1" stop-color="#003C44"/>
+    </linearGradient>
+    <clipPath id="mask"><path d="M512 100H600C718 100 780 100 837 141C868 163 891 194 905 229C924 275 924 332 924 424V600C924 718 924 780 883 837C861 868 830 891 795 905C749 924 692 924 600 924H424C306 924 244 924 187 883C156 861 133 830 119 795C100 749 100 692 100 600V424C100 306 100 244 141 187C163 156 194 133 229 119C275 100 332 100 424 100Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#mask)"><g transform="translate(100 100) scale(.8046875)">
+  <path fill="url(#sky)" d="M0 0H1024V1024H0Z"/>
+  <circle cx="755" cy="257" r="133" fill="#FFB332"/>
+  <path fill="url(#slope)" d="M0 527L356 188Q384 162 412 191L724 533L847 417Q870 395 895 415L1024 510V1024H0Z"/>
+  <path fill="#55B9A1" d="M0 527L356 188Q384 162 412 191L463 245L373 234L234 538L0 663Z"/>
+  <path fill="#FFFCE7" d="M278 260L356 188Q384 162 412 191L523 309L428 268L392 324L363 265L296 302L321 246Z"/>
+  <path fill="url(#meadow)" d="M0 389C306 427 484 587 699 585Q852 584 1024 496V1024H0Z"/>
+  <path fill="url(#forest)" d="M0 823C294 590 729 629 1024 441V1024H0Z"/>
+  <path fill="#FFFAE3" d="M201 1024C260 892 448 837 623 774C698 747 705 732 641 716L395 658C272 630 288 574 391 542L505 491C541 480 537 469 508 463L371 430Q353 425 372 417C459 420 554 425 597 450C640 475 627 506 560 534L453 595L714 651C894 689 874 790 733 860C606 923 508 954 464 1024Z"/>
+  </g></g>
+</g>
+
+<g id="ui-pan" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pan</title>
+  <path d="M7 12.6V6a1.65 1.65 0 0 1 3.3 0V4a1.65 1.65 0 0 1 3.3 0v1.5a1.65 1.65 0 0 1 3.3 0V8a1.65 1.65 0 0 1 3.3 0v6c0 4.7-2.7 7.5-7.2 7.5-2.8 0-4.4-1.1-6-3.1l-4-5.2c-1.2-1.7.7-3.5 2.2-2.2L7 12.6ZM10.3 6v5m3.3-5.5V11m3.3-3v4"/>
+</g>
+<g id="ui-zoom-box" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Zoom box</title>
+  <path d="M7 3H3v4m9-4h5v4M3 12v5h4"/>
+  <circle cx="13.5" cy="13.5" r="5"/>
+  <path d="m17 17 4.5 4.5"/>
+</g>
+<g id="ui-select" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Select</title>
+  <path d="m4 2.5 16 10-7 1.2L10 21Z"/>
+</g>
+<g id="ui-waypoint" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Waypoint</title>
+  <path d="M19.5 10c0 4.6-7.5 11.5-7.5 11.5S4.5 14.6 4.5 10a7.5 7.5 0 1 1 15 0Z"/>
+  <circle cx="12" cy="10" r="2.7"/>
+</g>
+<g id="ui-route" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Route</title>
+  <path d="M5 18 10 5l5 13 4-10"/>
+  <g fill="currentColor"><circle cx="5" cy="18" r="2"/><circle cx="10" cy="5" r="2"/><circle cx="15" cy="18" r="2"/><circle cx="19" cy="8" r="2"/></g>
+</g>
+<g id="ui-track" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Track</title>
+  <path d="M5 17C3 10 11 15 9 9S16 2 15 8s-4 9 2.5 7"/>
+  <circle cx="5" cy="19" r="1.7" fill="currentColor"/>
+  <circle cx="19.5" cy="14.5" r="2"/>
+</g>
+<g id="ui-measure" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Measure</title>
+  <path d="m2.5 15.5 13-13 6 6-13 13Zm4-4L9 14m.5-5.5 1.7 1.7m1.3-4.7L15 8"/>
+</g>
+<g id="ui-import" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Import</title>
+  <path d="M12 2.5V15m-5-5 5 5 5-5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>
+</g>
+<g id="ui-send-to-device" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Send to device</title>
+  <rect x="11" y="2.5" width="10" height="19" rx="2.5"/>
+  <path d="M2.5 11h13m-4-4 4 4-4 4M15 18.5h2"/>
+</g>
+<g id="ui-eject" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Eject</title>
+  <path d="m3.5 14 8.5-10 8.5 10Z"/>
+  <path d="M4 19h16" stroke-width="2.5"/>
+</g>
+<g id="ui-layers" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Layers</title>
+  <path d="m2.5 8 9.5-5 9.5 5-9.5 5Zm0 4 9.5 5 9.5-5m-19 4 9.5 5 9.5-5"/>
+</g>
+<g id="ui-search" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Search</title>
+  <circle cx="10.5" cy="10.5" r="7.5"/>
+  <path d="m16 16 5.5 5.5"/>
+</g>
+<g id="ui-settings" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Settings</title>
+  <path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/>
+  <circle cx="8.5" cy="6" r="2.3"/><circle cx="15.5" cy="12" r="2.3"/><circle cx="10.5" cy="18" r="2.3"/>
+</g>
+<g id="ui-sidebar" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Sidebar</title>
+  <rect x="2.5" y="4" width="19" height="16" rx="2.5"/>
+  <rect x="5" y="6.5" width="4.5" height="11" rx="1" fill="currentColor" stroke="none"/>
+</g>
+<g id="ui-inspector" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Inspector</title>
+  <rect x="2.5" y="4" width="19" height="16" rx="2.5"/>
+  <rect x="14.5" y="6.5" width="4.5" height="11" rx="1" fill="currentColor" stroke="none"/>
+</g>
+<g id="ui-profile" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Elevation profile</title>
+  <path d="M3 4v16h18M3 15l4-5 3 3 5.5-9 5.5 9M6 16.5h15"/>
+</g>
+<g id="ui-trash" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Trash</title>
+  <path d="M3.5 6H21M9 6V3h6v3M5.5 6l1 13q.2 2 2 2h7q1.8 0 2-2l1-13M10 10v7m4-7v7"/>
+</g>
+<g id="ui-restore" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Restore</title>
+  <path d="M5 8a8.5 8.5 0 1 1-.7 7M4.5 3.5V9H9m3.5 7.5v-8m-3 3 3-3 3 3"/>
+</g>
+<g id="ui-undo" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Undo</title>
+  <path d="M8 4 2.5 9.5 8 15M3 9.5h10c5 0 8 3.5 8 9.5"/>
+</g>
+<g id="ui-redo" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Redo</title>
+  <path d="m16 4 5.5 5.5L16 15m5-5.5H11c-5 0-8 3.5-8 9.5"/>
+</g>
+<g id="ui-list" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>List</title>
+  <path d="M9 5h12M9 12h12M9 19h12"/>
+  <path d="M4 5h.2M4 12h.2M4 19h.2" stroke-width="3"/>
+</g>
+<g id="ui-smart-list" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Smart list</title>
+  <path d="M3 5h16M3 11h8M3 17h5"/>
+  <path d="M11 16q5-1 5.5-6 1 5 5.5 6-4.5 1-5.5 5.5Q16 17 11 16Z" fill="currentColor"/>
+</g>
+<g id="ui-folder" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Folder</title>
+  <path d="M2.5 6a2 2 0 0 1 2-2H10l2.5 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2ZM3 10.5h18"/>
+</g>
+<g id="ui-device" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Device</title>
+  <rect x="5" y="4.5" width="14" height="17" rx="3"/>
+  <path d="M8 4V2.5M8 8h8v6H8Zm3 10h2"/>
+</g>
+<g id="sym-summit" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Summit</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#00695B" stroke="none"/>
+  <path d="M4.5 16.5 10 6l3.5 6.5 2-3 4 7Z"/>
+  <path d="m8 10 2 1.5 2-1.5"/>
+</g>
+<g id="sym-pass" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pass</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#00695B" stroke="none"/>
+  <path d="M5 8q7 9 14 0M5 16q7-4 14 0M12 5v4m-2-2 2 2 2-2"/>
+</g>
+<g id="sym-hut" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Hut</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#9D4214" stroke="none"/>
+  <path d="M5 11 12 5l7 6M7 10v7h10v-7M11 17v-4h2v4"/>
+</g>
+<g id="sym-bivouac" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bivouac</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#9D4214" stroke="none"/>
+  <path d="M5 17h14l-4.5-6-6 2Z" fill="#FFFFFF"/>
+  <path d="M11 5a3.3 3.3 0 1 1-4.5 2.5Q9.5 9 11 5Z" fill="#FFFFFF" stroke="none"/>
+</g>
+<g id="sym-shelter" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Shelter</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#9D4214" stroke="none"/>
+  <path d="m5 10 12-4 2 1M7 10v7h11m-7 0v-4h6v4"/>
+</g>
+<g id="sym-spring" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Spring</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#225898" stroke="none"/>
+  <path d="M12 4.5C10 8 7 11 7 14a5 5 0 0 0 10 0c0-3-3-6-5-9.5Z"/>
+  <path d="M10 14q0 2 2 2"/>
+</g>
+<g id="sym-viewpoint" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Viewpoint</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#00695B" stroke="none"/>
+  <path d="M4.5 12q7.5-10 15 0-7.5 10-15 0Z"/>
+  <circle cx="12" cy="12" r="2" fill="#FFFFFF"/>
+</g>
+<g id="sym-parking" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Parking</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#225898" stroke="none"/>
+  <path d="M9 18V6h4a3.5 3.5 0 0 1 0 7H9" stroke-width="2.5"/>
+</g>
+<g id="sym-bus-stop" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bus stop</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#225898" stroke="none"/>
+  <rect x="6.5" y="5.5" width="11" height="12" rx="2"/>
+  <path d="M7 12h10M9 17.5v1m6-1v1M9 15h.2m5.6 0h.2"/>
+</g>
+<g id="sym-camp" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Camp</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#9D4214" stroke="none"/>
+  <path d="m5 17 8.5-12M19 17 10.5 5M5 17h14m-10 0 3-5 3 5"/>
+</g>
+<g id="sym-danger" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Danger</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#AB2C42" stroke="none"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" stroke="none" d="M11 5.5q1-2 2 0l6.5 11Q20.3 18 18.5 18h-13q-1.8 0-1-1.5ZM11 9v4h2V9Zm0 5.5v2h2v-2Z"/>
+</g>
+<g id="sym-bridge" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bridge</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#374E5B" stroke="none"/>
+  <path d="M5 10h14M7 7v10M17 7v10M7 16a5 5 0 0 1 10 0"/>
+</g>
+<g id="sym-ford" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Ford</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#225898" stroke="none"/>
+  <path d="M5 10q2-2 4 0t4 0 5.5 0M5 15q2-2 4 0t4 0 5.5 0"/>
+  <path d="M12 5v1m0 12v1" stroke-width="2.5"/>
+</g>
+<g id="sym-junction" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Junction</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#374E5B" stroke="none"/>
+  <path d="M12 19v-7l-6-6m6 6 6-6M6 10V6h4m4 0h4v4"/>
+</g>
+<g id="sym-start" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Start</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#00695B" stroke="none"/>
+  <path d="M8 6v12l10-6Z" fill="#FFFFFF"/>
+</g>
+<g id="sym-end" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>End</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#AB2C42" stroke="none"/>
+  <path d="M7.5 19V5.5"/>
+  <path d="M8 6h10l-3 3.5 3 3.5H8Z" fill="#FFFFFF"/>
+</g>
+<g id="sym-photo" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Photo</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#733D96" stroke="none"/>
+  <path d="M5 9h4l1-2h4l1 2h4v8H5Z"/>
+  <circle cx="12" cy="13" r="2.3"/>
+</g>
+<g id="sym-food" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Food</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#9D4214" stroke="none"/>
+  <path d="M6 6v4q2.5 4 5 0V6M8.5 6v12M17 18V6q-3 2-3 7h3"/>
+</g>
+<g id="sym-toilet" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Toilet</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#374E5B" stroke="none"/>
+  <path d="m5 9 1.5 6L8 12l1.5 3L11 9m7 .5a3 3 0 1 0 0 5"/>
+</g>
+<g id="sym-info" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Information</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#225898" stroke="none"/>
+  <circle cx="12" cy="7" r="1.5" fill="#FFFFFF" stroke="none"/>
+  <path d="M10 11h2v6m-2 0h4" stroke-width="2"/>
+</g>
+<g id="sym-pin-pine" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pine pin</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#00695B" stroke="none"/>
+  <circle cx="12" cy="12" r="4.5" fill="#FFFFFF"/>
+</g>
+<g id="sym-pin-blue" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Blue pin</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#225898" stroke="none"/>
+  <rect x="7.5" y="7.5" width="9" height="9" rx=".7" fill="#FFFFFF"/>
+</g>
+<g id="sym-pin-violet" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Violet pin</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#733D96" stroke="none"/>
+  <path d="m12 6 5 6-5 6-5-6Z" fill="#FFFFFF"/>
+</g>
+<g id="sym-pin-ochre" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Ochre pin</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#9D4214" stroke="none"/>
+  <path d="m12 6 6 11H6Z" fill="#FFFFFF"/>
+</g>
+<g id="sym-pin-red" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Red pin</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#AB2C42" stroke="none"/>
+  <path d="m12 5 2 4.6 5 .4-3.8 3.4 1.2 5-4.4-2.7-4.4 2.7 1.2-5L5 10l5-.4Z" fill="#FFFFFF" stroke="none"/>
+</g>
+<g id="sym-pin-slate" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Slate pin</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#374E5B" stroke="none"/>
+  <path d="m8 8 8 8m0-8-8 8" stroke-width="3"/>
+</g>
+</defs>
+<rect x="0" y="0" width="1280" height="1912" rx="0" fill="#EFF4F2"/>
+<rect x="0" y="0" width="1280" height="128" rx="0" fill="#12343A"/>
+<use xlink:href="#mark" transform="translate(30 14) scale(0.09765625)"/>
+<text x="144" y="60" font-size="33" fill="#FFFFFF" font-weight="700" text-anchor="start">MapCraft</text>
+<text x="145" y="90" font-size="19" fill="#A6D7CC" font-weight="400" text-anchor="start">Icon reference</text>
+<text x="1240" y="56" font-size="15" fill="#6CDDC1" font-weight="700" text-anchor="end">DESKTOP   /   WAYPOINTS</text>
+<text x="1240" y="88" font-size="18" fill="#FFFFFF" font-weight="400" text-anchor="end">16, 24 and 48 px on both themes</text>
+<text x="34" y="170" font-size="23" fill="#192B34" font-weight="700" text-anchor="start">Toolbar and menus</text>
+<text x="626" y="169" font-size="15" fill="#51636E" font-weight="400" text-anchor="end">24 controls</text>
+<rect x="32" y="188" width="596" height="1708" rx="12" fill="#FFFFFF"/>
+<rect x="422" y="188" width="206" height="1708" rx="12" fill="#232B32"/>
+<rect x="422" y="188" width="12" height="1708" rx="0" fill="#232B32"/>
+<text x="48" y="214" font-size="13" fill="#51636E" font-weight="700" text-anchor="start">NAME</text>
+<g color="#192B34">
+<text x="246" y="214" font-size="14" fill="#51636E" font-weight="700" text-anchor="middle">16 px</text>
+<use xlink:href="#ui-pan" transform="translate(238 252) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-zoom-box" transform="translate(238 316) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-select" transform="translate(238 380) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-waypoint" transform="translate(238 444) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-route" transform="translate(238 508) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-track" transform="translate(238 572) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-measure" transform="translate(238 636) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-import" transform="translate(238 700) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-send-to-device" transform="translate(238 764) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-eject" transform="translate(238 828) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-layers" transform="translate(238 892) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-search" transform="translate(238 956) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-settings" transform="translate(238 1020) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-sidebar" transform="translate(238 1084) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-inspector" transform="translate(238 1148) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-profile" transform="translate(238 1212) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-trash" transform="translate(238 1276) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-restore" transform="translate(238 1340) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-undo" transform="translate(238 1404) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-redo" transform="translate(238 1468) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-list" transform="translate(238 1532) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-smart-list" transform="translate(238 1596) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-folder" transform="translate(238 1660) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-device" transform="translate(238 1724) scale(0.6666666666666666)"/>
+<use xlink:href="#mark" transform="translate(238 1852) scale(0.015625)"/>
+<text x="307" y="214" font-size="14" fill="#51636E" font-weight="700" text-anchor="middle">24 px</text>
+<use xlink:href="#ui-pan" transform="translate(295 248) scale(1)"/>
+<use xlink:href="#ui-zoom-box" transform="translate(295 312) scale(1)"/>
+<use xlink:href="#ui-select" transform="translate(295 376) scale(1)"/>
+<use xlink:href="#ui-waypoint" transform="translate(295 440) scale(1)"/>
+<use xlink:href="#ui-route" transform="translate(295 504) scale(1)"/>
+<use xlink:href="#ui-track" transform="translate(295 568) scale(1)"/>
+<use xlink:href="#ui-measure" transform="translate(295 632) scale(1)"/>
+<use xlink:href="#ui-import" transform="translate(295 696) scale(1)"/>
+<use xlink:href="#ui-send-to-device" transform="translate(295 760) scale(1)"/>
+<use xlink:href="#ui-eject" transform="translate(295 824) scale(1)"/>
+<use xlink:href="#ui-layers" transform="translate(295 888) scale(1)"/>
+<use xlink:href="#ui-search" transform="translate(295 952) scale(1)"/>
+<use xlink:href="#ui-settings" transform="translate(295 1016) scale(1)"/>
+<use xlink:href="#ui-sidebar" transform="translate(295 1080) scale(1)"/>
+<use xlink:href="#ui-inspector" transform="translate(295 1144) scale(1)"/>
+<use xlink:href="#ui-profile" transform="translate(295 1208) scale(1)"/>
+<use xlink:href="#ui-trash" transform="translate(295 1272) scale(1)"/>
+<use xlink:href="#ui-restore" transform="translate(295 1336) scale(1)"/>
+<use xlink:href="#ui-undo" transform="translate(295 1400) scale(1)"/>
+<use xlink:href="#ui-redo" transform="translate(295 1464) scale(1)"/>
+<use xlink:href="#ui-list" transform="translate(295 1528) scale(1)"/>
+<use xlink:href="#ui-smart-list" transform="translate(295 1592) scale(1)"/>
+<use xlink:href="#ui-folder" transform="translate(295 1656) scale(1)"/>
+<use xlink:href="#ui-device" transform="translate(295 1720) scale(1)"/>
+<use xlink:href="#mark" transform="translate(295 1848) scale(0.0234375)"/>
+<text x="377" y="214" font-size="14" fill="#51636E" font-weight="700" text-anchor="middle">48 px</text>
+<use xlink:href="#ui-pan" transform="translate(353 236) scale(2)"/>
+<use xlink:href="#ui-zoom-box" transform="translate(353 300) scale(2)"/>
+<use xlink:href="#ui-select" transform="translate(353 364) scale(2)"/>
+<use xlink:href="#ui-waypoint" transform="translate(353 428) scale(2)"/>
+<use xlink:href="#ui-route" transform="translate(353 492) scale(2)"/>
+<use xlink:href="#ui-track" transform="translate(353 556) scale(2)"/>
+<use xlink:href="#ui-measure" transform="translate(353 620) scale(2)"/>
+<use xlink:href="#ui-import" transform="translate(353 684) scale(2)"/>
+<use xlink:href="#ui-send-to-device" transform="translate(353 748) scale(2)"/>
+<use xlink:href="#ui-eject" transform="translate(353 812) scale(2)"/>
+<use xlink:href="#ui-layers" transform="translate(353 876) scale(2)"/>
+<use xlink:href="#ui-search" transform="translate(353 940) scale(2)"/>
+<use xlink:href="#ui-settings" transform="translate(353 1004) scale(2)"/>
+<use xlink:href="#ui-sidebar" transform="translate(353 1068) scale(2)"/>
+<use xlink:href="#ui-inspector" transform="translate(353 1132) scale(2)"/>
+<use xlink:href="#ui-profile" transform="translate(353 1196) scale(2)"/>
+<use xlink:href="#ui-trash" transform="translate(353 1260) scale(2)"/>
+<use xlink:href="#ui-restore" transform="translate(353 1324) scale(2)"/>
+<use xlink:href="#ui-undo" transform="translate(353 1388) scale(2)"/>
+<use xlink:href="#ui-redo" transform="translate(353 1452) scale(2)"/>
+<use xlink:href="#ui-list" transform="translate(353 1516) scale(2)"/>
+<use xlink:href="#ui-smart-list" transform="translate(353 1580) scale(2)"/>
+<use xlink:href="#ui-folder" transform="translate(353 1644) scale(2)"/>
+<use xlink:href="#ui-device" transform="translate(353 1708) scale(2)"/>
+<use xlink:href="#mark" transform="translate(353 1836) scale(0.046875)"/>
+</g>
+<g color="#EDF4F6">
+<text x="452" y="214" font-size="14" fill="#B1C4CD" font-weight="700" text-anchor="middle">16 px</text>
+<use xlink:href="#ui-pan" transform="translate(444 252) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-zoom-box" transform="translate(444 316) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-select" transform="translate(444 380) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-waypoint" transform="translate(444 444) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-route" transform="translate(444 508) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-track" transform="translate(444 572) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-measure" transform="translate(444 636) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-import" transform="translate(444 700) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-send-to-device" transform="translate(444 764) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-eject" transform="translate(444 828) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-layers" transform="translate(444 892) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-search" transform="translate(444 956) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-settings" transform="translate(444 1020) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-sidebar" transform="translate(444 1084) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-inspector" transform="translate(444 1148) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-profile" transform="translate(444 1212) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-trash" transform="translate(444 1276) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-restore" transform="translate(444 1340) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-undo" transform="translate(444 1404) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-redo" transform="translate(444 1468) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-list" transform="translate(444 1532) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-smart-list" transform="translate(444 1596) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-folder" transform="translate(444 1660) scale(0.6666666666666666)"/>
+<use xlink:href="#ui-device" transform="translate(444 1724) scale(0.6666666666666666)"/>
+<use xlink:href="#mark" transform="translate(444 1852) scale(0.015625)"/>
+<text x="513" y="214" font-size="14" fill="#B1C4CD" font-weight="700" text-anchor="middle">24 px</text>
+<use xlink:href="#ui-pan" transform="translate(501 248) scale(1)"/>
+<use xlink:href="#ui-zoom-box" transform="translate(501 312) scale(1)"/>
+<use xlink:href="#ui-select" transform="translate(501 376) scale(1)"/>
+<use xlink:href="#ui-waypoint" transform="translate(501 440) scale(1)"/>
+<use xlink:href="#ui-route" transform="translate(501 504) scale(1)"/>
+<use xlink:href="#ui-track" transform="translate(501 568) scale(1)"/>
+<use xlink:href="#ui-measure" transform="translate(501 632) scale(1)"/>
+<use xlink:href="#ui-import" transform="translate(501 696) scale(1)"/>
+<use xlink:href="#ui-send-to-device" transform="translate(501 760) scale(1)"/>
+<use xlink:href="#ui-eject" transform="translate(501 824) scale(1)"/>
+<use xlink:href="#ui-layers" transform="translate(501 888) scale(1)"/>
+<use xlink:href="#ui-search" transform="translate(501 952) scale(1)"/>
+<use xlink:href="#ui-settings" transform="translate(501 1016) scale(1)"/>
+<use xlink:href="#ui-sidebar" transform="translate(501 1080) scale(1)"/>
+<use xlink:href="#ui-inspector" transform="translate(501 1144) scale(1)"/>
+<use xlink:href="#ui-profile" transform="translate(501 1208) scale(1)"/>
+<use xlink:href="#ui-trash" transform="translate(501 1272) scale(1)"/>
+<use xlink:href="#ui-restore" transform="translate(501 1336) scale(1)"/>
+<use xlink:href="#ui-undo" transform="translate(501 1400) scale(1)"/>
+<use xlink:href="#ui-redo" transform="translate(501 1464) scale(1)"/>
+<use xlink:href="#ui-list" transform="translate(501 1528) scale(1)"/>
+<use xlink:href="#ui-smart-list" transform="translate(501 1592) scale(1)"/>
+<use xlink:href="#ui-folder" transform="translate(501 1656) scale(1)"/>
+<use xlink:href="#ui-device" transform="translate(501 1720) scale(1)"/>
+<use xlink:href="#mark" transform="translate(501 1848) scale(0.0234375)"/>
+<text x="583" y="214" font-size="14" fill="#B1C4CD" font-weight="700" text-anchor="middle">48 px</text>
+<use xlink:href="#ui-pan" transform="translate(559 236) scale(2)"/>
+<use xlink:href="#ui-zoom-box" transform="translate(559 300) scale(2)"/>
+<use xlink:href="#ui-select" transform="translate(559 364) scale(2)"/>
+<use xlink:href="#ui-waypoint" transform="translate(559 428) scale(2)"/>
+<use xlink:href="#ui-route" transform="translate(559 492) scale(2)"/>
+<use xlink:href="#ui-track" transform="translate(559 556) scale(2)"/>
+<use xlink:href="#ui-measure" transform="translate(559 620) scale(2)"/>
+<use xlink:href="#ui-import" transform="translate(559 684) scale(2)"/>
+<use xlink:href="#ui-send-to-device" transform="translate(559 748) scale(2)"/>
+<use xlink:href="#ui-eject" transform="translate(559 812) scale(2)"/>
+<use xlink:href="#ui-layers" transform="translate(559 876) scale(2)"/>
+<use xlink:href="#ui-search" transform="translate(559 940) scale(2)"/>
+<use xlink:href="#ui-settings" transform="translate(559 1004) scale(2)"/>
+<use xlink:href="#ui-sidebar" transform="translate(559 1068) scale(2)"/>
+<use xlink:href="#ui-inspector" transform="translate(559 1132) scale(2)"/>
+<use xlink:href="#ui-profile" transform="translate(559 1196) scale(2)"/>
+<use xlink:href="#ui-trash" transform="translate(559 1260) scale(2)"/>
+<use xlink:href="#ui-restore" transform="translate(559 1324) scale(2)"/>
+<use xlink:href="#ui-undo" transform="translate(559 1388) scale(2)"/>
+<use xlink:href="#ui-redo" transform="translate(559 1452) scale(2)"/>
+<use xlink:href="#ui-list" transform="translate(559 1516) scale(2)"/>
+<use xlink:href="#ui-smart-list" transform="translate(559 1580) scale(2)"/>
+<use xlink:href="#ui-folder" transform="translate(559 1644) scale(2)"/>
+<use xlink:href="#ui-device" transform="translate(559 1708) scale(2)"/>
+<use xlink:href="#mark" transform="translate(559 1836) scale(0.046875)"/>
+</g>
+<rect x="32" y="228" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="228" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="266" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Pan</text>
+<rect x="32" y="292" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="292" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="330" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Zoom box</text>
+<rect x="32" y="356" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="356" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="394" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Select</text>
+<rect x="32" y="420" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="420" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="458" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Waypoint</text>
+<rect x="32" y="484" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="484" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="522" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Route</text>
+<rect x="32" y="548" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="548" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="586" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Track</text>
+<rect x="32" y="612" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="612" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="650" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Measure</text>
+<rect x="32" y="676" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="676" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="714" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Import</text>
+<rect x="32" y="740" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="740" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="778" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Send to device</text>
+<rect x="32" y="804" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="804" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="842" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Eject</text>
+<rect x="32" y="868" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="868" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="906" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Layers</text>
+<rect x="32" y="932" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="932" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="970" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Search</text>
+<rect x="32" y="996" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="996" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1034" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Settings</text>
+<rect x="32" y="1060" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1060" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1098" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Sidebar</text>
+<rect x="32" y="1124" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1124" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1162" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Inspector</text>
+<rect x="32" y="1188" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1188" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1226" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Elevation profile</text>
+<rect x="32" y="1252" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1252" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1290" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Trash</text>
+<rect x="32" y="1316" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1316" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1354" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Restore</text>
+<rect x="32" y="1380" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1380" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1418" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Undo</text>
+<rect x="32" y="1444" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1444" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1482" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Redo</text>
+<rect x="32" y="1508" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1508" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1546" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">List</text>
+<rect x="32" y="1572" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1572" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1610" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Smart list</text>
+<rect x="32" y="1636" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1636" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1674" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Folder</text>
+<rect x="32" y="1700" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="422" y="1700" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="48" y="1738" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Device</text>
+<rect x="32" y="1764" width="390" height="64" rx="0" fill="#DDECE6"/>
+<rect x="422" y="1764" width="206" height="64" rx="0" fill="#1D4A44"/>
+<text x="48" y="1803" font-size="19" fill="#00695B" font-weight="700" text-anchor="start">Application icon</text>
+<text x="48" y="1866" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">MapCraft</text>
+<text x="654" y="170" font-size="23" fill="#192B34" font-weight="700" text-anchor="start">Waypoint symbols</text>
+<text x="1246" y="169" font-size="15" fill="#51636E" font-weight="400" text-anchor="end">20 places  +  6 pins</text>
+<rect x="652" y="188" width="596" height="1708" rx="12" fill="#FFFFFF"/>
+<rect x="1042" y="188" width="206" height="1708" rx="12" fill="#232B32"/>
+<rect x="1042" y="188" width="12" height="1708" rx="0" fill="#232B32"/>
+<text x="668" y="214" font-size="13" fill="#51636E" font-weight="700" text-anchor="start">NAME</text>
+<g color="#192B34">
+<text x="866" y="214" font-size="14" fill="#51636E" font-weight="700" text-anchor="middle">16 px</text>
+<use xlink:href="#sym-summit" transform="translate(858 252) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pass" transform="translate(858 316) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-hut" transform="translate(858 380) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-bivouac" transform="translate(858 444) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-shelter" transform="translate(858 508) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-spring" transform="translate(858 572) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-viewpoint" transform="translate(858 636) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-parking" transform="translate(858 700) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-bus-stop" transform="translate(858 764) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-camp" transform="translate(858 828) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-danger" transform="translate(858 892) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-bridge" transform="translate(858 956) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-ford" transform="translate(858 1020) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-junction" transform="translate(858 1084) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-start" transform="translate(858 1148) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-end" transform="translate(858 1212) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-photo" transform="translate(858 1276) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-food" transform="translate(858 1340) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-toilet" transform="translate(858 1404) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-info" transform="translate(858 1468) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-pine" transform="translate(858 1532) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-blue" transform="translate(858 1596) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-violet" transform="translate(858 1660) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-ochre" transform="translate(858 1724) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-red" transform="translate(858 1788) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-slate" transform="translate(858 1852) scale(0.6666666666666666)"/>
+<text x="927" y="214" font-size="14" fill="#51636E" font-weight="700" text-anchor="middle">24 px</text>
+<use xlink:href="#sym-summit" transform="translate(915 248) scale(1)"/>
+<use xlink:href="#sym-pass" transform="translate(915 312) scale(1)"/>
+<use xlink:href="#sym-hut" transform="translate(915 376) scale(1)"/>
+<use xlink:href="#sym-bivouac" transform="translate(915 440) scale(1)"/>
+<use xlink:href="#sym-shelter" transform="translate(915 504) scale(1)"/>
+<use xlink:href="#sym-spring" transform="translate(915 568) scale(1)"/>
+<use xlink:href="#sym-viewpoint" transform="translate(915 632) scale(1)"/>
+<use xlink:href="#sym-parking" transform="translate(915 696) scale(1)"/>
+<use xlink:href="#sym-bus-stop" transform="translate(915 760) scale(1)"/>
+<use xlink:href="#sym-camp" transform="translate(915 824) scale(1)"/>
+<use xlink:href="#sym-danger" transform="translate(915 888) scale(1)"/>
+<use xlink:href="#sym-bridge" transform="translate(915 952) scale(1)"/>
+<use xlink:href="#sym-ford" transform="translate(915 1016) scale(1)"/>
+<use xlink:href="#sym-junction" transform="translate(915 1080) scale(1)"/>
+<use xlink:href="#sym-start" transform="translate(915 1144) scale(1)"/>
+<use xlink:href="#sym-end" transform="translate(915 1208) scale(1)"/>
+<use xlink:href="#sym-photo" transform="translate(915 1272) scale(1)"/>
+<use xlink:href="#sym-food" transform="translate(915 1336) scale(1)"/>
+<use xlink:href="#sym-toilet" transform="translate(915 1400) scale(1)"/>
+<use xlink:href="#sym-info" transform="translate(915 1464) scale(1)"/>
+<use xlink:href="#sym-pin-pine" transform="translate(915 1528) scale(1)"/>
+<use xlink:href="#sym-pin-blue" transform="translate(915 1592) scale(1)"/>
+<use xlink:href="#sym-pin-violet" transform="translate(915 1656) scale(1)"/>
+<use xlink:href="#sym-pin-ochre" transform="translate(915 1720) scale(1)"/>
+<use xlink:href="#sym-pin-red" transform="translate(915 1784) scale(1)"/>
+<use xlink:href="#sym-pin-slate" transform="translate(915 1848) scale(1)"/>
+<text x="997" y="214" font-size="14" fill="#51636E" font-weight="700" text-anchor="middle">48 px</text>
+<use xlink:href="#sym-summit" transform="translate(973 236) scale(2)"/>
+<use xlink:href="#sym-pass" transform="translate(973 300) scale(2)"/>
+<use xlink:href="#sym-hut" transform="translate(973 364) scale(2)"/>
+<use xlink:href="#sym-bivouac" transform="translate(973 428) scale(2)"/>
+<use xlink:href="#sym-shelter" transform="translate(973 492) scale(2)"/>
+<use xlink:href="#sym-spring" transform="translate(973 556) scale(2)"/>
+<use xlink:href="#sym-viewpoint" transform="translate(973 620) scale(2)"/>
+<use xlink:href="#sym-parking" transform="translate(973 684) scale(2)"/>
+<use xlink:href="#sym-bus-stop" transform="translate(973 748) scale(2)"/>
+<use xlink:href="#sym-camp" transform="translate(973 812) scale(2)"/>
+<use xlink:href="#sym-danger" transform="translate(973 876) scale(2)"/>
+<use xlink:href="#sym-bridge" transform="translate(973 940) scale(2)"/>
+<use xlink:href="#sym-ford" transform="translate(973 1004) scale(2)"/>
+<use xlink:href="#sym-junction" transform="translate(973 1068) scale(2)"/>
+<use xlink:href="#sym-start" transform="translate(973 1132) scale(2)"/>
+<use xlink:href="#sym-end" transform="translate(973 1196) scale(2)"/>
+<use xlink:href="#sym-photo" transform="translate(973 1260) scale(2)"/>
+<use xlink:href="#sym-food" transform="translate(973 1324) scale(2)"/>
+<use xlink:href="#sym-toilet" transform="translate(973 1388) scale(2)"/>
+<use xlink:href="#sym-info" transform="translate(973 1452) scale(2)"/>
+<use xlink:href="#sym-pin-pine" transform="translate(973 1516) scale(2)"/>
+<use xlink:href="#sym-pin-blue" transform="translate(973 1580) scale(2)"/>
+<use xlink:href="#sym-pin-violet" transform="translate(973 1644) scale(2)"/>
+<use xlink:href="#sym-pin-ochre" transform="translate(973 1708) scale(2)"/>
+<use xlink:href="#sym-pin-red" transform="translate(973 1772) scale(2)"/>
+<use xlink:href="#sym-pin-slate" transform="translate(973 1836) scale(2)"/>
+</g>
+<g color="#EDF4F6">
+<text x="1072" y="214" font-size="14" fill="#B1C4CD" font-weight="700" text-anchor="middle">16 px</text>
+<use xlink:href="#sym-summit" transform="translate(1064 252) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pass" transform="translate(1064 316) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-hut" transform="translate(1064 380) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-bivouac" transform="translate(1064 444) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-shelter" transform="translate(1064 508) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-spring" transform="translate(1064 572) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-viewpoint" transform="translate(1064 636) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-parking" transform="translate(1064 700) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-bus-stop" transform="translate(1064 764) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-camp" transform="translate(1064 828) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-danger" transform="translate(1064 892) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-bridge" transform="translate(1064 956) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-ford" transform="translate(1064 1020) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-junction" transform="translate(1064 1084) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-start" transform="translate(1064 1148) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-end" transform="translate(1064 1212) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-photo" transform="translate(1064 1276) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-food" transform="translate(1064 1340) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-toilet" transform="translate(1064 1404) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-info" transform="translate(1064 1468) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-pine" transform="translate(1064 1532) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-blue" transform="translate(1064 1596) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-violet" transform="translate(1064 1660) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-ochre" transform="translate(1064 1724) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-red" transform="translate(1064 1788) scale(0.6666666666666666)"/>
+<use xlink:href="#sym-pin-slate" transform="translate(1064 1852) scale(0.6666666666666666)"/>
+<text x="1133" y="214" font-size="14" fill="#B1C4CD" font-weight="700" text-anchor="middle">24 px</text>
+<use xlink:href="#sym-summit" transform="translate(1121 248) scale(1)"/>
+<use xlink:href="#sym-pass" transform="translate(1121 312) scale(1)"/>
+<use xlink:href="#sym-hut" transform="translate(1121 376) scale(1)"/>
+<use xlink:href="#sym-bivouac" transform="translate(1121 440) scale(1)"/>
+<use xlink:href="#sym-shelter" transform="translate(1121 504) scale(1)"/>
+<use xlink:href="#sym-spring" transform="translate(1121 568) scale(1)"/>
+<use xlink:href="#sym-viewpoint" transform="translate(1121 632) scale(1)"/>
+<use xlink:href="#sym-parking" transform="translate(1121 696) scale(1)"/>
+<use xlink:href="#sym-bus-stop" transform="translate(1121 760) scale(1)"/>
+<use xlink:href="#sym-camp" transform="translate(1121 824) scale(1)"/>
+<use xlink:href="#sym-danger" transform="translate(1121 888) scale(1)"/>
+<use xlink:href="#sym-bridge" transform="translate(1121 952) scale(1)"/>
+<use xlink:href="#sym-ford" transform="translate(1121 1016) scale(1)"/>
+<use xlink:href="#sym-junction" transform="translate(1121 1080) scale(1)"/>
+<use xlink:href="#sym-start" transform="translate(1121 1144) scale(1)"/>
+<use xlink:href="#sym-end" transform="translate(1121 1208) scale(1)"/>
+<use xlink:href="#sym-photo" transform="translate(1121 1272) scale(1)"/>
+<use xlink:href="#sym-food" transform="translate(1121 1336) scale(1)"/>
+<use xlink:href="#sym-toilet" transform="translate(1121 1400) scale(1)"/>
+<use xlink:href="#sym-info" transform="translate(1121 1464) scale(1)"/>
+<use xlink:href="#sym-pin-pine" transform="translate(1121 1528) scale(1)"/>
+<use xlink:href="#sym-pin-blue" transform="translate(1121 1592) scale(1)"/>
+<use xlink:href="#sym-pin-violet" transform="translate(1121 1656) scale(1)"/>
+<use xlink:href="#sym-pin-ochre" transform="translate(1121 1720) scale(1)"/>
+<use xlink:href="#sym-pin-red" transform="translate(1121 1784) scale(1)"/>
+<use xlink:href="#sym-pin-slate" transform="translate(1121 1848) scale(1)"/>
+<text x="1203" y="214" font-size="14" fill="#B1C4CD" font-weight="700" text-anchor="middle">48 px</text>
+<use xlink:href="#sym-summit" transform="translate(1179 236) scale(2)"/>
+<use xlink:href="#sym-pass" transform="translate(1179 300) scale(2)"/>
+<use xlink:href="#sym-hut" transform="translate(1179 364) scale(2)"/>
+<use xlink:href="#sym-bivouac" transform="translate(1179 428) scale(2)"/>
+<use xlink:href="#sym-shelter" transform="translate(1179 492) scale(2)"/>
+<use xlink:href="#sym-spring" transform="translate(1179 556) scale(2)"/>
+<use xlink:href="#sym-viewpoint" transform="translate(1179 620) scale(2)"/>
+<use xlink:href="#sym-parking" transform="translate(1179 684) scale(2)"/>
+<use xlink:href="#sym-bus-stop" transform="translate(1179 748) scale(2)"/>
+<use xlink:href="#sym-camp" transform="translate(1179 812) scale(2)"/>
+<use xlink:href="#sym-danger" transform="translate(1179 876) scale(2)"/>
+<use xlink:href="#sym-bridge" transform="translate(1179 940) scale(2)"/>
+<use xlink:href="#sym-ford" transform="translate(1179 1004) scale(2)"/>
+<use xlink:href="#sym-junction" transform="translate(1179 1068) scale(2)"/>
+<use xlink:href="#sym-start" transform="translate(1179 1132) scale(2)"/>
+<use xlink:href="#sym-end" transform="translate(1179 1196) scale(2)"/>
+<use xlink:href="#sym-photo" transform="translate(1179 1260) scale(2)"/>
+<use xlink:href="#sym-food" transform="translate(1179 1324) scale(2)"/>
+<use xlink:href="#sym-toilet" transform="translate(1179 1388) scale(2)"/>
+<use xlink:href="#sym-info" transform="translate(1179 1452) scale(2)"/>
+<use xlink:href="#sym-pin-pine" transform="translate(1179 1516) scale(2)"/>
+<use xlink:href="#sym-pin-blue" transform="translate(1179 1580) scale(2)"/>
+<use xlink:href="#sym-pin-violet" transform="translate(1179 1644) scale(2)"/>
+<use xlink:href="#sym-pin-ochre" transform="translate(1179 1708) scale(2)"/>
+<use xlink:href="#sym-pin-red" transform="translate(1179 1772) scale(2)"/>
+<use xlink:href="#sym-pin-slate" transform="translate(1179 1836) scale(2)"/>
+</g>
+<rect x="652" y="228" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="228" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="266" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Summit</text>
+<rect x="652" y="292" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="292" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="330" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Pass</text>
+<rect x="652" y="356" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="356" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="394" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Hut</text>
+<rect x="652" y="420" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="420" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="458" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Bivouac</text>
+<rect x="652" y="484" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="484" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="522" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Shelter</text>
+<rect x="652" y="548" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="548" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="586" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Spring</text>
+<rect x="652" y="612" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="612" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="650" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Viewpoint</text>
+<rect x="652" y="676" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="676" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="714" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Parking</text>
+<rect x="652" y="740" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="740" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="778" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Bus stop</text>
+<rect x="652" y="804" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="804" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="842" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Camp</text>
+<rect x="652" y="868" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="868" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="906" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Danger</text>
+<rect x="652" y="932" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="932" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="970" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Bridge</text>
+<rect x="652" y="996" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="996" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1034" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Ford</text>
+<rect x="652" y="1060" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1060" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1098" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Junction</text>
+<rect x="652" y="1124" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1124" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1162" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Start</text>
+<rect x="652" y="1188" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1188" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1226" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">End</text>
+<rect x="652" y="1252" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1252" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1290" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Photo</text>
+<rect x="652" y="1316" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1316" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1354" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Food</text>
+<rect x="652" y="1380" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1380" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1418" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Toilet</text>
+<rect x="652" y="1444" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1444" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1482" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Information</text>
+<rect x="652" y="1508" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1508" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1546" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Pine pin</text>
+<rect x="652" y="1572" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1572" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1610" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Blue pin</text>
+<rect x="652" y="1636" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1636" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1674" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Violet pin</text>
+<rect x="652" y="1700" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1700" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1738" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Ochre pin</text>
+<rect x="652" y="1764" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1764" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1802" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Red pin</text>
+<rect x="652" y="1828" width="390" height="1" rx="0" fill="#E0E9E8"/>
+<rect x="1042" y="1828" width="206" height="1" rx="0" fill="#36434C"/>
+<text x="668" y="1866" font-size="17" fill="#192B34" font-weight="500" text-anchor="start">Slate pin</text>
+</svg>

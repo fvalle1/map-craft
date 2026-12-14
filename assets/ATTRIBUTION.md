@@ -14,6 +14,15 @@ GPSBabel's `gdb.cc`/`gdb.h` (https://github.com/GPSBabel/gpsbabel, GPL-2.0-or-la
 file headers) were read for orientation on the older MapSource layout. No code was ported or
 copied from them.
 
+## MapCraft visual identity
+
+The app mark in `assets/brand/MapCraft.svg`, the toolbar and waypoint drawings
+in `assets/icons/`, the symbol catalogue and the contact sheet are original
+MapCraft work, licensed with the project under GPL-3.0-or-later. The ICNS
+contains PNG renders of that mark. No artwork, screenshots, icon sets or
+typefaces were imported. The contact sheet uses live text with local font
+fallbacks.
+
 ## Desktop map fixtures
 
 The contours, woodland, water and paths in the two Stage A screenshots under

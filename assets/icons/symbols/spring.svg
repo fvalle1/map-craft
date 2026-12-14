@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>Spring</title>
+  <circle cx="12" cy="12" r="11.5" fill="#FFFFFF" stroke="#192B34" stroke-width=".75"/>
+  <circle cx="12" cy="12" r="10.25" fill="#225898" stroke="none"/>
+  <path d="M12 4.5C10 8 7 11 7 14a5 5 0 0 0 10 0c0-3-3-6-5-9.5Z"/>
+  <path d="M10 14q0 2 2 2"/>
+</svg>
