@@ -400,3 +400,5 @@ fn legacy_import_of_a_missing_folder_changes_nothing() {
     assert_eq!(snapshot(&e), before);
     assert!(!e.can_undo());
 }
+
+mod exchange;

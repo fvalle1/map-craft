@@ -5,6 +5,8 @@
 
 mod commands;
 mod engine;
+mod exchange;
+pub use exchange::ImportGpx;
 mod import_legacy;
 mod registry;
 mod state;
@@ -24,6 +26,10 @@ use library::Library;
 /// `apply` may run again after `undo` (redo), so anything it generates, such as new ids,
 /// is created once and kept in the command.
 pub trait Command: Send {
+    /// An idempotent no-op must not consume an undo step or invalidate redo.
+    fn changed(&self) -> bool {
+        true
+    }
     fn id(&self) -> &'static str;
     fn apply(&mut self, lib: &Library, now_ms: i64) -> Result<Outcome, Error>;
     fn undo(&mut self, lib: &Library) -> Result<(), Error>;
