@@ -808,8 +808,16 @@ impl Desktop {
             );
         }
         if copy && let Some(points) = trace.points.get(start..=end) {
-            let geometry = copy_track(points);
-            self.add_geometry("Profile range", geometry);
+            if matches!(row.item.geometry, Geometry::Track { .. }) {
+                let args =
+                    serde_json::json!({"item":row.item.id,"start":start,"end":end,"copy":true});
+                if let Err(message) = self.submit_track_change("track.trim", args) {
+                    self.notify(message);
+                }
+            } else {
+                let geometry = copy_track(points);
+                self.add_geometry("Profile range", geometry);
+            }
         }
     }
 }
