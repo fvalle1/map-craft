@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 chrono = "0.4"
+dem.workspace = true
 engine.workspace = true
 library.workspace = true
 eframe.workspace = true

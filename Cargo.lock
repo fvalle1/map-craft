@@ -3425,6 +3425,7 @@ name = "ui"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "dem",
  "eframe",
  "engine",
  "geo",
