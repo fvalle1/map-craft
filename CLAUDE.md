@@ -10,24 +10,40 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. When you d
 
 ## Clean room
 
-1. You MUST NOT open, run, disassemble or read any file inside the reference app's install (`/Applications/Garmin BaseCamp.app`). That includes its resources, nibs, icons, XSDs, stylesheets and templates.
-2. Behaviour comes only from `docs/spec/`: the user's screenshots and notes, rewritten as behaviour descriptions in our own words. A spec says *what* happens, never *how* the reference app implements it.
-3. You MUST NOT copy the reference app's icons, artwork, colours, layouts or text. Design our own UI that meets the spec.
-4. You MUST NOT read GPL, LGPL or AGPL source code. Examples: mkgmap, QMapShack, GPSBabel, BRouter, cgpsmapper and their forks. The `.img`/`.gmap` reader is written only from public format *documentation* (prose and tables). Each source used is recorded in `docs/spec/img-format.md`.
-5. Trademarks: user-visible text, crate names, commands and UI MUST NOT use "Garmin", "BaseCamp" or other companies' product names. Describe features in our own words. File formats may be named by their file extension (".gmap", ".img", ".fit") where users need them to find their files.
-6. Every asset and fixture MUST be our own work or openly licensed, with provenance recorded in `assets/ATTRIBUTION.md`. OSM-derived data needs ODbL attribution.
-7. The user's own map bundles (configured via settings; on this machine the default is `~/Library/Application Support/Garmin/Maps`) MAY be read by opt-in local tests at runtime. They MUST NOT be copied into the repo or into fixtures.
+1. You MAY read the reference app's **resource** files (`/Applications/Garmin BaseCamp.app/Contents/Resources`: `.strings`, `.xsd`, `.json`, `.plist`, nib structure). You MAY also run the app, and read the user's library files. All of this is for learning *what* the app does and *how its data is stored*.
+2. You MUST NOT disassemble, decompile or read the reference app's executables or frameworks (`Contents/MacOS`, `Contents/Frameworks`). You MUST NOT copy its code, icons, images, fonts, map data (including the bundled basemap `.gmap`) or verbatim UI text into the repo.
+3. What you learn goes into `docs/spec/`, in our own words. A spec says *what* happens, never *how* the reference app implements it. List every source in `docs/spec/README.md` ("Sources").
+4. Design our own UI to meet the spec. Don't reproduce the reference app's icons, artwork, colours or layouts.
+5. You MUST NOT read GPL, LGPL or AGPL source code. Examples: mkgmap, QMapShack, GPXSee, GPSBabel, BRouter, cgpsmapper, `swiftcamp`, `HighCamp` and their forks. Their READMEs and user docs MAY be read for product ideas, which are then recorded in our own words.
+6. **File formats:** we MAY implement the reference app's file formats for interoperability. They are documented from public schemas and from our own observation of the user's files, in `docs/spec/formats/`, each with its sources. The `.img`/`.gmap` reader follows `docs/spec/formats/img-format.md`. The library importer follows `docs/spec/formats/legacy-library.md`.
+7. **Trademarks:** crate names, command ids and general UI MUST NOT use "Garmin", "BaseCamp" or other companies' product names; use `legacy` in code. There are two exceptions. User-visible text MAY name the reference app where it identifies an **import source** (e.g. "Import from Garmin BaseCamp library…"). File formats MAY be named by extension (".gmap", ".img", ".fit").
+8. Every asset and fixture MUST be our own work or openly licensed, with provenance recorded in `assets/ATTRIBUTION.md`. OSM-derived data needs ODbL attribution.
+9. The user's own data stays local:
+   - map bundles (default `~/Library/Application Support/Garmin/Maps`);
+   - the reference-app library (`~/Library/Application Support/Garmin/BaseCamp`);
+   - screenshots in `docs/spec/screens/`, which are gitignored.
+
+   Opt-in local tests MAY read them at runtime through env vars (`MAPCRAFT_TEST_GMAP`, `MAPCRAFT_LEGACY_LIBRARY`). They MUST NOT be committed or copied into fixtures.
 
 ## Features (priority order)
 
-1. **Library**: collections and lists that hold waypoints, routes and tracks. Stored in SQLite, with import history and undo.
-2. **GPX 1.0/1.1** import and export. Unknown extensions are preserved, so a file survives a round trip intact. Read-only import of `.fit` and `.tcx` comes later.
-3. **Map view** with pan/zoom, drawn from OpenStreetMap PBF extracts and offline tile packs.
-4. **`.gmap`/`.img` reader** for the user's existing OSM-based topo maps. Vector layers (points, lines, polygons, labels) and their style files are read only from public documentation.
-5. **Elevation** from DEM tiles (SRTM / Copernicus HGT or GeoTIFF): elevation profiles, total ascent and descent, and filling in missing elevations.
-6. **Hiking routing**: A* over a footpath graph built from OSM. The cost model combines distance, slope via Tobler's hiking function, `sac_scale`, `highway`, `trail_visibility` and `access` tags. Routing works offline, with user-adjustable profiles.
-7. **Track tools**: statistics, split, join, trim, reverse, simplify (Douglas–Peucker) and time/speed analysis.
-8. **Device transfer**: read and write the `GPX/` folder of a GPS device mounted as USB mass storage.
+The UX source of truth is `docs/spec/ux.md`, with menus and command ids in `docs/spec/menus.md`. Milestones are in `ROADMAP.md`.
+
+1. **Library**: folders, lists and rule-based smart lists of waypoints, routes and tracks, with Trash and undo, stored in SQLite (§2).
+2. **GPX 1.0/1.1** import and export. Unknown extensions are preserved, and the device extensions are handled as in `docs/spec/formats/gpx-extensions.md`. KML, FIT, TCX and CSV come later.
+3. **Import from the reference app's library**: lists, waypoints, routes, tracks, photos and symbols, read-only and re-runnable (§13).
+4. **Map view** with layers: one base map (the user's `.gmap` maps, OSM-rendered, or tile sources), plus overlays: hillshade, contours, grid, coverage, steep sections (§3).
+5. **Inspector side panel** and a **docked elevation profile** linked to the map (§4, §5).
+6. **Elevation** from DEM tiles (SRTM / Copernicus HGT or GeoTIFF): profiles, ascent and descent, filling in missing elevations.
+7. **Hiking routing**:
+   - inline click-to-route snapped to trails, plus "Plan route…";
+   - profiles with a max SAC grade and avoidances;
+   - avoid areas;
+   - Tobler time estimates (§6, §7).
+8. **Track tools**: statistics, split, join, trim, reverse, simplify and time/speed analysis.
+9. **Search**: the library, offline places and POIs, coordinates, find along route (§8).
+10. **Devices**: USB-storage GPS units first, MTP later (§9).
+11. **Command palette (⌘K)** over every engine command.
 
 Unfinished or partial features MUST say so in the GUI and in CLI output. Never present a placeholder as success.
 
@@ -95,6 +111,7 @@ Replace this list with `cargo xtask ...` entries once they exist. Status and pri
 
 ## Working with the user
 
-- The user provides screenshots of the reference app and suggestions. Save screenshots under `docs/spec/screens/`, each with a short behaviour note in `docs/spec/`, in our own words. Screens are reference for behaviour, not for visual copying.
+- The user provides screenshots of the reference app and suggestions. Save screenshots under `docs/spec/screens/`, which is gitignored and never committed. Index each one in `docs/spec/README.md`, and describe its behaviour in `docs/spec/ux.md` in our own words. Screens are a reference for behaviour, not for visual copying.
+- Several agents may work in parallel. Stay in the scope you were given, work on a branch, and open a PR; never merge it. Don't edit `docs/spec/` from a code branch: raise spec questions in the PR.
 - Ask before anything a new commit cannot undo: publishing, releasing, pushing, deleting branches or spending money.
 - Don't commit scratch files or agent-tool files (`.claude/`, `.cursor/`).
