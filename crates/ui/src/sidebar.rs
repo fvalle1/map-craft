@@ -442,6 +442,8 @@ impl Desktop {
                     ui.checkbox(&mut overlay.routes, "Routes");
                     ui.checkbox(&mut overlay.tracks, "Tracks");
                     ui.checkbox(&mut overlay.labels, "Labels");
+                    ui.separator();
+                    self.terrain_controls(ui);
                 });
             self.layers = open;
         } else {

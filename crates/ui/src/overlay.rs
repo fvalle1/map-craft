@@ -203,7 +203,14 @@ impl Overlay {
             .map(|x| x.3)
     }
 
-    fn paint(&self, paint: &egui::Painter, t: &Theme, rows: &[Record], selection: &[ItemId]) {
+    fn paint(
+        &self,
+        paint: &egui::Painter,
+        t: &Theme,
+        rows: &[Record],
+        selection: &[ItemId],
+        terrain: &crate::terrain::Cache,
+    ) {
         let mut labels = std::collections::HashSet::new();
         let mut occupied: Vec<Rect> = self
             .features
@@ -217,9 +224,16 @@ impl Overlay {
                 })?
             })
             .collect();
+        // Features are ordered with waypoints last. Preserve the symbols above steep lines.
+        let mut steep = Some(terrain);
         for f in &self.features {
             let Some(r) = rows.get(f.row) else { continue };
             let kind = r.item.kind();
+            if kind == Kind::Waypoint
+                && let Some(cache) = steep.take()
+            {
+                cache.paint_steep(paint, t);
+            }
             if !self.enabled(kind) {
                 continue;
             }
@@ -293,6 +307,9 @@ impl Overlay {
                 }
             }
         }
+        if let Some(cache) = steep {
+            cache.paint_steep(paint, t);
+        }
     }
 }
 
@@ -349,6 +366,7 @@ impl Desktop {
                 t,
                 &self.browser.rows,
                 &self.engine.view.selection,
+                &self.terrain,
             );
         }
         self.draw_draft(ui, t, area);

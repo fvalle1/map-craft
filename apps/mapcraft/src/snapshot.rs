@@ -40,6 +40,14 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     let track_tools = std::env::var_os("MAPCRAFT_SNAPSHOT_TRACK_TOOLS").is_some();
     let profile = std::env::var_os("MAPCRAFT_SNAPSHOT_PROFILE").is_some();
     let notifications = std::env::var_os("MAPCRAFT_SNAPSHOT_NOTICES").is_some();
+    if std::env::var_os("MAPCRAFT_SNAPSHOT_TERRAIN").is_some() {
+        app.terrain_layers = ui::TerrainLayers {
+            hillshade: true,
+            contours: true,
+            grid: true,
+            steep: Some(12),
+        };
+    }
     let waypoint = std::env::var_os("MAPCRAFT_SNAPSHOT_INSPECTOR").is_some();
     if notifications {
         app.notify("Imported 2 waypoints, 1 route and 1 track.".into());

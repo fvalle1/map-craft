@@ -96,3 +96,10 @@ the engine track tests were generated for MapCraft.
 The device preview and AccessKit report use the synthetic desktop library,
 a temporary folder and an invented device name. All GPX transfer samples
 are generated from invented data in MapCraft tests.
+
+## Terrain layers
+
+The terrain screenshot and AccessKit report in `apps/mapcraft/tests/snapshots/`
+use a synthetic HGT tile generated in `apps/mapcraft/tests/it/main.rs` from
+the same mathematical landscape as the MapCraft raster fixtures. No external
+elevation data or map files are distributed.

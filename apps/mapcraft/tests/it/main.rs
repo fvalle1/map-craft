@@ -120,6 +120,28 @@ fn synthetic_graph(path: &Path) -> Result<()> {
     Ok(())
 }
 
+fn synthetic_terrain(root: &Path) -> Result<()> {
+    let mut tile = Vec::with_capacity(1201 * 1201 * 2);
+    for row in 0..=1200 {
+        let y = (f64::from(row) - 732.) * 0.07;
+        for col in 0..=1200 {
+            let x = (f64::from(col) - 660.) * 0.05;
+            let river =
+                (y + 0.36 * x - 0.44 * (x * 1.6).sin() - 0.05 * (x * 5.).sin() - 0.18).abs();
+            let ridge = (1.45 * x + 0.42 * y).sin() * 0.32
+                + (1.6 * y - 0.31 * x).cos() * 0.26
+                + 0.12 * (x * 3.1 + y * 2.7).sin();
+            let height = 900. + 320. * (river * 0.88 + ridge + 0.055 * (x * 6. - y * 2.).cos());
+            // A void at the eastern edge exposes the original river through
+            // both layers and exercises the partial coverage indication.
+            let sample = if x > 3.7 { i16::MIN } else { height as i16 };
+            tile.extend_from_slice(&sample.to_be_bytes());
+        }
+    }
+    fs::write(root.join("N44E007.hgt"), tile)?;
+    Ok(())
+}
+
 #[test]
 fn offline_snapshot() -> Result<()> {
     let Some(dir) = std::env::var_os("MAPCRAFT_SNAPSHOT_DIR") else {
@@ -146,6 +168,7 @@ fn offline_snapshot() -> Result<()> {
         "profile",
         "track-tools",
         "device-send",
+        "terrain",
     ] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
@@ -196,6 +219,12 @@ fn offline_snapshot() -> Result<()> {
         if mode == "profile" {
             cmd.env("MAPCRAFT_SNAPSHOT_PROFILE", "1");
         }
+        if mode == "terrain" {
+            synthetic_terrain(&root)?;
+            cmd.arg("--dem")
+                .arg(&root)
+                .env("MAPCRAFT_SNAPSHOT_TERRAIN", "1");
+        }
         if mode == "notifications" {
             cmd.env("MAPCRAFT_SNAPSHOT_NOTICES", "1");
         }
@@ -206,6 +235,17 @@ fn offline_snapshot() -> Result<()> {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode == "terrain" {
+            for label in [
+                "Local HGT",
+                "partial coverage",
+                "WGS84",
+                "m contours",
+                "Steep ≥12%",
+            ] {
+                assert!(tree.contains(label), "{tree}");
+            }
+        }
         if mode == "inspector" {
             for label in ["Latitude", "Longitude", "Elevation (m)", "Notes", "Cancel"] {
                 assert!(tree.contains(label), "{tree}");
