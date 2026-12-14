@@ -7,6 +7,7 @@ mod icons;
 mod migration;
 mod notifications;
 mod overlay;
+mod profile;
 mod routing;
 mod sidebar;
 mod tools;
@@ -60,6 +61,7 @@ pub struct Desktop {
     previous: Option<Tool>,
     draft: Vec<geo::Coord>,
     routing: routing::Routing,
+    profile: profile::Dock,
     map_id: Option<egui::Id>,
     last_map_click: Option<Pos2>,
     notices: notifications::Notices,
@@ -124,6 +126,7 @@ impl Desktop {
             previous: None,
             draft: Vec::new(),
             routing: Default::default(),
+            profile: Default::default(),
             map_id: None,
             last_map_click: None,
             notices: Default::default(),
@@ -135,7 +138,7 @@ impl Desktop {
         self.notices.push(message);
     }
     pub fn settled(&self) -> bool {
-        self.tiles_settled() && !self.routing.pending()
+        self.tiles_settled() && !self.routing.pending() && !self.profile.pending()
     }
     fn tiles_settled(&self) -> bool {
         self.visible > 0
@@ -210,14 +213,9 @@ impl Desktop {
                 let map = Rect::from_min_max(pos2(left, top), pos2(right, base));
                 self.map(ui, &t, map);
                 if self.layout.profile {
-                    pane(
-                        ui,
-                        &t,
-                        Rect::from_min_max(map.left_bottom(), pos2(right, bottom)),
-                        "Elevation profile",
-                        "No elevation data",
-                        &mut self.layout.profile,
-                    )
+                    self.profile_panel(ui, &t, map, bottom);
+                } else {
+                    self.profile.close();
                 }
                 if self.layout.inspector {
                     pane(

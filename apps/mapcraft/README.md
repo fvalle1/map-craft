@@ -20,8 +20,7 @@ A newer schema is refused.
 Select a collection to see its items on the map. The tree includes folders,
 plain lists, existing smart lists, recent imports, Unlisted and Trash. The
 items pane sorts by name, type, date, distance and ascent. A route without
-a calculated path shows only its control points. The elevation panel and
-detailed inspector are future work.
+a calculated path shows only its control points.
 
 ## Controls
 
@@ -67,6 +66,27 @@ with Tobler's function on flat terrain because this tool has no elevation data.
 If a leg fails, move a point, remove it, or choose **Keep straight** to accept
 that leg explicitly. The saved route retains every bend even when you reopen
 the library without a graph.
+
+## Elevation and replay
+
+Select one track to see its recorded heights. Move across the plot or the
+track to locate a point on both. Use Left and Right when the plot has focus.
+Drag across the profile or hold Shift while using the arrow keys to select
+a range. Click the plot to clear it. **New track** copies the range as a
+track with its segment boundaries, elevations and complete segment times.
+The source stays intact. The copy omits sensor fields and sparse timestamps.
+
+The dock reports distance, ascent, descent and mean grade. Height gaps
+break the graph and exclude those intervals from climb totals. **Grade**
+highlights slopes of at least 10% in either direction. On a track with
+complete, ordered timestamps, switch between distance and elapsed time,
+start or pause replay, and cycle through speeds from 1× to 100×.
+
+For computed routes and tracks without recorded heights, pass
+`--dem ./terrain` with a directory of local HGT tiles. The dock uses the
+terrain surface along the path. Library paths lack bridge and tunnel flags,
+so terrain heights can differ from the actual crossing. The routing tool's
+time estimate still uses flat terrain.
 
 ## Map sources and storage
 

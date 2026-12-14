@@ -142,6 +142,7 @@ fn offline_snapshot() -> Result<()> {
         "topo",
         "route",
         "route-failed",
+        "profile",
         "track-tools",
     ] {
         let path = dir.join(format!("map-{mode}.png"));
@@ -180,6 +181,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "track-tools" {
             cmd.env("MAPCRAFT_SNAPSHOT_TRACK_TOOLS", "1");
         }
+        if mode == "profile" {
+            cmd.env("MAPCRAFT_SNAPSHOT_PROFILE", "1");
+        }
         if mode == "notifications" {
             cmd.env("MAPCRAFT_SNAPSHOT_NOTICES", "1");
         }
@@ -203,6 +207,17 @@ fn offline_snapshot() -> Result<()> {
                 "Simplify",
                 "Reverse track",
                 "Cancel",
+            ] {
+                assert!(tree.contains(label), "{tree}");
+            }
+            continue;
+        }
+        if mode == "profile" {
+            for label in [
+                "New track from profile range",
+                "Range",
+                "Play or pause track",
+                "Switch profile between distance and time",
             ] {
                 assert!(tree.contains(label), "{tree}");
             }
@@ -349,13 +364,14 @@ fn synthetic_library(path: &Path) {
             "Valley walk",
             Geometry::Track {
                 segments: vec![Segment {
-                    elevation: track
-                        .iter()
-                        .enumerate()
-                        .map(|(i, _)| Some(i as f64 * 17.))
+                    elevation: [860., 905., 886., 907., 949., 930., 942., 965., 926., 936.]
+                        .into_iter()
+                        .map(Some)
+                        .collect(),
+                    times: (0..track.len())
+                        .map(|i| when + i as i64 * 480_000)
                         .collect(),
                     points: track,
-                    times: vec![],
                 }],
             },
             when,
