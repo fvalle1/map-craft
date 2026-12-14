@@ -1,0 +1,12 @@
+[package]
+name = "route"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+geo.workspace = true
+osm.workspace = true

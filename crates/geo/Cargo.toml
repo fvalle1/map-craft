@@ -1,0 +1,11 @@
+[package]
+name = "geo"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+geographiclib-rs = { version = "0.2", default-features = false }
