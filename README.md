@@ -2,7 +2,12 @@
 
 MapCraft is an open-source, pure-Rust trip planner for hikers, built to run natively on Apple Silicon macOS (macOS 28 is the target).
 
-> **Status: early development.** The design is written down, the routing engine and CLI are in progress, and the desktop app is not usable yet. Nothing here should be read as a working release.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/mapcraft/tests/snapshots/map-dark.png">
+  <img src="apps/mapcraft/tests/snapshots/map-light.png" alt="MapCraft’s library beside a contour map showing two waypoints, the dashed Ridge traverse route and the solid Valley walk track.">
+</picture>
+
+*Desktop preview with synthetic terrain and sample hiking data. [Try the desktop app](apps/mapcraft/README.md).*
 
 ## Why it exists
 
@@ -26,23 +31,18 @@ The full list, with priorities, is in [`CLAUDE.md`](CLAUDE.md) and [`ROADMAP.md`
 
 ## Status
 
-- **Done:** the specification and design docs in [`docs/spec/`](docs/spec/).
-- **In progress:** the routing engine and the `mapcraft-cli` command-line tool, on the `feat/routing` branch.
-- **Not yet usable:** the desktop app.
+MapCraft is in early development. The desktop app lets you browse your library and view waypoints, routes and tracks on the map. Hiking route calculation is available through `mapcraft-cli`.
 
 Milestone-by-milestone progress is tracked in [`ROADMAP.md`](ROADMAP.md).
 
 ## Building
 
-The Cargo workspace is not on `main` yet, so these commands will work once it lands:
-
 ```sh
 cargo build --workspace
 cargo test --workspace
-cargo run -p mapcraft-cli -- route ...   # planned; the route subcommands are still being finalised
+cargo run -p mapcraft-cli -- --help
+cargo run --release -p mapcraft
 ```
-
-The desktop app will be started with `cargo run --release -p mapcraft`, once it exists.
 
 ## Project layout and docs
 
