@@ -1,12 +1,14 @@
 # Behaviour specification
 
-This folder is the only source of truth for how MapCraft behaves. Screenshots in `screens/` were supplied by the user from the discontinued reference app. They are a **behaviour reference only**: we do not copy their icons, layout, colours or wording. Each spec describes the behaviour in our own words and says where MapCraft deliberately differs.
+This folder is the only source of truth for how MapCraft behaves. Screenshots in `screens/` (gitignored: local only, not in the repository) were supplied by the user from the discontinued reference app. They are a **behaviour reference only**: we do not copy their icons, layout, colours or wording. Each spec describes the behaviour in our own words and says where MapCraft deliberately differs.
 
 | Document | Contents |
 |---|---|
 | [ux.md](ux.md) | UX spec by area: reference behaviour, MapCraft behaviour, acceptance criteria |
 | [menus.md](menus.md) | MapCraft menu bar, shortcuts and engine command ids |
-| `img-format.md` | (to come) clean-room notes on the `.gmap`/`.img` map format, with sources |
+| [formats/gpx-extensions.md](formats/gpx-extensions.md) | GPX extension namespaces read and written for device compatibility |
+| [formats/legacy-library.md](formats/legacy-library.md) | Clean-room notes on the reference app's library files, for the importer (§13) |
+| `formats/img-format.md` | (to come) clean-room notes on the `.gmap`/`.img` map format, with sources |
 
 ## Screenshot index
 
@@ -36,7 +38,7 @@ New screenshots: add them under `screens/` with a descriptive name and a row her
 All consulted read-only; nothing was copied into the repo.
 
 - **Screenshots** supplied by the user (`screens/`).
-- **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas. We did not disassemble or decompile any executables or frameworks.
+- **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas (namespaces and element names only). We did not disassemble or decompile any executables or frameworks.
 - **The user's own library files** (`~/Library/Application Support/Garmin/BaseCamp/Database/4.8/`): file magics and headers observed with `xxd` for `formats/legacy-library.md`.
 - **The READMEs only** of two similar open-source Mac projects. Both are **GPL-3.0**, so their source code was not read and must not be:
   - `mattackerman808/swiftcamp` (Swift, touring-focused). Ideas taken: import from the reference app's backups; testable stand-in device folder; scripted UI actions for tests; find along route; MTP device support.
