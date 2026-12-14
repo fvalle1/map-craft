@@ -276,3 +276,32 @@ fn bad_optional_values_are_dropped_not_fatal() {
     assert_eq!(g.waypoints[0].ele, None);
     assert_eq!(g.waypoints[0].time, None);
 }
+
+#[test]
+fn replacing_or_clearing_a_path_preserves_unrelated_extensions() {
+    let source = r#"<gpx version="1.1" creator="MapCraft"
+        xmlns="http://www.topografix.com/GPX/1/1"
+        xmlns:d="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
+        xmlns:custom="urn:mapcraft:test">
+        <rte><rtept lat="3" lon="4"><extensions>
+          <d:RoutePointExtension keep="yes">
+            <d:rpt lat="3.100000008" lon="4"><custom:turn/></d:rpt>
+            <d:Extensions><custom:rpt/></d:Extensions>
+          </d:RoutePointExtension>
+          <custom:other/>
+        </extensions></rtept></rte></gpx>"#;
+    let mut doc = read(source);
+    assert_eq!(doc, again(&doc));
+    let path = vec![geo::Coord::new(1.0, 2.0).unwrap(); 2];
+    doc.routes[0].points[0].path.clone_from(&path);
+    let mut changed = again(&doc);
+    assert_eq!(changed.routes[0].points[0].path, path);
+    let xml = to_string(&changed);
+    assert!(!xml.contains("custom:turn"));
+    assert!(xml.contains("custom:rpt") && xml.contains("custom:other"));
+    assert!(xml.contains("keep=\"yes\""));
+    changed.routes[0].points[0].path.clear();
+    let cleared = again(&changed);
+    assert!(cleared.routes[0].points[0].path.is_empty());
+    assert!(to_string(&cleared).contains("custom:rpt"));
+}
