@@ -15,7 +15,7 @@ mod tracks;
 
 pub use commands::PutItems;
 pub use engine::{Clock, Engine, SystemClock};
-pub use import_legacy::{ImportLegacy, ImportLegacyTask};
+pub use import_legacy::{ImportLegacy, ImportLegacyTask, ReviewedImport};
 pub use registry::{CommandInfo, CommandStatus, Registry};
 pub use state::{Camera, Panels, Tool, ViewState};
 pub use tasks::{CancelToken, Progress, Task, TaskId, TaskState, TaskStatus};
