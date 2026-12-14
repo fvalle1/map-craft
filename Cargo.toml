@@ -10,6 +10,7 @@ license = "GPL-3.0-or-later"
 unsafe_code = "forbid"
 
 [workspace.dependencies]
+dem = { path = "crates/dem" }
 eframe = { version = "0.32.3", default-features = false, features = ["accesskit", "wgpu", "x11", "wayland"] }
 engine = { path = "crates/engine" }
 geo = { path = "crates/geo" }
