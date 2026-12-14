@@ -225,6 +225,7 @@ impl Desktop {
         let mut selection = None;
         let mut focus = None;
         let mut rename = None;
+        let mut tools = None;
         let mut remove = None;
         let count = self.browser.rows.len();
         if count == 0 {
@@ -331,6 +332,17 @@ impl Desktop {
                         vec![id]
                     });
                     r.context_menu(|ui| {
+                        if ui
+                            .add_enabled(
+                                row.item.kind() == Kind::Track,
+                                egui::Button::new("Track tools…").shortcut_text("Shift+F10"),
+                            )
+                            .on_disabled_hover_text("Choose a track to edit")
+                            .clicked()
+                        {
+                            tools = Some((id, selected));
+                            ui.close();
+                        }
                         if ui.button("Rename").clicked() {
                             rename = Some((Edit::Rename(id), row.item.name.clone()));
                             ui.close();
@@ -360,6 +372,12 @@ impl Desktop {
             self.camera.pan(
                 -self.camera.offset(bounds.min()) * 0.5 - self.camera.offset(bounds.max()) * 0.5,
             );
+        }
+        if let Some((id, selected)) = tools {
+            if !selected {
+                self.select(id, false, false);
+            }
+            self.open_track_tools(false);
         }
         if rename.is_some() {
             self.edit = rename;

@@ -36,6 +36,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     // Optional input replay for deterministic desktop reviews.
     let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
     let route = std::env::var_os("MAPCRAFT_SNAPSHOT_ROUTE").is_some();
+    let track_tools = std::env::var_os("MAPCRAFT_SNAPSHOT_TRACK_TOOLS").is_some();
     let profile = std::env::var_os("MAPCRAFT_SNAPSHOT_PROFILE").is_some();
     let notifications = std::env::var_os("MAPCRAFT_SNAPSHOT_NOTICES").is_some();
     if notifications {
@@ -99,6 +100,30 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
                 });
             }
         }
+        if track_tools && (1..=3).contains(&frames) {
+            let pos = egui::pos2(90., 600.);
+            input.events.push(egui::Event::PointerMoved(pos));
+            if frames > 1 {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: frames == 2,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
+        if track_tools && frames == 4 {
+            input.modifiers = egui::Modifiers::SHIFT;
+            for pressed in [true, false] {
+                input.events.push(egui::Event::Key {
+                    key: egui::Key::F10,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
         let output = ctx.run(input, |ctx| app.show(ctx));
         if !profile || frames != 4 || app.settled() {
             frames += 1;
@@ -110,6 +135,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             && (!import_dialog || frames >= 5)
             && (!route || frames >= 9)
             && (!profile || frames >= 10)
+            && (!track_tools || frames >= 10)
             && (!notifications || frames >= 5)
         {
             break output;
