@@ -363,7 +363,8 @@ pub fn read_database(dir: &Path) -> Result<LegacyData, Error> {
     later(
         !all.waypoints.is_empty(),
         "waypoint details",
-        "symbols, elevations, links and address fields are not imported yet",
+        "symbols, links, address fields and proximity are not imported yet; elevations are \
+         imported where the record stores them in the layout we recognise",
     );
     later(
         !all.routes.is_empty(),

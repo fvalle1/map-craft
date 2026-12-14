@@ -464,6 +464,18 @@ fn local_snapshots() {
     assert_eq!(smart.kind, gfi::ListKind::Smart);
     assert_eq!(smart.members.len(), 3);
     report(&step4);
+
+    // Step 6: a waypoint saved with elevation 2000 m and proximity 1000.
+    let step6_dir = root.join("step6-split-track-new-waypoint");
+    if step6_dir.is_dir() {
+        let step6 = read_library(&step6_dir).unwrap();
+        for w in &step6.waypoints {
+            let want = (w.name == "Elevation waypoint").then_some(2000.0);
+            assert_eq!(w.elevation, want, "{}", w.name);
+        }
+        // Splitting a track in the reference app makes two separate tracks.
+        assert_eq!(step6.tracks.len(), 2);
+    }
 }
 
 fn report(data: &LegacyData) {
@@ -526,4 +538,69 @@ fn local_library_dry_run() {
             assert!((up - 950.0).abs() <= 5.0);
         }
     }
+}
+
+#[test]
+fn waypoint_elevation_only_from_the_recognised_shape() {
+    use synth::{elevation_tail, end_record, header, waypoint, waypoint_with};
+    let cases: Vec<(&str, Vec<u8>, Option<f64>)> = vec![
+        ("present", elevation_tail(Some(1234.5), None), Some(1234.5)),
+        (
+            "below sea level",
+            elevation_tail(Some(-20.0), None),
+            Some(-20.0),
+        ),
+        ("absent", elevation_tail(None, None), None),
+        // All-zero bytes can't be told apart from "absent", so they stay unknown.
+        ("zero", elevation_tail(Some(0.0), None), None),
+        (
+            "nan",
+            elevation_tail(None, Some(f64::NAN.to_le_bytes())),
+            None,
+        ),
+        ("absurd", elevation_tail(Some(1.0e7), None), None),
+    ];
+    let mut data = header(b"MsRcf\0");
+    for (i, (name, tail, _)) in cases.iter().enumerate() {
+        data.extend(waypoint_with(
+            name,
+            0,
+            46.0 + i as f64 * 0.01,
+            9.0,
+            "",
+            synth::T0,
+            tail,
+        ));
+    }
+    // A record whose bytes don't follow the layout at all.
+    data.extend(waypoint("unknown layout", 0, 46.5, 9.0, "", synth::T0));
+    data.extend(end_record());
+    let all = gdb::parse(&data).unwrap();
+    for (name, _, want) in &cases {
+        let w = all.waypoints.iter().find(|w| &w.name == name).unwrap();
+        assert_eq!(w.elevation, *want, "{name}");
+    }
+    let w = all
+        .waypoints
+        .iter()
+        .find(|w| w.name == "unknown layout")
+        .unwrap();
+    assert_eq!(w.elevation, None);
+}
+
+#[test]
+fn imported_waypoints_keep_their_elevation() {
+    let (_dir, data) = written();
+    let lib = Library::open_in_memory().unwrap();
+    let plan = prepare(&data, &lib, NOW).unwrap();
+    lib.transaction(|l| plan.apply(l, NOW)).unwrap();
+    let mut seen = BTreeMap::new();
+    for s in lib.summaries(View::All).unwrap() {
+        let item = lib.get_item(s.id).unwrap();
+        if let Geometry::Waypoint { elevation, .. } = item.geometry {
+            seen.insert(item.name, elevation);
+        }
+    }
+    assert_eq!(seen.get("Alpha hut"), Some(&Some(2105.5)));
+    assert_eq!(seen.get("Beta pass"), Some(&None));
 }

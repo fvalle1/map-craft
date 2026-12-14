@@ -343,6 +343,7 @@ fn legacy_data() -> legacy::LegacyData {
         at: Coord::new(lat, 7.0).unwrap(),
         comment: String::new(),
         created: Some(1_700_000_000),
+        elevation: None,
         key: format!("W:{name}"),
     };
     legacy::LegacyData {
