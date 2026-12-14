@@ -124,8 +124,10 @@ impl Desktop {
         self.notice = Some(message);
     }
     pub fn settled(&self) -> bool {
+        self.tiles_settled() && !self.routing.pending()
+    }
+    fn tiles_settled(&self) -> bool {
         self.visible > 0
-            && !self.routing.pending()
             && self.ready + self.unavailable == self.visible
             && self.loader.pending() == 0
     }
@@ -251,7 +253,7 @@ impl Desktop {
                 );
                 let status = if let Some(e) = &self.error {
                     e.clone()
-                } else if !self.settled() {
+                } else if !self.tiles_settled() {
                     format!("Loading map · {} tiles", self.loader.pending())
                 } else if self.unavailable > 0 {
                     "Some tiles unavailable".into()

@@ -563,8 +563,57 @@ fn route_double_click_finishes_without_zooming_or_duplicating_destination()
     assert_eq!(app.engine().view.tool, Tool::Select);
     let id = *app.engine().view.selection.first().ok_or("no route")?;
     let item = app.engine().library().get_item(id)?;
+    assert_eq!(item.activity.as_deref(), Some("Hiking"));
+    assert!(item.notes.contains("straight"));
     assert!(
         matches!(item.geometry, Geometry::Route{points,path} if points.len() == 2 && path.len() == 2)
+    );
+    Ok(())
+}
+
+#[test]
+fn keep_straight_resolves_only_the_displayed_failure() -> Result<(), Box<dyn std::error::Error>> {
+    let (mut app, _, _) = fixture();
+    let ctx = context();
+    let c = centre(&app);
+    frame(&mut app, &ctx, 1100., Some(Key::R));
+    for x in [-120., 0., 120.] {
+        click(&mut app, &ctx, c + vec2(x, 20.), Modifiers::NONE);
+    }
+    for i in [1, 2] {
+        let tree = wait_route(&mut app, &ctx);
+        let reason = format!("Leg {i} failed");
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, n)| n.label().is_some_and(|s| s.contains(&reason)))
+        );
+        let action = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("Keep this failed leg straight"))
+            .and_then(|(_, n)| n.bounds())
+            .ok_or("missing keep straight action")?;
+        click(
+            &mut app,
+            &ctx,
+            pos2(
+                (action.x0 + action.x1) as f32 * 0.5,
+                (action.y0 + action.y1) as f32 * 0.5,
+            ),
+            Modifiers::NONE,
+        );
+    }
+    let tree = wait_route(&mut app, &ctx);
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label() == Some("Finish route"))
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    let id = *app.engine().view.selection.first().ok_or("no route")?;
+    assert!(
+        matches!(app.engine().library().get_item(id)?.geometry,Geometry::Route{path,..} if path.len()==3)
     );
     Ok(())
 }

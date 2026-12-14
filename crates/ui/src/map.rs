@@ -211,7 +211,7 @@ impl Desktop {
         painter.galley(rect.min + vec2(8., 5.), galley, t.text);
         node(ui, r.id.with("scale"), Role::Label, &scale);
         node(ui, r.id.with("credit"), Role::Label, credit);
-        if self.settled() && !self.has_map() {
+        if self.tiles_settled() && !self.has_map() {
             painter.text(
                 area.center(),
                 Align2::CENTER_CENTER,
