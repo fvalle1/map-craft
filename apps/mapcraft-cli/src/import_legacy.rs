@@ -9,8 +9,8 @@ use std::path::PathBuf;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const USAGE: &str =
-    "  mapcraft-cli import-legacy [--path <dir>] [--dry-run] [--json] --library <file>
-      (--library is optional with --dry-run; the default path is the reference app's library folder)";
+    "  mapcraft-cli import-legacy [--path <dir>] [--dry-run] [--json] [--library <file>]
+    --path selects the source folder. Imports go to the desktop library by default.";
 
 pub fn main(args: &[String]) -> Result<()> {
     let (mut path, mut library, mut dry_run, mut json) = (None, None, false, false);
@@ -31,11 +31,6 @@ pub fn main(args: &[String]) -> Result<()> {
         None => legacy::default_library_dir()
             .ok_or("no default library folder on this system; pass --path <dir>")?,
     };
-    if !dry_run && library.is_none() {
-        return Err(
-            format!("--library <file> is required unless --dry-run\nUsage\n{USAGE}").into(),
-        );
-    }
     let data = legacy::read_library(&path)?;
     let mut out = io::stdout().lock();
     if dry_run {
@@ -47,8 +42,10 @@ pub fn main(args: &[String]) -> Result<()> {
         let plan = legacy::prepare(&data, &lib, now)?;
         return report(&mut out, &data, &plan, json, true);
     }
-    let file = library.ok_or("--library <file> is required")?;
-    let mut engine = Engine::new(Library::open(&file)?, Box::new(SystemClock))?;
+    let mut engine = Engine::new(
+        crate::command::open_library(library.as_deref())?,
+        Box::new(SystemClock),
+    )?;
     // Preview against the real library first, so the report matches what is written.
     let plan = legacy::prepare(&data, engine.library(), SystemClock.now_ms())?;
     report(&mut out, &data, &plan, json, false)?;

@@ -1,7 +1,7 @@
 # 017 Default library location
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: Codex
+Branch: `task/017-default-library` (PR #44)
 Depends on: 010 and desktop milestone B (merged)
 Owns: default library resolution shared by the two apps, the desktop startup path, the CLI destination path and usage for `command run` and `import-legacy`, and related tests and app documentation
 
