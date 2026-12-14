@@ -309,3 +309,39 @@ fn regional_snap_index_preserves_nearest_trail_after_reload() {
         }
     }
 }
+
+#[test]
+fn edit_track_preview_and_recalculate() {
+    let g = Graph::build(&trails(&[]));
+    let mut limited = Profile::default();
+    limited.areas.push(polygon());
+    let p = Profile::default();
+    let track = [
+        c(0., 0.),
+        c(0., 1.),
+        c(0., 5.),
+        c(0., 5.),
+        c(0., 7.),
+        c(0., 10.),
+    ];
+    let mut plan = Plan::from_track(&g, &p, &NoElevation, &track, 3).unwrap();
+    assert!(plan.points().len() < track.len());
+    let original = plan.geometry().unwrap();
+    assert_eq!(original.first(), track.first());
+    assert_eq!(original.last(), track.last());
+    plan.insert_shaping(0, c(2., 5.)).unwrap();
+    assert_ne!(plan.geometry().unwrap(), original);
+    plan.remove_shaping().unwrap();
+    assert_eq!(plan.geometry().unwrap(), original);
+    let tail = plan.split_at(1).unwrap();
+    assert_eq!(
+        plan.geometry().unwrap().last(),
+        tail.geometry().unwrap().first()
+    );
+    plan.join(&tail, Mode::Routed).unwrap();
+    assert_eq!(plan.geometry().unwrap(), original);
+    plan.reverse();
+    assert_eq!(plan.geometry().unwrap().first(), track.last());
+    plan.recalculate(&limited).unwrap();
+    assert!(plan.geometry().unwrap().contains(&c(2., 5.)));
+}
