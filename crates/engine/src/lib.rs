@@ -10,6 +10,8 @@ mod engine;
 mod exchange;
 pub use exchange::ImportGpx;
 mod import_legacy;
+mod inspector;
+pub use inspector::{TRACK_COLORS, TrackStats, waypoint_links};
 mod registry;
 mod state;
 mod tasks;

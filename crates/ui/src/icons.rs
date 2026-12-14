@@ -18,7 +18,8 @@ macro_rules! icon {
 }
 
 pub(super) struct Symbol {
-    id: &'static str,
+    pub id: &'static str,
+    pub search: &'static str,
     pub name: &'static str,
     pub icon: Icon,
 }
@@ -53,6 +54,7 @@ pub(super) fn symbol(value: Option<&str>) -> &'static Symbol {
         .unwrap_or(&Symbol {
             id: "pin-red",
             name: "Red pin",
+            search: "red pin",
             icon: icon!("symbol-pin-red"),
         })
 }
