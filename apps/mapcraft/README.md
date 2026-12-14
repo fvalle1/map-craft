@@ -20,8 +20,22 @@ A newer schema is refused.
 Select a collection to see its items on the map. The tree includes folders,
 plain lists, existing smart lists, recent imports, Unlisted and Trash. The
 items pane sorts by name, type, date, distance and ascent. A route without
-a calculated path shows only its control points. The elevation panel and
-detailed inspector are future work.
+a calculated path shows only its control points.
+
+## Inspector
+
+Select an item on the map or in the sidebar. Edit its details on the right
+and choose Save. Command-Z reverts the entire change, including a colour
+or symbol applied to several selected items. Cancel discards unsaved edits.
+Waypoints use decimal degrees and metres. Expand Symbol to search by name,
+category or keyword. For a track, expand its segment and select a point to
+edit its position or elevation.
+
+Track statistics count successive samples within one segment. Time and
+speed use adjacent samples with increasing timestamps. Moving time excludes
+stationary intervals. Missing elevations break climbs and descents. Route
+leg distances in the inspector are straight lines between via points.
+Custom symbols, inspector DEM lookup and route recalculation are unavailable.
 
 ## Controls
 

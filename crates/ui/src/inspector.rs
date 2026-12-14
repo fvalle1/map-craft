@@ -332,7 +332,11 @@ impl Inspector {
     fn fields(&mut self, ui: &mut Ui, item: &Item, t: &Theme) {
         let one = self.selection.len() == 1;
         if one {
-            ui.strong(item.kind().as_str());
+            ui.strong(match item.kind() {
+                Kind::Waypoint => "Waypoint",
+                Kind::Route => "Route",
+                Kind::Track => "Track",
+            });
             field(ui, &mut self.typing, "Name", &mut self.draft.name);
         } else {
             ui.strong(format!("{} selected", self.selection.len()));
@@ -422,6 +426,9 @@ impl Desktop {
                 .max_rect(body),
         );
         child.set_clip_rect(body);
+        child.style_mut().override_font_id = Some(t.body.clone());
+        child.visuals_mut().override_text_color = Some(t.text);
+        child.spacing_mut().interact_size.y = t.control - t.gap / 2.;
         let mut save = false;
         let mut cancel = false;
         egui::ScrollArea::vertical()

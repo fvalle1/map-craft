@@ -1,0 +1,51 @@
+  Button  File
+  Button  Select (V) [selected=true]
+  Button  Pan (H) [selected=false]
+  Button  Zoom box (Z) [selected=false]
+  Button  Waypoint (W) [selected=false]
+  Button  Route (R) [selected=false]
+  Button  Track (T) [selected=false]
+  Button  Measure (M) [selected=false]
+  Button  Data layers [expanded=false]
+  Button  Reverse scroll direction [toggled=False]
+  Button  Hide sidebar [toggled=True]
+  Button  Hide elevation profile [toggled=True]
+  Button  Hide inspector [toggled=True]
+  Button  Collapse Collections [expanded=true]
+  Button  Library [selected=true] [toggled=True]
+  Button  Recently imported · 7 days [selected=false] [toggled=False]
+  Button  Unlisted [selected=false] [toggled=False]
+  Button  Trash [selected=false] [toggled=False]
+  Button  ▾  Weekend walks [selected=false] [toggled=False] [expanded=true]
+  Button  North valley [selected=false] [toggled=False]
+  Button  + List
+  Button  + Folder
+  Button  Collapse Items [expanded=true]
+  Button  Sort by name
+  Button  Sort by type
+  Button  Sort by date
+  Button  Sort by distance
+  Button  Sort by ascent
+  ListBoxOption  Birch spring · waypoint · Spring · 15 Jun 2025 [selected=true] [toggled=True]
+  ListBoxOption  Upper saddle · waypoint · Pass · 15 Jun 2025 [selected=false] [toggled=False]
+  ListBoxOption  Ridge traverse · route · 7.25 km · 15 Jun 2025 [selected=false] [toggled=False]
+  ListBoxOption  Valley walk · track · 7.22 km · +153 m · 15 Jun 2025 [selected=false] [toggled=False]
+  Image  Map, Local tiles. Centre 44.39000, 7.55000. Zoom 13.0. North at 0 degrees. 1 items selected.
+  Button  Reset north up
+  Button  Zoom in
+  Button  Zoom out
+  Label  1 km
+  Label  MapCraft · Synthetic terrain
+  Button  Collapse Elevation profile [expanded=true]
+  Label  No elevation data
+  Button  Collapse Inspector [expanded=true]
+  TextInput  Name
+  Button  Symbol · Spring
+  TextInput  Latitude
+  TextInput  Longitude
+  TextInput  Elevation (m)
+  MultilineTextInput  Notes
+  Button  Save
+  Button  Cancel
+  Button  Notifications [toggled=False] [expanded=false]
+  Status  Cursor 44.39589°, 7.56133°. Offline. Zoom 13.0

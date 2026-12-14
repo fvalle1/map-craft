@@ -37,6 +37,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
     let route = std::env::var_os("MAPCRAFT_SNAPSHOT_ROUTE").is_some();
     let notifications = std::env::var_os("MAPCRAFT_SNAPSHOT_NOTICES").is_some();
+    let waypoint = std::env::var_os("MAPCRAFT_SNAPSHOT_INSPECTOR").is_some();
     if notifications {
         app.notify("Imported 2 waypoints, 1 route and 1 track.".into());
         app.notify("Exported 2 waypoints to GPX.".into());
@@ -66,6 +67,18 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
                 });
             }
         }
+        if waypoint && (1..=3).contains(&frames) {
+            let pos = egui::pos2(706., 292.);
+            input.events.push(egui::Event::PointerMoved(pos));
+            if frames > 1 {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: frames == 2,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
         if route && (2..8).contains(&frames) {
             let pos = if frames < 5 {
                 egui::pos2(380., 480.)
@@ -89,6 +102,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
         }
         if app.settled()
             && (!notifications || frames >= 5)
+            && (!waypoint || frames >= 6)
             && (!import_dialog || frames >= 5)
             && (!route || frames >= 9)
         {
