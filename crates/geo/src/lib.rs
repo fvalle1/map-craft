@@ -133,3 +133,25 @@ impl Bounds {
             && (self.min.lon..=self.max.lon).contains(&point.lon)
     }
 }
+
+impl Bounds {
+    /// Conservative metric lower bound for short segments inside this box.
+    /// Ignore longitude for boxes that may wrap across the date line.
+    pub fn lower_bound_m(self, p: Coord) -> f64 {
+        let dlat = (p.lat - p.lat.clamp(self.min.lat, self.max.lat)).abs();
+        let dlon = if self.max.lon - self.min.lon > 180.
+            || (self.min.lon..=self.max.lon).contains(&p.lon)
+        {
+            0.
+        } else {
+            p.delta_lon(self.min).abs().min(p.delta_lon(self.max).abs())
+        };
+        let max_lat = self.min.lat.abs().max(self.max.lat.abs()).max(p.lat.abs());
+        // Meridian curvature radius exceeds 6,300 km. The second bound uses
+        // the horizontal chord of a circle at the most polar latitude.
+        6_300_000.
+            * dlat
+                .to_radians()
+                .max(2. * max_lat.to_radians().cos() * (dlon.to_radians() / 2.).sin())
+    }
+}

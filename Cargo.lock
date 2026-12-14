@@ -35,6 +35,7 @@ name = "mapcraft-cli"
 version = "0.1.0"
 dependencies = [
  "geo",
+ "miniz_oxide",
  "osm",
  "route",
 ]
@@ -60,6 +61,7 @@ dependencies = [
 name = "route"
 version = "0.1.0"
 dependencies = [
+ "adler2",
  "geo",
  "osm",
 ]
