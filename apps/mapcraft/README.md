@@ -65,8 +65,14 @@ visible tiles and exits unsuccessfully if the map has no coverage. It uses
 an in-memory library unless you supply an existing `--library` path. It accepts `--dark`. It needs
 a wgpu adapter, which may be a software renderer. No display server is required.
 
-To reproduce both snapshots and reports with original synthetic data, run
-the following from the workspace root.
+The snapshot option `--cached-map osm` or `--cached-map topo` shows the
+corresponding online source and its credits using only the local tile cache.
+Missing tiles stay unavailable. This option requires `--snapshot` and cannot
+be combined with `--tiles`.
+
+To reproduce all four snapshots and AccessKit reports, run the following
+from the workspace root. The test generates synthetic local tiles, seeds an
+isolated temporary cache for both online sources, and makes no web requests.
 
 ```sh
 MAPCRAFT_SNAPSHOT_DIR="$PWD/apps/mapcraft/tests/snapshots" cargo test -p mapcraft --test it offline_snapshot

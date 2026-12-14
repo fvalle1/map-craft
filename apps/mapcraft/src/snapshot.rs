@@ -33,8 +33,11 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut renderer = Renderer::new(&device, format, None, 1, false);
     let start = Instant::now();
+    // Optional keyboard replay for a deterministic File menu review.
+    let import_dialog = std::env::var_os("MAPCRAFT_SNAPSHOT_GPX_IMPORT").is_some();
+    let mut frames = 0;
     let frame = loop {
-        let input = egui::RawInput {
+        let mut input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
                 egui::vec2(WIDTH as f32, HEIGHT as f32),
@@ -42,11 +45,24 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             time: Some(start.elapsed().as_secs_f64()),
             ..Default::default()
         };
+        if import_dialog && frames == 1 {
+            input.modifiers = egui::Modifiers::COMMAND;
+            for pressed in [true, false] {
+                input.events.push(egui::Event::Key {
+                    key: egui::Key::O,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: input.modifiers,
+                });
+            }
+        }
+        frames += 1;
         let output = ctx.run(input, |ctx| app.show(ctx));
         for (id, delta) in &output.textures_delta.set {
             renderer.update_texture(&device, &queue, *id, delta)
         }
-        if app.settled() {
+        if app.settled() && (!import_dialog || frames >= 5) {
             break output;
         }
         if start.elapsed() > Duration::from_secs(90) {
@@ -70,7 +86,17 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
 
         if let Some(label) = node.label() {
             let indent = "  ".repeat(depth);
-            report.push_str(&format!("{indent}{:?}  {label}\n", node.role()));
+            report.push_str(&format!("{indent}{:?}  {label}", node.role()));
+            if let Some(selected) = node.is_selected() {
+                report.push_str(&format!(" [selected={selected}]"));
+            }
+            if let Some(toggled) = node.toggled() {
+                report.push_str(&format!(" [toggled={toggled:?}]"));
+            }
+            if let Some(expanded) = node.is_expanded() {
+                report.push_str(&format!(" [expanded={expanded}]"));
+            }
+            report.push('\n');
         } else if matches!(
             node.role(),
             egui::accesskit::Role::Button | egui::accesskit::Role::Image

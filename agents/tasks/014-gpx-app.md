@@ -1,7 +1,7 @@
 # 014 GPX import and export in the app
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: app agent (Codex)
+Branch: task/014-gpx-app (PR #33)
 Depends on: 002, 010, 012 and desktop milestone B (merged)
 Owns: GPX exchange in `crates/engine`, `apps/mapcraft-cli/src/command.rs`, the GPX File menu in `crates/ui`, and related tests
 

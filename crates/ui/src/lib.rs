@@ -2,6 +2,7 @@
 //! Shared immediate-mode map shell for native and headless rendering.
 mod browser;
 mod camera;
+mod files;
 mod overlay;
 mod sidebar;
 mod tools;
@@ -15,7 +16,9 @@ pub use layout::{Layout, Panel};
 pub use theme::install_fonts;
 
 use eframe::egui::{
-    self, Align2, Key, Pos2, Rect, Stroke, StrokeKind, Ui, accesskit::Role, pos2, vec2,
+    self, Align2, Key, Pos2, Rect, Stroke, StrokeKind, Ui,
+    accesskit::{Role, Toggled},
+    pos2, vec2,
 };
 use std::{
     collections::HashMap,
@@ -43,6 +46,7 @@ pub struct Desktop {
     error: Option<String>,
     engine: Engine,
     browser: browser::Browser,
+    files: files::Files,
     edit: Option<(sidebar::Edit, String)>,
     layers: bool,
     previous: Option<Tool>,
@@ -102,6 +106,7 @@ impl Desktop {
             error: None,
             engine,
             browser,
+            files: Default::default(),
             edit: None,
             layers: false,
             previous: None,
@@ -126,7 +131,10 @@ impl Desktop {
     pub fn show(&mut self, ctx: &egui::Context) {
         let t = Theme::new(ctx.style().visuals.dark_mode);
         let before = self.layout;
-        self.shortcuts(ctx);
+        self.file_keys(ctx);
+        if !self.files.editing() {
+            self.shortcuts(ctx);
+        }
         for (_, outcome) in self.engine.poll() {
             match outcome {
                 Ok(o) => {
@@ -137,7 +145,7 @@ impl Desktop {
             }
         }
         ctx.input(|i| {
-            if i.modifiers.command && i.modifiers.alt {
+            if !self.files.editing() && i.modifiers.command && i.modifiers.alt {
                 for (key, p) in [
                     (Key::S, Panel::Sidebar),
                     (Key::I, Panel::Inspector),
@@ -153,6 +161,8 @@ impl Desktop {
             .frame(egui::Frame::NONE.fill(t.surface))
             .show(ctx, |ui| {
                 let full = ui.max_rect();
+                // Registration order defines both AccessKit traversal and keyboard focus.
+                self.toolbar(ui, &t, full);
                 let top = full.top() + t.bar;
                 let bottom = full.bottom() - t.status;
                 let width = t.side.min(full.width() * 0.24);
@@ -217,7 +227,6 @@ impl Desktop {
                         &mut self.layout.inspector,
                     )
                 }
-                self.toolbar(ui, &t, full);
                 let painter = ui.painter();
                 painter.hline(full.x_range(), bottom, Stroke::new(t.hairline, t.line));
                 let y = bottom + t.status * 0.5;
@@ -227,7 +236,7 @@ impl Desktop {
                 } else {
                     "Centre"
                 };
-                let pos = format!("{label}   {:.5}°,  {:.5}°", point.lat(), point.lon());
+                let pos = format!("{label} {:.5}°, {:.5}°", point.lat(), point.lon());
                 painter.text(
                     pos2(full.left() + t.gap, y),
                     Align2::LEFT_CENTER,
@@ -258,10 +267,11 @@ impl Desktop {
                     ui,
                     ui.id().with("status"),
                     Role::Status,
-                    &format!("{pos}. {summary}"),
+                    &format!("{pos}. {status}. Zoom {:.1}", self.camera.zoom()),
                 );
             });
         self.dialogs(ctx);
+        self.file_dialog(ctx);
         if let Some(message) = &self.notice {
             let mut close = false;
             egui::Window::new("Library notification")
@@ -336,8 +346,8 @@ impl Desktop {
             r
         };
         let compact = full.width() < 1070.;
-        let tools = tools::TOOLS;
-        for (key, tool, name) in tools {
+        self.file_menu(ui, rect(48.), t);
+        let tool_buttons = tools::TOOLS.map(|(key, tool, name)| {
             let letter = key.name();
             let label = if compact { letter } else { name };
             let w = if compact {
@@ -356,19 +366,26 @@ impl Desktop {
             if response.clicked() {
                 self.activate(tool);
             }
+            (response.id, tool)
+        });
+        // A button later in the row can change the state of earlier buttons.
+        for (id, tool) in tool_buttons {
+            ui.ctx()
+                .accesskit_node_builder(id, |n| n.set_selected(self.tool() == tool));
         }
-        if button(
+        let layers = button(
             ui,
             t,
             rect(if compact { 36. } else { 66. }),
             if compact { "☰" } else { "Layers" },
             "Data layers",
             self.layers,
-        )
-        .clicked()
-        {
+        );
+        if layers.clicked() {
             self.layers = !self.layers;
         }
+        ui.ctx()
+            .accesskit_node_builder(layers.id, |n| n.set_expanded(self.layers));
         let source = self.loader.source();
         if source.offline() {
             ui.painter().text(
@@ -413,46 +430,51 @@ impl Desktop {
                 }
             }
         }
-        if button(
+        let scroll = button(
             ui,
             t,
             rect(42.),
             "⇅",
             "Reverse scroll direction",
             self.layout.reverse_scroll,
-        )
-        .clicked()
-        {
+        );
+        if scroll.clicked() {
             self.layout.reverse_scroll = !self.layout.reverse_scroll;
         }
-        let mut right = full.right() - t.gap;
-        for (panel, label, tip, selected) in [
-            (
-                Panel::Inspector,
-                "Inspector",
-                "Toggle inspector",
-                self.layout.inspector,
-            ),
+        ui.ctx().accesskit_node_builder(scroll.id, |n| {
+            n.set_toggled(toggled(self.layout.reverse_scroll))
+        });
+        let w = if full.width() > 840. { 92. } else { 78. };
+        let mut left = full.right() - t.gap - 3. * w - 8.;
+        for (panel, label, name, selected) in [
+            (Panel::Sidebar, "Sidebar", "sidebar", self.layout.sidebar),
             (
                 Panel::Profile,
                 "Profile",
-                "Toggle elevation profile",
+                "elevation profile",
                 self.layout.profile,
             ),
             (
-                Panel::Sidebar,
-                "Sidebar",
-                "Toggle sidebar",
-                self.layout.sidebar,
+                Panel::Inspector,
+                "Inspector",
+                "inspector",
+                self.layout.inspector,
             ),
         ] {
-            let w = if full.width() > 840. { 92. } else { 78. };
-            right -= w;
-            let r = Rect::from_min_size(pos2(right, y), vec2(w, t.control));
-            if button(ui, t, r, label, tip, selected).clicked() {
-                self.layout.toggle(panel)
-            }
-            right -= 4.;
+            let r = Rect::from_min_size(pos2(left, y), vec2(w, t.control));
+            let response = button(ui, t, r, label, &format!("Toggle {name}"), selected);
+            let visible = if response.clicked() {
+                self.layout.toggle(panel);
+                !selected
+            } else {
+                selected
+            };
+            ui.ctx().accesskit_node_builder(response.id, |n| {
+                let action = if visible { "Hide" } else { "Show" };
+                n.set_label(format!("{action} {name}"));
+                n.set_toggled(toggled(visible));
+            });
+            left += w + 4.;
         }
     }
 }
@@ -465,6 +487,14 @@ impl eframe::App for Desktop {
     }
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.show(ctx)
+    }
+}
+
+fn toggled(active: bool) -> Toggled {
+    if active {
+        Toggled::True
+    } else {
+        Toggled::False
     }
 }
 

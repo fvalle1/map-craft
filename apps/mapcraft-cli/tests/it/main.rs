@@ -136,3 +136,38 @@ fn help_lists_every_subcommand() {
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("import-legacy"));
 }
+
+#[test]
+fn command_runner_exchanges_gpx_between_libraries() {
+    let dir = std::env::temp_dir().join(format!("mapcraft-cli-gpx-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let input = dir.join("input.gpx");
+    let output = dir.join("export.gpx");
+    fs::write(&input,r#"<gpx version="1.0" creator="MapCraft"><wpt lat="47" lon="11"><name>Meadow</name></wpt></gpx>"#).unwrap();
+    for (db, id, path) in [
+        ("a", "library.import", &input),
+        ("a", "library.export", &output),
+        ("b", "library.import", &output),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+            .args(["command", "run", id, "--library"])
+            .arg(dir.join(db))
+            .arg("--args")
+            .arg(serde_json::json!({"path":path}).to_string())
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+    }
+    let names = |db: &str| {
+        library::Library::open(&dir.join(db))
+            .unwrap()
+            .summaries(library::View::All)
+            .unwrap()
+            .into_iter()
+            .map(|s| s.name)
+            .collect::<Vec<_>>()
+    };
+    assert!(!names("a").is_empty());
+    assert_eq!(names("a"), names("b"));
+    fs::remove_dir_all(dir).unwrap();
+}

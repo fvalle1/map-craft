@@ -10,7 +10,14 @@ use std::collections::BTreeMap;
 const MENUS: &str = include_str!("../../../docs/spec/menus.md");
 
 /// Ids the engine itself handles rather than a registered command.
-const BUILTIN: &[&str] = &["edit.undo", "edit.redo"];
+const BUILTIN: &[&str] = &[
+    "edit.undo",
+    "edit.redo",
+    "library.export",
+    "library.export_selection",
+    "library.export_list",
+    "library.export_all",
+];
 
 type Build = fn(&'static str, serde_json::Value) -> Result<Box<dyn Command>, Error>;
 
@@ -55,6 +62,7 @@ impl Default for Registry {
         builders.insert("library.remove_from_list", build::<RemoveFromList>);
         builders.insert("item.rename", build::<Rename>);
         builders.insert("library.import_legacy", build::<crate::ImportLegacy>);
+        builders.insert("library.import", build::<crate::ImportGpx>);
         Self { builders }
     }
 }
@@ -97,7 +105,7 @@ impl Registry {
     pub fn catalogue(&self) -> Vec<CommandInfo> {
         let menus = menu_ids();
         let mut ids: Vec<String> = menus.clone();
-        for id in self.builders.keys() {
+        for id in self.builders.keys().chain(BUILTIN.iter()) {
             if !ids.iter().any(|x| x == id) {
                 ids.push((*id).to_owned());
             }
