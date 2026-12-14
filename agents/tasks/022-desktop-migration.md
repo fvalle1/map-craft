@@ -1,7 +1,7 @@
 # 022 Desktop library migration and notifications
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: app agent (Codex)
+Branch: task/022-desktop-migration (PR #51)
 Depends on: 003, 011, 014 (merged)
 Owns: legacy import entry points and task notifications in crates/ui, import options in crates/engine, desktop startup hook and tests
 

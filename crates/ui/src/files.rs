@@ -5,7 +5,7 @@ use eframe::egui::{self, Key, Rect, Ui, accesskit::Role};
 use engine::{ImportGpx, TaskId, TaskState};
 use library::View;
 use serde_json::json;
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Action {
@@ -33,12 +33,12 @@ pub(super) struct Dialog {
     error: Option<String>,
 }
 
-struct Folder {
-    path: PathBuf,
-    entries: Vec<(String, bool)>,
+pub(super) struct Folder {
+    pub path: PathBuf,
+    pub entries: Vec<(String, bool)>,
 }
 impl Folder {
-    fn read(path: PathBuf) -> std::io::Result<Self> {
+    pub fn read(path: PathBuf) -> std::io::Result<Self> {
         let mut entries = Vec::new();
         for entry in path.read_dir()? {
             let entry = entry?;
@@ -185,7 +185,23 @@ impl Desktop {
             ui.style_mut().override_font_id = Some(t.body.clone());
             let response = ui
                 .menu_button("File", |ui| {
-                    for action in [Action::Import, Action::Selection, Action::List, Action::All] {
+                    ui.menu_button("Import", |ui| {
+                        if ui
+                            .add_enabled(
+                                self.file_available(Action::Import),
+                                egui::Button::new("GPX…"),
+                            )
+                            .clicked()
+                        {
+                            self.open_file(Action::Import);
+                            ui.close();
+                        }
+                        if ui.button("From Garmin BaseCamp library…").clicked() {
+                            self.open_migration();
+                            ui.close();
+                        }
+                    });
+                    for action in [Action::Selection, Action::List, Action::All] {
                         if action == Action::Selection {
                             ui.separator();
                         }
@@ -257,26 +273,14 @@ impl Desktop {
     }
 
     pub(super) fn file_dialog(&mut self, ctx: &egui::Context) {
-        if let Some(task) = self.files.pending {
-            if let Some(status) = self
+        if let Some(task) = self.files.pending
+            && !self
                 .engine
                 .tasks()
-                .into_iter()
-                .find(|s| s.id == task && s.state == TaskState::Running)
-            {
-                ctx.request_repaint_after(Duration::from_millis(32));
-                egui::Window::new("Import GPX")
-                    .resizable(false)
-                    .collapsible(false)
-                    .show(ctx, |ui| {
-                        ui.add(egui::ProgressBar::new(status.progress as f32).show_percentage());
-                        if ui.button("Cancel").clicked() {
-                            self.engine.cancel(task);
-                        }
-                    });
-            } else {
-                self.files.pending = None;
-            }
+                .iter()
+                .any(|s| s.id == task && s.state == TaskState::Running)
+        {
+            self.files.pending = None;
         }
         let Some(mut dialog) = self.files.dialog.take() else {
             return;

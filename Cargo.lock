@@ -3429,6 +3429,7 @@ dependencies = [
  "engine",
  "geo",
  "image",
+ "legacy",
  "library",
  "osm",
  "route",
