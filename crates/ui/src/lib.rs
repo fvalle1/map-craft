@@ -2,6 +2,7 @@
 //! Shared immediate-mode map shell for native and headless rendering.
 mod browser;
 mod camera;
+mod files;
 mod overlay;
 mod sidebar;
 mod tools;
@@ -43,6 +44,7 @@ pub struct Desktop {
     error: Option<String>,
     engine: Engine,
     browser: browser::Browser,
+    files: files::Files,
     edit: Option<(sidebar::Edit, String)>,
     layers: bool,
     previous: Option<Tool>,
@@ -102,6 +104,7 @@ impl Desktop {
             error: None,
             engine,
             browser,
+            files: Default::default(),
             edit: None,
             layers: false,
             previous: None,
@@ -126,7 +129,10 @@ impl Desktop {
     pub fn show(&mut self, ctx: &egui::Context) {
         let t = Theme::new(ctx.style().visuals.dark_mode);
         let before = self.layout;
-        self.shortcuts(ctx);
+        self.file_keys(ctx);
+        if !self.files.editing() {
+            self.shortcuts(ctx);
+        }
         for (_, outcome) in self.engine.poll() {
             match outcome {
                 Ok(o) => {
@@ -137,7 +143,7 @@ impl Desktop {
             }
         }
         ctx.input(|i| {
-            if i.modifiers.command && i.modifiers.alt {
+            if !self.files.editing() && i.modifiers.command && i.modifiers.alt {
                 for (key, p) in [
                     (Key::S, Panel::Sidebar),
                     (Key::I, Panel::Inspector),
@@ -262,6 +268,7 @@ impl Desktop {
                 );
             });
         self.dialogs(ctx);
+        self.file_dialog(ctx);
         if let Some(message) = &self.notice {
             let mut close = false;
             egui::Window::new("Library notification")
@@ -336,6 +343,7 @@ impl Desktop {
             r
         };
         let compact = full.width() < 1070.;
+        self.file_menu(ui, rect(48.), t);
         let tools = tools::TOOLS;
         for (key, tool, name) in tools {
             let letter = key.name();

@@ -38,3 +38,10 @@ The Part B screenshots and AccessKit reports in `apps/mapcraft/tests/snapshots/`
 use the same synthetic terrain as Stage A. The names, points, track heights,
 dates and list structure in `apps/mapcraft/tests/it/main.rs` and
 `crates/ui/tests/it/library_ui.rs` are invented for these tests.
+
+## GPX app exchange
+
+The GPX strings in `crates/engine/tests/it/exchange.rs`,
+`crates/ui/tests/it/library_ui.rs` and `apps/mapcraft-cli/tests/it/main.rs`
+are synthetic MapCraft examples. The coordinates, names and sensor readings
+are invented. No GPS logs or personal files were used.

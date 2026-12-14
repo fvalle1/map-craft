@@ -325,3 +325,73 @@ fn rename_rechecks_smart_list_without_switching_tools_while_typing() {
                 && n.label().unwrap().starts_with("Ridge"))
     );
 }
+
+#[test]
+fn file_shortcuts_import_into_active_list_and_export_only_the_selection() {
+    use std::{
+        fs,
+        time::{Duration, Instant},
+    };
+    let dir = std::env::temp_dir().join(format!("mc-ui-gpx-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let source = dir.join("summit.gpx");
+    let dest = dir.join("export.gpx");
+    fs::write(
+        &source,
+        r#"<gpx version="1.1"><wpt lat="47" lon="8"><name>Summit</name></wpt></gpx>"#,
+    )
+    .unwrap();
+    let (mut app, list, ids) = fixture();
+    let ctx = context();
+    let tree = frame(&mut app, &ctx, 1100., None);
+    assert!(tree.nodes.iter().any(|(_, n)| n.label() == Some("File")));
+    let enter_path = |app: &mut Desktop, path: &std::path::Path| {
+        let tree = frame(app, &ctx, 1100., None);
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, n)| n.label() == Some("GPX file path"))
+        );
+        cmd(app, &ctx, Key::A);
+        input(
+            app,
+            &ctx,
+            vec![Event::Text(path.to_string_lossy().to_string())],
+            Modifiers::NONE,
+        );
+        frame(app, &ctx, 1100., Some(Key::Enter));
+    };
+    cmd(&mut app, &ctx, Key::O);
+    enter_path(&mut app, &source);
+    let start = Instant::now();
+    loop {
+        frame(&mut app, &ctx, 1100., None);
+        if app
+            .engine()
+            .library()
+            .summaries(View::List(list))
+            .unwrap()
+            .iter()
+            .any(|i| i.name == "Summit")
+        {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(8), "import timed out");
+        std::thread::yield_now();
+    }
+    let c = centre(&app);
+    click(&mut app, &ctx, c, Modifiers::NONE);
+    assert_eq!(app.engine().view.selection, vec![ids[0]]);
+    let m = Modifiers::COMMAND | Modifiers::SHIFT;
+    input(
+        &mut app,
+        &ctx,
+        vec![key(Key::S, true, m), key(Key::S, false, m)],
+        m,
+    );
+    enter_path(&mut app, &dest);
+    let xml = fs::read_to_string(dest).unwrap();
+    assert!(xml.contains("Bridge") && !xml.contains("Summit") && !xml.contains("Stream"));
+    assert_eq!(app.engine().view.tool, Tool::Select);
+    fs::remove_dir_all(dir).unwrap();
+}

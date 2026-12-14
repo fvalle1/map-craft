@@ -80,7 +80,7 @@ fn offline_snapshot() {
     synthetic_library(&db);
     let dir = Path::new(&dir);
     fs::create_dir_all(dir).unwrap();
-    for mode in ["light", "dark"] {
+    for mode in ["light", "dark", "gpx-import"] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
         cmd.arg("--library")
@@ -93,6 +93,9 @@ fn offline_snapshot() {
         if mode == "dark" {
             cmd.arg("--dark");
         }
+        if mode == "gpx-import" {
+            cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
+        }
         let result = cmd.output().unwrap();
         assert!(
             result.status.success(),
@@ -100,7 +103,14 @@ fn offline_snapshot() {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode == "gpx-import" {
+            for label in ["GPX file path", "Import", "Cancel"] {
+                assert!(tree.contains(label), "{tree}");
+            }
+            continue;
+        }
         for label in [
+            "File",
             "Zoom in",
             "North valley",
             "Weekend walks",

@@ -33,7 +33,10 @@ impl Desktop {
         if r.clicked() || r.drag_started() {
             r.request_focus()
         }
-        if self.edit.is_none() && (r.has_focus() || ui.memory(|m| m.focused().is_none())) {
+        if !self.files.editing()
+            && self.edit.is_none()
+            && (r.has_focus() || ui.memory(|m| m.focused().is_none()))
+        {
             let movement = ui.input(|s| {
                 let pressed = |k| i32::from(s.key_pressed(k));
                 vec2(
@@ -45,7 +48,7 @@ impl Desktop {
                 self.camera.pan(movement * 80.)
             }
         }
-        if self.edit.is_none() {
+        if !self.files.editing() && self.edit.is_none() {
             let zoom = ui.input(|s| {
                 i32::from(s.key_pressed(Key::Plus) || s.key_pressed(Key::Equals))
                     - i32::from(s.key_pressed(Key::Minus))
