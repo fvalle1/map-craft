@@ -119,9 +119,19 @@ fn keyboard_map_pans_and_zooms() {
     let ctx = context();
     let mut app = Desktop::new(camera(), Source::local("missing".into()), None, None).unwrap();
     frame(&mut app, &ctx, 1100., None);
-    for _ in 0..3 {
-        frame(&mut app, &ctx, 1100., Some(Key::Tab));
+    let mut focused = false;
+    for _ in 0..50 {
+        let tree = frame(&mut app, &ctx, 1100., Some(Key::Tab));
+        if tree
+            .nodes
+            .iter()
+            .any(|(id, node)| *id == tree.focus && node.role() == egui::accesskit::Role::Image)
+        {
+            focused = true;
+            break;
+        }
     }
+    assert!(focused, "Tab must reach the map after all sidebar controls");
     frame(&mut app, &ctx, 1100., Some(Key::ArrowRight));
     assert!(app.camera.center().lon() > camera().center().lon());
     frame(&mut app, &ctx, 1100., Some(Key::Plus));
@@ -202,3 +212,5 @@ fn hiding_and_reopening_each_panel_keeps_the_same_view() {
         assert_eq!(view, app.camera);
     }
 }
+
+mod library_ui;

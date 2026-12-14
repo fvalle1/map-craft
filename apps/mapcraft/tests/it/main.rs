@@ -76,12 +76,16 @@ fn offline_snapshot() {
     let root = std::env::temp_dir().join(format!("mapcraft-xyz-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     generate(&root);
+    let db = root.join("demo.mapcraft");
+    synthetic_library(&db);
     let dir = Path::new(&dir);
     fs::create_dir_all(dir).unwrap();
     for mode in ["light", "dark"] {
         let path = dir.join(format!("map-{mode}.png"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
-        cmd.arg("--tiles")
+        cmd.arg("--library")
+            .arg(&db)
+            .arg("--tiles")
             .arg(&root)
             .args(["--center", "44.39,7.55", "--zoom", "13", "--snapshot"])
             .arg(&path)
@@ -98,6 +102,12 @@ fn offline_snapshot() {
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
         for label in [
             "Zoom in",
+            "North valley",
+            "Weekend walks",
+            "Ridge traverse",
+            "Valley walk",
+            "Birch spring",
+            "Upper saddle",
             "Zoom out",
             "Reset north up",
             "Synthetic terrain",
@@ -111,5 +121,143 @@ fn offline_snapshot() {
         let img = image::open(path).unwrap().to_rgb8();
         assert!(img.pixels().any(|p| p.0 == [99, 178, 205]));
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+#[path = "../../src/storage.rs"]
+mod storage;
+
+fn synthetic_library(path: &Path) {
+    use library::{Geometry, Item, Library, RoutePoint, Segment};
+    let mut engine =
+        engine::Engine::new(Library::open(path).unwrap(), Box::new(engine::SystemClock)).unwrap();
+    let at = |x, y| {
+        ui::Camera::new(geo::Coord::new(44.39, 7.55).unwrap(), 13.)
+            .unwrap()
+            .at(eframe::egui::vec2(x, y))
+    };
+    let route = vec![
+        at(-206., 102.),
+        at(-143., 83.),
+        at(-123., 48.),
+        at(-69., 44.),
+        at(-46., 12.),
+        at(23., -2.),
+        at(6., -24.),
+        at(66., -48.),
+        at(48., -77.),
+        at(113., -92.),
+        at(153., -146.),
+    ];
+    let track = vec![
+        at(-193., -148.),
+        at(-156., -103.),
+        at(-118., -99.),
+        at(-109., -71.),
+        at(-95., -30.),
+        at(-35., -39.),
+        at(8., 13.),
+        at(52., 105.),
+        at(112., 116.),
+        at(153., 171.),
+    ];
+    let when = 1_750_000_000_000;
+    let items = vec![
+        Item::new(
+            "Birch spring",
+            Geometry::Waypoint {
+                at: at(66., -48.),
+                elevation: None,
+            },
+            when,
+        ),
+        Item::new(
+            "Upper saddle",
+            Geometry::Waypoint {
+                at: at(-143., 83.),
+                elevation: None,
+            },
+            when,
+        ),
+        Item::new(
+            "Ridge traverse",
+            Geometry::Route {
+                points: route
+                    .iter()
+                    .map(|&at| RoutePoint { at, shaping: false })
+                    .collect(),
+                path: route,
+            },
+            when,
+        ),
+        Item::new(
+            "Valley walk",
+            Geometry::Track {
+                segments: vec![Segment {
+                    elevation: track
+                        .iter()
+                        .enumerate()
+                        .map(|(i, _)| Some(i as f64 * 17.))
+                        .collect(),
+                    points: track,
+                    times: vec![],
+                }],
+            },
+            when,
+        ),
+    ];
+    engine
+        .run(
+            "library.new_folder",
+            serde_json::json!({"name":"Weekend walks"}),
+        )
+        .unwrap();
+    let folder = engine.library().folders().unwrap().remove(0);
+    engine
+        .run(
+            "library.new_list",
+            serde_json::json!({"name":"North valley","folder":folder.id}),
+        )
+        .unwrap();
+    let list = engine.library().lists().unwrap().remove(0);
+    engine
+        .execute(Box::new(engine::PutItems {
+            items,
+            list: Some(list.id),
+            provenance: vec![],
+        }))
+        .unwrap();
+}
+
+#[test]
+fn recovery_skips_bad_and_unrelated_backups_and_preserves_original() {
+    let root = std::env::temp_dir().join(format!("mc-recovery-{}", std::process::id()));
+    let backups = root.join("Backups");
+    fs::create_dir_all(&backups).unwrap();
+    let db = root.join("walks.mapcraft");
+    synthetic_library(&db);
+    let (engine, notice) = storage::open(Some(&db), false).unwrap();
+    assert!(notice.is_none());
+    let original = engine.library().summaries(library::View::All).unwrap();
+    drop(engine);
+    fs::write(&db, b"broken library").unwrap();
+    fs::write(
+        backups.join("walks-99990101-000000.mapcraft"),
+        b"broken backup",
+    )
+    .unwrap();
+    drop(library::Library::open(&backups.join("other-99990101-000000.mapcraft")).unwrap());
+    let (engine, notice) = storage::open(Some(&db), false).unwrap();
+    assert!(notice.unwrap().contains("Recovered"));
+    assert_eq!(fs::read(&db).unwrap(), b"broken library");
+    let restored = engine.library().summaries(library::View::All).unwrap();
+    assert!(!restored.is_empty());
+    assert!(
+        original
+            .iter()
+            .all(|r| restored.iter().any(|s| s.id == r.id))
+    );
+    drop(engine);
     fs::remove_dir_all(root).unwrap();
 }

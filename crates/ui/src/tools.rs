@@ -36,6 +36,53 @@ impl Desktop {
         if typing {
             return;
         }
+        if ctx.input(|i| i.key_pressed(Key::F2))
+            && self.browser.view != View::Trash
+            && let [id] = self.engine.view.selection.as_slice()
+            && let Some(row) = self.browser.row(*id)
+        {
+            self.edit = Some((crate::sidebar::Edit::Rename(*id), row.item.name.clone()));
+            return;
+        }
+        if self.browser.focused_row.is_some()
+            && ctx.memory(|m| m.focused()) == self.browser.focused_row
+        {
+            let (time, text) = ctx.input(|i| {
+                (
+                    i.time,
+                    i.events
+                        .iter()
+                        .filter_map(|e| match e {
+                            egui::Event::Text(s) if !i.modifiers.command => Some(s.as_str()),
+                            _ => None,
+                        })
+                        .collect::<String>(),
+                )
+            });
+            if !text.trim().is_empty() {
+                if time - self.browser.last_input > 0.85 {
+                    self.browser.prefix.clear();
+                }
+                self.browser.last_input = time;
+                self.browser.prefix.push_str(&text.to_lowercase());
+                if let Some(id) = self
+                    .browser
+                    .rows
+                    .iter()
+                    .find(|row| {
+                        row.item
+                            .name
+                            .to_lowercase()
+                            .starts_with(&self.browser.prefix)
+                    })
+                    .map(|row| row.item.id)
+                {
+                    self.select(id, false, false);
+                    self.browser.reveal = Some(id);
+                }
+                return;
+            }
+        }
         let (m, key, esc, enter, delete) = ctx.input(|i| {
             (
                 i.modifiers,

@@ -13,6 +13,11 @@ const STAMP: &str = "%Y%m%d-%H%M%S";
 const KEEP: usize = 5;
 
 fn checked(path: &Path) -> std::result::Result<Library, Error> {
+    // SQLite treats a zero-byte database as new. Do not mask a truncated
+    // existing library or replace a useful backup with an empty database.
+    if fs::metadata(path).is_ok_and(|m| m.len() == 0) {
+        return Err(Error::Corrupt("empty library file"));
+    }
     let lib = Library::open(path)?;
     if !lib.is_intact()? {
         return Err(Error::Corrupt("library integrity check failed"));
@@ -95,9 +100,15 @@ pub fn open(path: Option<&Path>, snapshot: bool) -> Result<(Engine, Option<Strin
                         "{stem}-recovered-{}.mapcraft",
                         Utc::now().format("%Y%m%d-%H%M%S-%f")
                     ));
-                    let mut source = fs::File::open(&backup)?;
+                    let Ok(mut source) = fs::File::open(&backup) else {
+                        continue;
+                    };
                     let mut target = fs::File::create_new(&copy)?;
-                    std::io::copy(&mut source, &mut target)?;
+                    if std::io::copy(&mut source, &mut target).is_err() {
+                        drop(target);
+                        fs::remove_file(copy)?;
+                        continue;
+                    }
                     drop(target);
                     if let Ok(lib) = checked(&copy) {
                         notice = Some(format!(

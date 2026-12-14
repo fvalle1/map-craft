@@ -199,7 +199,18 @@ impl Overlay {
 
     fn paint(&self, paint: &egui::Painter, t: &Theme, rows: &[Record], selection: &[ItemId]) {
         let mut labels = std::collections::HashSet::new();
-        let mut occupied = vec![];
+        let mut occupied: Vec<Rect> = self
+            .features
+            .iter()
+            .filter_map(|f| {
+                let item = &rows.get(f.row)?.item;
+                (item.kind() == Kind::Waypoint && self.waypoints).then(|| {
+                    f.line
+                        .first()
+                        .map(|p| Rect::from_center_size(*p, vec2(16., 16.)))
+                })?
+            })
+            .collect();
         for f in &self.features {
             let Some(r) = rows.get(f.row) else { continue };
             let kind = r.item.kind();
@@ -243,11 +254,22 @@ impl Overlay {
                 && !labels.contains(&r.item.id)
                 && let Some(p) = f.line.iter().find(|p| paint.clip_rect().contains(**p))
             {
-                let pos = *p + vec2(t.gap, 0.);
                 let name: String = r.item.name.chars().take(36).collect();
                 let text = paint.layout_no_wrap(name, t.small.clone(), t.text);
-                let rect = Align2::LEFT_CENTER.anchor_size(pos, text.size()).expand(4.);
-                if !occupied.iter().any(|a: &Rect| a.intersects(rect)) {
+                let candidates = [
+                    (Align2::LEFT_CENTER, vec2(t.gap, 0.)),
+                    (Align2::RIGHT_CENTER, vec2(-t.gap, 0.)),
+                    (Align2::CENTER_BOTTOM, vec2(0., -t.gap)),
+                    (Align2::CENTER_TOP, vec2(0., t.gap)),
+                ];
+                if let Some(rect) = candidates
+                    .into_iter()
+                    .map(|(align, offset)| align.anchor_size(*p + offset, text.size()).expand(4.))
+                    .find(|rect| {
+                        paint.clip_rect().contains_rect(*rect)
+                            && !occupied.iter().any(|a| a.intersects(*rect))
+                    })
+                {
                     paint.rect_filled(rect, t.corner, t.surface);
                     paint.galley(rect.min + vec2(4., 4.), text, t.text);
                     occupied.push(rect);

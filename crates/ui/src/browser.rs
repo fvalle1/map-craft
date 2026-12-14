@@ -77,6 +77,9 @@ pub(super) struct Browser {
     pub anchor: Option<ItemId>,
     pub reveal: Option<ItemId>,
     pub overlay: Overlay,
+    pub focused_row: Option<eframe::egui::Id>,
+    pub prefix: String,
+    pub last_input: f64,
 }
 
 impl Browser {
@@ -92,6 +95,9 @@ impl Browser {
             anchor: None,
             reveal: None,
             overlay: Overlay::default(),
+            focused_row: None,
+            prefix: String::new(),
+            last_input: 0.,
         };
         browser.load(engine, View::All)?;
         Ok(browser)

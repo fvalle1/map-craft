@@ -320,6 +320,9 @@ impl Desktop {
                         focus = row.item.geometry.bounds();
                     }
                 }
+                if r.has_focus() || r.clicked() {
+                    self.browser.focused_row = Some(r.id);
+                }
                 if self.browser.view != View::Trash {
                     r.dnd_set_drag_payload(if selected {
                         self.engine.view.selection.clone()
@@ -369,22 +372,20 @@ impl Desktop {
         if let Some((edit, mut name)) = self.edit.take() {
             let mut ok = false;
             let mut cancel = false;
-            egui::Window::new(edit.title())
-                .collapsible(false)
-                .resizable(false)
-                .show(ctx, |ui| {
-                    let r = ui.text_edit_singleline(&mut name);
-                    node(ui, r.id, Role::TextInput, "Name");
-                    if ctx.memory(|m| m.focused().is_none()) && !r.lost_focus() {
-                        r.request_focus();
-                    }
-                    ok = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                    ui.horizontal(|ui| {
-                        ok |= ui.button("Save").clicked();
-                        cancel = ui.button("Cancel").clicked()
-                            || ui.input(|i| i.key_pressed(Key::Escape));
-                    });
+            egui::Modal::new(egui::Id::new("edit-name")).show(ctx, |ui| {
+                ui.heading(edit.title());
+                let r = ui.text_edit_singleline(&mut name);
+                node(ui, r.id, Role::TextInput, "Name");
+                if !r.has_focus() && !r.lost_focus() && !ctx.input(|i| i.key_pressed(Key::Tab)) {
+                    r.request_focus();
+                }
+                ok = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                ui.horizontal(|ui| {
+                    ok |= ui.button("Save").clicked();
+                    cancel =
+                        ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape));
                 });
+            });
             if ok {
                 match edit {
                     Edit::Rename(item) => self.run("item.rename", json!({"item":item,"name":name})),
