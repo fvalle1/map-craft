@@ -3,6 +3,7 @@
 mod browser;
 mod camera;
 mod files;
+mod icons;
 mod migration;
 mod notifications;
 mod overlay;
@@ -329,47 +330,65 @@ impl Desktop {
             full.top() + t.bar - 1.,
             Stroke::new(t.hairline, t.line),
         );
-        if full.width() >= 1220. {
+        // Measure the installed typeface. Reserve the file menu, map source,
+        // scroll control and three panel buttons before showing text or branding.
+        let small = t.control + 4.;
+        let tool_width = |label: &str| {
+            painter
+                .layout_no_wrap(label.to_owned(), t.body.clone(), t.text)
+                .size()
+                .x
+                .ceil()
+                + t.glyph
+                + 20.
+        };
+        let tools = tools::TOOLS.map(|(key, tool, name)| (key, tool, name, tool_width(name)));
+        let layers_width = tool_width("Layers");
+        let source_width = if self.loader.source().offline() {
+            110.
+        } else {
+            146.
+        };
+        let reserved = 2. * t.gap + 48. + source_width + 42. + 3. * small + 13. * 4.;
+        let needed = reserved + layers_width + tools.iter().map(|tool| tool.3).sum::<f32>();
+        let compact = full.width() < needed;
+        let brand_width = if full.width() >= needed + 138. {
+            138.
+        } else {
+            0.
+        };
+        if brand_width > 0. {
             let origin = pos2(x, y + t.control / 2.);
-            painter.line(
-                vec![
-                    origin + vec2(0., 8.),
-                    origin + vec2(10., -9.),
-                    origin + vec2(15., 0.),
-                    origin + vec2(20., -6.),
-                    origin + vec2(28., 8.),
-                    origin + vec2(0., 8.),
-                ],
-                Stroke::new(t.bold, t.accent),
+            icons::MARK.paint(
+                painter,
+                origin + vec2(t.symbol / 2., 0.),
+                t.symbol,
+                t.raster,
             );
             painter.text(
-                origin + vec2(38., 0.),
+                origin + vec2(t.symbol + 8., 0.),
                 Align2::LEFT_CENTER,
                 "MapCraft",
                 t.title.clone(),
                 t.text,
             );
-            x += 148.;
+            x += brand_width;
         }
         let mut rect = |w: f32| {
             let r = Rect::from_min_size(pos2(x, y), vec2(w, t.control));
             x += w + 4.;
             r
         };
-        let compact = full.width() < 1070.;
         self.file_menu(ui, rect(48.), t);
-        let tool_buttons = tools::TOOLS.map(|(key, tool, name)| {
+        let tool_buttons = tools.map(|(key, tool, name, width)| {
             let letter = key.name();
-            let label = if compact { letter } else { name };
-            let w = if compact {
-                30.
-            } else {
-                (name.len() as f32) * 7. + 16.
-            };
-            let response = button(
+            let label = if compact { "" } else { name };
+            let w = if compact { small } else { width };
+            let response = icon_button(
                 ui,
                 t,
                 rect(w),
+                Some(icons::tool(tool)),
                 label,
                 &format!("{name} ({letter})"),
                 self.tool() == tool,
@@ -384,11 +403,12 @@ impl Desktop {
             ui.ctx()
                 .accesskit_node_builder(id, |n| n.set_selected(self.tool() == tool));
         }
-        let layers = button(
+        let layers = icon_button(
             ui,
             t,
-            rect(if compact { 36. } else { 66. }),
-            if compact { "☰" } else { "Layers" },
+            rect(if compact { small } else { layers_width }),
+            Some(icons::LAYERS),
+            if compact { "" } else { "Layers" },
             "Data layers",
             self.layers,
         );
@@ -416,7 +436,7 @@ impl Desktop {
             if button(
                 ui,
                 t,
-                rect(if compact { 83. } else { 158. }),
+                rect(if compact { 83. } else { 146. }),
                 &title,
                 "Switch base map",
                 false,
@@ -455,25 +475,43 @@ impl Desktop {
         ui.ctx().accesskit_node_builder(scroll.id, |n| {
             n.set_toggled(toggled(self.layout.reverse_scroll))
         });
-        let w = if full.width() > 840. { 92. } else { 78. };
+        let panel_labels = full.right() - t.gap - x >= 3. * 110. + 8.;
+        let w = if panel_labels { 110. } else { small };
         let mut left = full.right() - t.gap - 3. * w - 8.;
-        for (panel, label, name, selected) in [
-            (Panel::Sidebar, "Sidebar", "sidebar", self.layout.sidebar),
+        for (panel, icon, label, name, selected) in [
+            (
+                Panel::Sidebar,
+                icons::SIDEBAR,
+                "Sidebar",
+                "sidebar",
+                self.layout.sidebar,
+            ),
             (
                 Panel::Profile,
+                icons::PROFILE,
                 "Profile",
                 "elevation profile",
                 self.layout.profile,
             ),
             (
                 Panel::Inspector,
+                icons::INSPECTOR,
                 "Inspector",
                 "inspector",
                 self.layout.inspector,
             ),
         ] {
             let r = Rect::from_min_size(pos2(left, y), vec2(w, t.control));
-            let response = button(ui, t, r, label, &format!("Toggle {name}"), selected);
+            let label = if panel_labels { label } else { "" };
+            let response = icon_button(
+                ui,
+                t,
+                r,
+                Some(icon),
+                label,
+                &format!("Toggle {name}"),
+                selected,
+            );
             let visible = if response.clicked() {
                 self.layout.toggle(panel);
                 !selected
@@ -524,6 +562,18 @@ fn button(
     name: &str,
     selected: bool,
 ) -> egui::Response {
+    icon_button(ui, t, rect, None, label, name, selected)
+}
+
+fn icon_button(
+    ui: &Ui,
+    t: &Theme,
+    rect: Rect,
+    icon: Option<icons::Icon>,
+    label: &str,
+    name: &str,
+    selected: bool,
+) -> egui::Response {
     let response = ui.interact(rect, ui.id().with(name), egui::Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
     node(ui, response.id, Role::Button, name);
@@ -542,13 +592,23 @@ fn button(
     };
     ui.painter()
         .rect(rect, t.corner, bg, stroke, StrokeKind::Inside);
-    ui.painter().text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        label,
-        t.body.clone(),
-        fg,
-    );
+    let text = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), t.body.clone(), fg);
+    let gap = if label.is_empty() { 0. } else { t.gap / 3. };
+    let mut centre = rect.center();
+    if let Some(icon) = icon {
+        icon.paint(
+            ui.painter(),
+            centre - vec2((text.size().x + gap) / 2., 0.),
+            t.glyph,
+            fg,
+        );
+        centre.x += (t.glyph + gap) / 2.;
+    }
+    if !label.is_empty() {
+        ui.painter().galley(centre - text.size() / 2., text, fg);
+    }
     if selected {
         ui.painter().hline(
             rect.shrink(t.gap).x_range(),

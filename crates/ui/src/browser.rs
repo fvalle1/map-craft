@@ -1,4 +1,4 @@
-use crate::{Desktop, overlay::Overlay};
+use crate::{Desktop, icons, overlay::Overlay};
 use engine::Engine;
 use geo::Coord;
 use library::{Folder, FolderId, Geometry, Item, ItemId, Kind, List, ListId, View};
@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 pub(super) struct Record {
     pub item: Item,
+    pub symbol: Option<&'static icons::Symbol>,
     pub distance: Option<f64>,
     pub ascent: Option<f64>,
 }
@@ -35,6 +36,7 @@ impl Record {
             }
         };
         Self {
+            symbol: (item.kind() == Kind::Waypoint).then(|| icons::symbol(item.symbol.as_deref())),
             item,
             distance,
             ascent,
@@ -43,6 +45,10 @@ impl Record {
 
     pub fn details(&self) -> String {
         let mut text = format!("{} · {}", self.item.name, self.item.kind().as_str());
+        if let Some(symbol) = self.symbol {
+            text.push_str(" · ");
+            text.push_str(symbol.name);
+        }
         if let Some(d) = self.distance {
             text.push_str(&format!(" · {:.2} km", d / 1000.));
         }

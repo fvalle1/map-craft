@@ -1,5 +1,5 @@
 # 014 GPX import and export in the app
-Status: review
+Status: done
 Owner: app agent (Codex)
 Branch: task/014-gpx-app (PR #33)
 Depends on: 002, 010, 012 and desktop milestone B (merged)

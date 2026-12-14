@@ -133,3 +133,95 @@ fn invalid_inputs_leave_library_unchanged() {
         assert!(!e.can_undo());
     }
 }
+
+fn export_route(geometry: library::Geometry) -> gpx::Route {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("planned.gpx");
+    let mut e = engine();
+    e.execute(Box::new(engine::PutItems {
+        items: vec![Item::new("Traverse", geometry, 0)],
+        list: None,
+        provenance: vec![],
+    }))
+    .unwrap();
+    e.run("library.export", json!({"path":output})).unwrap();
+    let doc = gpx::parse(&fs::read(&output).unwrap()).unwrap();
+    let mut imported = engine();
+    imported
+        .run("library.import", json!({"path":output}))
+        .unwrap();
+    let expected = items(&e).pop().unwrap();
+    let actual = items(&imported).pop().unwrap();
+    let library::Geometry::Route { path, .. } = expected.geometry else {
+        panic!()
+    };
+    let library::Geometry::Route { path: saved, .. } = actual.geometry else {
+        panic!()
+    };
+    assert_eq!(saved, path);
+    doc.routes.into_iter().next().unwrap()
+}
+
+#[test]
+fn computed_route_uses_only_via_stops_and_keeps_each_leg_in_order() {
+    let at = |i: u32| geo::Coord::new(43.0, f64::from(i) / 1000.0).unwrap();
+    let via = |i| library::RoutePoint {
+        at: at(i),
+        shaping: false,
+    };
+    let shape = library::RoutePoint {
+        at: at(92),
+        shaping: true,
+    };
+    let path: Vec<_> = (0..=200)
+        .chain((0..200).rev())
+        .chain(1..=140)
+        .map(at)
+        .collect();
+    let route = export_route(library::Geometry::Route {
+        points: vec![via(0), shape, via(200), via(0), via(140)],
+        path: path.clone(),
+    });
+    let stops = route.points;
+    assert_eq!(
+        stops.iter().map(|p| p.point.at).collect::<Vec<_>>(),
+        [at(0), at(200), at(0), at(140)]
+    );
+    assert!(stops.iter().all(|p| p.role == gpx::Role::Via));
+    assert_eq!(stops[0].path, path[..=200]);
+    assert_eq!(stops[1].path, path[201..=400]);
+    assert_eq!(stops[2].path, path[401..]);
+    assert!(stops[3].path.is_empty());
+}
+
+#[test]
+fn snapped_legs_use_the_nearest_path_vertex_and_unrouted_points_stay_explicit() {
+    let stop = |lon, shaping| library::RoutePoint {
+        at: geo::Coord::new(0.0, lon).unwrap(),
+        shaping,
+    };
+    let points = vec![
+        stop(0.0, false),
+        stop(1.0, true),
+        stop(2.00001, false),
+        stop(3.0, false),
+    ];
+    let route = export_route(library::Geometry::Route {
+        points: points.clone(),
+        path: Vec::new(),
+    });
+    assert_eq!(route.points[1].role, gpx::Role::Shaping);
+    assert!(route.points.iter().all(|p| p.path.is_empty()));
+    let path = vec![
+        points[0].at,
+        points[1].at,
+        stop(2.0, false).at,
+        points[3].at,
+    ];
+    let route = export_route(library::Geometry::Route {
+        points,
+        path: path.clone(),
+    });
+    assert_eq!(route.points[0].path, path[..3]);
+    assert_eq!(route.points[1].path, path[3..]);
+}
