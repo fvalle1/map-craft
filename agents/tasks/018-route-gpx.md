@@ -1,9 +1,9 @@
 # 018 Export computed routes as via points with GPX path extensions
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Codex
+Branch: `task/018-route-gpx`
 Depends on: 014 (merged)
-Owns: `crates/gpx`, `crates/engine/src/exchange` and `crates/engine/tests/it/exchange.rs`
+Owns: `crates/gpx`, `crates/engine/src/exchange` and `crates/engine/tests/it/exchange.rs` plus the existing `route plan` GPX output in `apps/mapcraft-cli` and its tests
 
 ## Goal
 Export a computed library route as the user's stops with the detailed path between them.
