@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 #[path = "../../../../crates/osm/tests/it/fixture.rs"]
 mod fixture;
+#[path = "../../../../crates/legacy/tests/it/synth.rs"]
+mod legacy_fixture;
 use std::{fs, process::Command};
 
 #[test]
@@ -118,4 +120,118 @@ fn command_runner_exchanges_gpx_between_libraries() {
     assert!(!names("a").is_empty());
     assert_eq!(names("a"), names("b"));
     fs::remove_dir_all(dir).unwrap();
+}
+
+fn isolated_cli(root: &std::path::Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"));
+    cmd.env("HOME", root)
+        .env("USERPROFILE", root)
+        .env("LOCALAPPDATA", root.join("Local"))
+        .env("XDG_DATA_HOME", root.join("Data"));
+    cmd
+}
+
+fn data_folder(root: &std::path::Path) -> std::path::PathBuf {
+    if cfg!(target_os = "macos") {
+        root.join("Library/Application Support")
+    } else if cfg!(windows) {
+        root.join("Local")
+    } else {
+        root.join("Data")
+    }
+    .join("MapCraft")
+}
+
+#[test]
+fn commands_share_a_default_library_unless_overridden() -> Result<(), Box<dyn std::error::Error>> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-home-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let data = data_folder(&root);
+    let default = data.join("library.mapcraft");
+    let explicit = root.join("another.mapcraft");
+    for args in [&["--help"][..], &["command", "list"]] {
+        assert!(isolated_cli(&root).args(args).output()?.status.success());
+    }
+    assert!(!data.exists());
+
+    let create_folder = |name| {
+        let mut cmd = isolated_cli(&root);
+        cmd.args(["command", "run", "library.new_folder", "--args"])
+            .arg(serde_json::json!({"name": name}).to_string());
+        cmd
+    };
+    let other = create_folder("Other")
+        .arg("--library")
+        .arg(&explicit)
+        .output()?;
+    assert!(other.status.success(), "{other:?}");
+    assert!(explicit.is_file());
+    assert!(!data.exists());
+    for name in ["First", "Second"] {
+        let result = create_folder(name).output()?;
+        assert!(result.status.success(), "{result:?}");
+    }
+    assert!(default.is_file());
+    let mut names: Vec<_> = library::Library::open(&default)?
+        .folders()?
+        .into_iter()
+        .map(|folder| folder.name)
+        .collect();
+    names.sort();
+    assert_eq!(names, ["First", "Second"]);
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+#[test]
+fn relative_data_directory_falls_back_to_home() -> std::io::Result<()> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-fallback-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let result = isolated_cli(&root)
+        .current_dir(&root)
+        .env("XDG_DATA_HOME", "relative")
+        .args([
+            "command",
+            "run",
+            "library.new_folder",
+            "--args",
+            r#"{"name":"Local"}"#,
+        ])
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    assert!(!root.join("relative").exists());
+    assert!(
+        root.join(".local/share/MapCraft/library.mapcraft")
+            .is_file()
+    );
+    fs::remove_dir_all(root)
+}
+
+#[test]
+fn legacy_import_creates_default_only_after_preview() -> Result<(), Box<dyn std::error::Error>> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-import-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let source = root.join("source");
+    legacy_fixture::library().write(&source);
+    let data = data_folder(&root);
+    let import = || {
+        let mut cmd = isolated_cli(&root);
+        cmd.args(["import-legacy", "--path"]).arg(&source);
+        cmd
+    };
+    let preview = import().arg("--dry-run").output()?;
+    assert!(preview.status.success(), "{preview:?}");
+    assert!(!data.exists());
+    let saved = import().output()?;
+    assert!(saved.status.success(), "{saved:?}");
+    let file = data.join("library.mapcraft");
+    assert!(file.is_file());
+    assert!(
+        !library::Library::open(&file)?
+            .summaries(library::View::All)?
+            .is_empty()
+    );
+    fs::remove_dir_all(root)?;
+    Ok(())
 }
