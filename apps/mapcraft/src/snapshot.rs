@@ -1,0 +1,161 @@
+//! Render the same egui frame offscreen, without opening a native window.
+use super::Result;
+use eframe::{
+    egui,
+    egui_wgpu::{Renderer, ScreenDescriptor},
+};
+use std::{
+    fs,
+    path::Path,
+    sync::mpsc,
+    time::{Duration, Instant},
+};
+use ui::{Desktop, install_fonts};
+
+const WIDTH: u32 = 1280;
+const HEIGHT: u32 = 800;
+const STRIDE: u32 = WIDTH * 4; // Aligned to the WebGPU 256-byte row boundary.
+
+pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
+    let ctx = egui::Context::default();
+    install_fonts(&ctx)?;
+    ctx.enable_accesskit();
+    ctx.set_theme(if dark {
+        egui::Theme::Dark
+    } else {
+        egui::Theme::Light
+    });
+    let adapter = pollster::block_on(
+        wgpu::Instance::default().request_adapter(&wgpu::RequestAdapterOptions::default()),
+    )?;
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let mut renderer = Renderer::new(&device, format, None, 1, false);
+    let start = Instant::now();
+    let frame = loop {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(WIDTH as f32, HEIGHT as f32),
+            )),
+            time: Some(start.elapsed().as_secs_f64()),
+            ..Default::default()
+        };
+        let output = ctx.run(input, |ctx| app.show(ctx));
+        for (id, delta) in &output.textures_delta.set {
+            renderer.update_texture(&device, &queue, *id, delta)
+        }
+        if app.settled() {
+            break output;
+        }
+        if start.elapsed() > Duration::from_secs(90) {
+            return Err("map did not settle".into());
+        }
+        std::thread::sleep(Duration::from_millis(12));
+    };
+    let tree = frame
+        .platform_output
+        .accesskit_update
+        .ok_or("missing accessibility tree")?;
+    let mut report = String::new();
+    let root = tree.tree.ok_or("no accessibility root")?.root;
+    let mut nodes: std::collections::HashMap<_, _> = tree.nodes.into_iter().collect();
+    let mut stack = vec![(root, 0)];
+    while let Some((id, depth)) = stack.pop() {
+        let node = nodes.remove(&id).ok_or("incomplete accessibility tree")?;
+        for child in node.children().iter().rev() {
+            stack.push((*child, depth + 1))
+        }
+
+        if let Some(label) = node.label() {
+            let indent = "  ".repeat(depth);
+            report.push_str(&format!("{indent}{:?}  {label}\n", node.role()));
+        } else if matches!(
+            node.role(),
+            egui::accesskit::Role::Button | egui::accesskit::Role::Image
+        ) {
+            return Err("unlabelled control".into());
+        }
+    }
+    let jobs = ctx.tessellate(frame.shapes, frame.pixels_per_point);
+    let screen = ScreenDescriptor {
+        size_in_pixels: [WIDTH, HEIGHT],
+        pixels_per_point: frame.pixels_per_point,
+    };
+    let size = wgpu::Extent3d {
+        width: WIDTH,
+        height: HEIGHT,
+        depth_or_array_layers: 1,
+    };
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Map snapshot"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = texture.create_view(&Default::default());
+    let mut encoder = device.create_command_encoder(&Default::default());
+    let buffers = renderer.update_buffers(&device, &queue, &mut encoder, &jobs, &screen);
+    {
+        let mut pass = encoder
+            .begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            })
+            .forget_lifetime();
+        renderer.render(&mut pass, &jobs, &screen);
+    }
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: u64::from(STRIDE) * u64::from(HEIGHT),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &readback,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(STRIDE),
+                rows_per_image: Some(HEIGHT),
+            },
+        },
+        size,
+    );
+    queue.submit(buffers.into_iter().chain([encoder.finish()]));
+    let slice = readback.slice(..);
+    let (tx, rx) = mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |r| {
+        let _ = tx.send(r);
+    });
+    device
+        .poll(wgpu::PollType::Wait)
+        .map_err(|_| "readback failed")?;
+    rx.recv_timeout(Duration::from_secs(10))??;
+    image::save_buffer_with_format(
+        path,
+        &slice.get_mapped_range(),
+        WIDTH,
+        HEIGHT,
+        image::ColorType::Rgba8,
+        image::ImageFormat::Png,
+    )?;
+    fs::write(path.with_extension("accesskit.txt"), report)?;
+    if !app.has_map() {
+        return Err("no visible tiles could be loaded".into());
+    }
+    Ok(())
+}

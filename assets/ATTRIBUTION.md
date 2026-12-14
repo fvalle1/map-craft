@@ -22,3 +22,19 @@ MapCraft work, licensed with the project under GPL-3.0-or-later. The ICNS
 contains PNG renders of that mark. No artwork, screenshots, icon sets or
 typefaces were imported. The contact sheet uses live text with local font
 fallbacks.
+
+## Desktop map fixtures
+
+The contours, woodland, water and paths in the two Stage A screenshots under
+`apps/mapcraft/tests/snapshots/` are synthetic. MapCraft's test in
+`apps/mapcraft/tests/it/main.rs` generates these XYZ tiles from mathematical
+functions. The coordinates select tile addresses only. There are no downloaded
+map tiles, user data or bundled typefaces in the fixtures. The tile tests in
+`crates/tiles/tests/it/` generate their own small raster images locally.
+
+## Desktop library overlays
+
+The Part B screenshots and AccessKit reports in `apps/mapcraft/tests/snapshots/`
+use the same synthetic terrain as Stage A. The names, points, track heights,
+dates and list structure in `apps/mapcraft/tests/it/main.rs` and
+`crates/ui/tests/it/library_ui.rs` are invented for these tests.
