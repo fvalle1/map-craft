@@ -4,3 +4,6 @@
 /corpus/
 .claude/
 .cursor/
+
+# Reference-app screenshots: kept locally, never published
+/docs/spec/screens/
