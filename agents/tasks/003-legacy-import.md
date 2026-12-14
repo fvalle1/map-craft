@@ -1,5 +1,5 @@
 # 003 Reference-app library importer
-Status: review
+Status: done
 Owner: Claude agent (task 003)
 Branch: `task/003-legacy-import`
 Depends on: 001 (workspace exists on `main`)
