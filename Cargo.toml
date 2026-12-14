@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/mapcraft", "apps/mapcraft-cli", "crates/engine", "crates/geo", "crates/library", "crates/osm", "crates/route", "crates/tiles", "crates/ui"]
+members = ["apps/mapcraft", "apps/mapcraft-cli", "crates/engine", "crates/geo", "crates/gpx", "crates/library", "crates/osm", "crates/route", "crates/tiles", "crates/ui"]
 resolver = "3"
 
 [workspace.package]
@@ -13,6 +13,7 @@ unsafe_code = "forbid"
 eframe = { version = "0.32.3", default-features = false, features = ["accesskit", "wgpu", "x11", "wayland"] }
 engine = { path = "crates/engine" }
 geo = { path = "crates/geo" }
+gpx = { path = "crates/gpx" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 library = { path = "crates/library" }
 miniz_oxide = "0.8"

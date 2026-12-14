@@ -124,6 +124,6 @@ Replace this list with `cargo xtask ...` entries once they exist. Status and pri
 ## Working with the user
 
 - The user provides screenshots of the reference app and suggestions. Save screenshots under `docs/spec/screens/`, which is gitignored and never committed. Index each one in `docs/spec/README.md`, and describe its behaviour in `docs/spec/ux.md` in our own words. Screens are a reference for behaviour, not for visual copying.
-- Several agents may work in parallel. Stay in the scope you were given, work on a branch, and open a PR; never merge it. Don't edit `docs/spec/` from a code branch: raise spec questions in the PR.
+- Several agents may work in parallel. Stay in the scope you were given, work on a branch, and open a PR. Only the app agent merges, under the conditions in `agents/README.md` §3, and it asks the user when in doubt. Don't edit `docs/spec/` from a code branch: raise spec questions in the PR.
 - Ask before anything a new commit cannot undo: publishing, releasing, pushing, deleting branches or spending money.
 - Don't commit scratch files or agent-tool files (`.claude/`, `.cursor/`).
