@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod command;
 use geo::Coord;
 use route::{Graph, Mode, NoElevation, Plan, Profile, RoutePoint, Stats, Status};
 use std::{
@@ -36,6 +37,7 @@ fn run() -> Result<()> {
             build(source, out)
         }
         [route, cmd, rest @ ..] if route == "route" && cmd == "plan" => plan(rest),
+        [cmd, rest @ ..] if cmd == "command" => command::main(rest),
         [flag] if flag == "--help" || flag == "-h" => Ok(writeln!(io::stdout().lock(), "{USAGE}")?),
         _ => Err(USAGE.into()),
     }
