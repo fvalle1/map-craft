@@ -296,6 +296,8 @@ impl Cache {
     pub fn paint_steep(&self, paint: &Painter, t: &Theme) {
         for line in &self.output.steep {
             paint.line_segment(*line, Stroke::new(t.path_width + t.bold * 2., t.raster));
+        }
+        for line in &self.output.steep {
             paint.line_segment(*line, Stroke::new(t.path_width + t.hairline, t.pin));
         }
     }
@@ -445,6 +447,16 @@ fn grid(paint: &Painter, t: &Theme, camera: Camera, area: Rect) {
     let spacing = 360. * f64::from(t.gap * 9.) / camera.world();
     let diameter = area.size().length();
     let angle = camera.rotation();
+    let mut occupied = vec![
+        Rect::from_min_max(
+            area.right_top() - vec2(t.control + 2. * t.gap, 0.),
+            area.right_top() + vec2(0., 4. * t.control),
+        ),
+        Rect::from_min_max(
+            area.left_bottom() - vec2(0., t.control + 3. * t.gap),
+            area.right_bottom(),
+        ),
+    ];
     for longitude in [false, true] {
         let (axis, origin, scale, unit) = if longitude {
             (angle * Vec2::Y, center.lon(), 1., ["W", "E"])
@@ -489,8 +501,102 @@ fn grid(paint: &Painter, t: &Theme, camera: Camera, area: Rect) {
             }
             let anchor = region.clamp(a);
             let rect = Rect::from_center_size(anchor, text.size() + Vec2::splat(t.corner));
+            if occupied.iter().any(|other| rect.intersects(*other)) {
+                continue;
+            }
+            occupied.push(rect.expand(t.bold));
             paint.rect_filled(rect, t.corner, t.surface);
             paint.galley(anchor - text.size() * 0.5, text, t.text);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slope_lighting_and_contours_follow_surface_orientation() {
+        let sun = vec2(-0.5, -0.5);
+        let rise = vec2(0.35, 0.);
+        assert!(light(rise, sun) > light(Vec2::ZERO, sun));
+        assert!(light(-rise, sun) < light(Vec2::ZERO, sun));
+        let rotation = eframe::emath::Rot2::from_angle(1.7);
+        assert!((light(rotation * rise, rotation * sun) - light(rise, sun)).abs() < 1e-5);
+        let cell = [
+            (pos2(0., 0.), 0.),
+            (pos2(10., 0.), 100.),
+            (pos2(10., 20.), 100.),
+        ];
+        assert!(
+            matches!(crossing(cell,50.),Some([a,b]) if (a.x-5.).abs()<1e-5 && (b.x-5.).abs()<1e-5 && a.y!=b.y)
+        );
+        assert!(crossing(cell, 120.).is_none());
+    }
+
+    #[test]
+    fn grades_respect_threshold_gaps_and_viewport() -> Result<(), Box<dyn std::error::Error>> {
+        let a = Coord::new(0., 0.).ok_or("missing point")?;
+        let camera = Camera::new(a, 15.).ok_or("invalid camera")?;
+        let area = Rect::from_center_size(Pos2::ZERO, vec2(800., 500.));
+        let t = Theme::new(false);
+        let highlights = |grade| -> Result<_, Box<dyn std::error::Error>> {
+            let key = Key {
+                camera,
+                area,
+                options: TerrainLayers {
+                    steep: Some(grade),
+                    ..Default::default()
+                },
+                items: vec![],
+            };
+            let points = (0..=4)
+                .map(|i| a.at_distance(90., 100. * f64::from(i)))
+                .collect::<Option<Vec<_>>>()
+                .ok_or("bad sample")?;
+            let path = Path {
+                points,
+                heights: vec![Some(120.), Some(100.), Some(108.), None, Some(300.)],
+            };
+            Ok(build(&key, None, vec![path], [t.terrain_shadow, t.raster])?.steep)
+        };
+        let low = highlights(5)?;
+        let high = highlights(15)?;
+        assert_eq!(low.len(), 2);
+        assert_eq!(high.len(), 1);
+        assert!(high.iter().all(|l| low.contains(l)));
+        assert!(highlights(25)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn missing_terrain_leaves_no_flat_surface_or_contours() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let folder = std::env::temp_dir().join(format!("mc-empty-hgt-{}", std::process::id()));
+        std::fs::create_dir(&folder)?;
+        let dem = Dem::open(&folder)?;
+        let camera = Camera::new(Coord::new(0., 0.).ok_or("missing position")?, 13.)
+            .ok_or("invalid camera")?;
+        let area = Rect::from_center_size(Pos2::ZERO, vec2(70., 50.));
+        let key = Key {
+            camera,
+            area,
+            options: TerrainLayers {
+                hillshade: true,
+                contours: true,
+                ..Default::default()
+            },
+            items: vec![],
+        };
+        let theme = Theme::new(false);
+        let layers = build(
+            &key,
+            Some(&dem),
+            vec![],
+            [theme.terrain_shadow, theme.raster],
+        )?;
+        assert!(!layers.has_terrain && layers.image.is_none() && layers.contours.is_empty());
+        std::fs::remove_dir_all(folder)?;
+        Ok(())
     }
 }

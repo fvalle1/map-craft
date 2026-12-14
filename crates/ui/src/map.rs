@@ -116,7 +116,6 @@ impl Desktop {
         self.draw_tiles(ui, area, t);
         self.paint_terrain(ui, area, t);
         self.data_layer(ui, t, area, &r, double);
-        self.terrain.paint_steep(&painter, t);
         let center = self.camera.center();
         let summary = format!(
             "Map, {}. Centre {:.5}, {:.5}. Zoom {:.1}. North at {:.0} degrees. {} items selected.",
