@@ -1,7 +1,7 @@
 # 023 Editable inspector and track statistics
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: Codex
+Branch: `task/023-inspector` (PR #58)
 Depends on: 012 and 019
 Owns: `crates/engine/src/inspector.rs`, `crates/ui/src/inspector.rs`, inspector registration and keyboard focus, track colour rendering, symbol search metadata, related tests and desktop documentation
 

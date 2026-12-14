@@ -4,6 +4,7 @@ mod browser;
 mod camera;
 mod files;
 mod icons;
+mod inspector;
 mod migration;
 mod notifications;
 mod overlay;
@@ -58,6 +59,7 @@ pub struct Desktop {
     find: Option<search::Find>,
     track_tools: Option<track_tools::Dialog>,
     edit: Option<(sidebar::Edit, String)>,
+    inspector: inspector::Inspector,
     layers: bool,
     vectors: vectors::VectorMaps,
     previous: Option<Tool>,
@@ -124,6 +126,7 @@ impl Desktop {
             find: None,
             track_tools: None,
             edit: None,
+            inspector: Default::default(),
             layers: false,
             vectors: Default::default(),
             previous: None,
@@ -160,7 +163,7 @@ impl Desktop {
         if !self.dialog_active() {
             self.file_keys(ctx);
         }
-        if !self.dialog_active() && !self.vectors.typing {
+        if !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
@@ -224,33 +227,13 @@ impl Desktop {
                     self.profile.close();
                 }
                 if self.layout.inspector {
-                    pane(
+                    self.inspector_panel(
                         ui,
                         &t,
                         Rect::from_min_max(pos2(right, top), pos2(full.right(), bottom)),
-                        "Inspector",
-                        &self
-                            .engine
-                            .view
-                            .selection
-                            .first()
-                            .and_then(|id| self.browser.row(*id))
-                            .map_or_else(
-                                || "Nothing selected".into(),
-                                |r| {
-                                    if self.engine.view.selection.len() > 1 {
-                                        format!("{} selected", self.engine.view.selection.len())
-                                    } else {
-                                        format!(
-                                            "{}\n{}",
-                                            r.item.name.chars().take(24).collect::<String>(),
-                                            r.item.kind().as_str()
-                                        )
-                                    }
-                                },
-                            ),
-                        &mut self.layout.inspector,
                     )
+                } else {
+                    self.inspector.typing = false;
                 }
                 self.notice_toggle(ui, &t, full, bottom);
                 let painter = ui.painter();
