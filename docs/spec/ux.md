@@ -485,7 +485,7 @@ The file formats are in [formats/legacy-library.md](formats/legacy-library.md).
 | Smart lists | Plain lists of their current members. The rule is noted in the list's description, because the rule language differs |
 | Unlisted data | The list "Unlisted (imported)" |
 | Waypoints | Waypoints, keeping name, comment, position, elevation, times and links. The symbol is mapped through `legacy_symbols` (reference symbol name → our symbol). Unknown symbols become a generic pin, and the original name is kept in a metadata field so it survives export |
-| Routes | Routes, keeping via and shaping points and the activity name. The activity is matched to a MapCraft profile, or the default |
+| Routes | Routes. Every route point comes in as a via point (decided with the user; shaping points made in MapCraft are unaffected). The activity name is matched to a MapCraft profile, or the default |
 | Tracks | Tracks, with all segments and points from `TrackSegments/`, plus colour (nearest palette colour) and times |
 | Geotagged photos | Photo waypoints linked to copies of the images |
 | Custom symbols | Custom symbols |
@@ -513,7 +513,7 @@ The report names each one and says why.
 **Accept:**
 
 - A dry run on a real library prints counts per type and the list tree.
-- On the user's library, the top-level lists match `main-window.png`: 26 entries under the root.
+- On the user's library, the top-level lists match `main-window.png`: 22 entries under the root. An earlier draft said 26; the screenshot and the importer both show 22.
 - An imported track's distance and ascent fall within 1 % / 5 m of the figures the reference app showed. Example from `main-window-track-menu.png`: 13.6 km, 950 m ascent, 967 m descent.
 - Importing twice adds nothing the second time.
 - The source folder's file hashes are unchanged after import.

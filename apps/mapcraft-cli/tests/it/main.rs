@@ -55,3 +55,32 @@ fn build_then_plan_offline() {
     assert!(!plan("NaN,0", true).status.success());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn help_lists_every_subcommand() {
+    let out = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+        .arg("--help")
+        .output()
+        .expect("runs");
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    for sub in [
+        "route build-graph",
+        "route plan",
+        "command list",
+        "command run",
+        "import-legacy",
+    ] {
+        assert!(
+            text.contains(&format!("mapcraft-cli {sub}")),
+            "help lacks {sub}:\n{text}"
+        );
+    }
+    // A wrong invocation shows the same full usage.
+    let bad = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+        .arg("nope")
+        .output()
+        .expect("runs");
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("import-legacy"));
+}

@@ -51,7 +51,15 @@ gh pr create --draft --base main --title "NNN · <task title>" --body "Task: age
 1. Meet every *Acceptance* item.
 2. Run the checks in `CLAUDE.md` (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`). In the PR, report what ran and the results; a check that didn't run is never reported as passed.
 3. Set `Status: review` and mark the PR ready.
-4. **Never merge your own PR.** The user merges. Whoever next touches the board sets the task to `Status: done` and deletes `claim/NNN`.
+4. **Merging.** Only the **app agent** (owner of task 006) may merge PRs, on the user's behalf. It merges a PR only when all of these hold:
+   - GitHub reports it mergeable, without conflicts;
+   - it is not a draft;
+   - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass on the PR merged with the current `main`, run by the app agent itself, not just taken from the PR's report;
+   - it follows `CLAUDE.md` (clean room, licences, scope), and UI PRs have had their UX review.
+
+   **If any of these is in doubt, the app agent asks the user instead of merging.** Examples of doubt: a licence question, a rule change, a large or risky change, or failing or skipped checks.
+
+   No other agent merges, including its own PRs. After a merge, the merger sets the task to `Status: done` and deletes `claim/NNN`.
 5. **Blocked:** set `Status: blocked`, say why in the file and the PR, and stop.
 
 ## 4. New tasks
