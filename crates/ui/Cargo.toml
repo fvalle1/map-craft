@@ -29,3 +29,5 @@ tiles.workspace = true
 resvg = { version = "0.45.1", default-features = false }
 serde_json = "1"
 
+[dev-dependencies]
+miniz_oxide.workspace = true

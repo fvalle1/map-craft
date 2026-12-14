@@ -40,6 +40,10 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     let profile = std::env::var_os("MAPCRAFT_SNAPSHOT_PROFILE").is_some();
     let notifications = std::env::var_os("MAPCRAFT_SNAPSHOT_NOTICES").is_some();
     let waypoint = std::env::var_os("MAPCRAFT_SNAPSHOT_INSPECTOR").is_some();
+    let planner = std::env::var_os("MAPCRAFT_SNAPSHOT_PLANNER").is_some();
+    if planner {
+        app.open_planner();
+    }
     if notifications {
         app.notify("Imported 2 waypoints, 1 route and 1 track.".into());
         app.notify("Exported 2 waypoints to GPX.".into());
@@ -145,6 +149,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             renderer.update_texture(&device, &queue, *id, delta)
         }
         if app.settled()
+            && (!planner || frames >= 5)
             && (!waypoint || frames >= 6)
             && (!import_dialog || frames >= 5)
             && (!route || frames >= 9)

@@ -3554,6 +3554,7 @@ dependencies = [
  "image",
  "legacy",
  "library",
+ "miniz_oxide 0.8.9",
  "osm",
  "resvg",
  "route",

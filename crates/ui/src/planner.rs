@@ -158,6 +158,7 @@ impl Planner {
                     let path = self.source.trim().to_owned();
                     let save = self.save.trim().to_owned();
                     let (tx, rx) = mpsc::channel();
+                    self.ready = None;
                     self.error = None;
                     match std::thread::Builder::new()
                         .name("graph-loader".into())
@@ -271,6 +272,9 @@ impl Desktop {
             if self.routing.has_draft() || !self.draft.is_empty() {
                 return Err("Finish the current draft first.".into());
             }
+            if self.planner.ready.is_none() && self.routing.edges() == 0 {
+                return Err("Load a graph first.".into());
+            }
             let start = coord(&self.planner.start)?;
             let end = coord(&self.planner.end)?;
             if start == end {
@@ -326,14 +330,16 @@ impl Desktop {
         let draft = self.routing.has_draft() || !self.draft.is_empty();
         let edges = self.routing.edges();
         let state = &mut self.planner;
-        let response=egui::Modal::new(egui::Id::new("route-plan")).show(ctx,|ui|{
+        let modal = egui::Modal::new(egui::Id::new("route-plan"));
+        let response = modal.show(ctx, |ui| {
             let t=Theme::new(ui.visuals().dark_mode);
             ui.set_width(492.);
             ui.style_mut().override_font_id=Some(t.body);
             ui.visuals_mut().override_text_color=Some(t.text);
             ui.spacing_mut().interact_size.y=t.control;
             ui.heading("Plan route");
-            egui::ScrollArea::vertical().max_height((ctx.screen_rect().height()-190.).max(200.)).show(ui,|ui|{
+            let scroll = egui::ScrollArea::vertical().max_height((ctx.screen_rect().height()-190.).max(200.));
+            scroll.show(ui, |ui| {
                 ui.strong("Routing graph");
                 state.graph_controls(ui,edges);
                 ui.separator();
@@ -370,5 +376,107 @@ impl Desktop {
                 ctx.memory_mut(|m| m.request_focus(map));
             }
         }
+    }
+}
+#[cfg(test)]
+#[path = "../../osm/tests/it/fixture.rs"]
+mod fixture;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, time::Instant};
+
+    fn desktop() -> Desktop {
+        let camera = crate::Camera::new(coord("0,0").unwrap(), 13.).unwrap();
+        Desktop::new(
+            camera,
+            tiles::Source::local("unavailable".into()),
+            None,
+            None,
+        )
+        .unwrap()
+    }
+    fn settle(app: &mut Desktop) {
+        let start = Instant::now();
+        while app.routing.pending() {
+            app.poll_route();
+            assert!(start.elapsed() < Duration::from_secs(5));
+            std::thread::yield_now();
+        }
+    }
+
+    #[test]
+    fn build_reopen_adjust_and_save_loop() {
+        let dir = tempfile::tempdir().unwrap();
+        let pbf = dir.path().join("sample.osm.pbf");
+        let cache = dir.path().join("local.graph");
+        fs::write(&pbf, fixture::snapshot(true)).unwrap();
+        let dest = cache.to_str().unwrap();
+        read_graph(&pbf, dest).unwrap();
+        let original = fs::read(&cache).unwrap();
+        assert_eq!(
+            read_graph(&pbf, dest).err().unwrap().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(fs::read(&cache).unwrap(), original);
+        let mut app = desktop();
+        app.open_planner();
+        app.planner.ready = Some(read_graph(&cache, "").unwrap());
+        app.planner.start = "0,0".into();
+        app.planner.end = "0,0.002".into();
+        app.planner.back = true;
+        app.use_plan(true).unwrap();
+        settle(&mut app);
+        let initial = app.routing.estimate().unwrap();
+        app.open_planner();
+        app.planner.profile.pace = 0.5;
+        app.planner.profile.max_sac = Sac::T1;
+        app.planner.polygon = "0,0\n0,1".into();
+        assert!(app.use_plan(false).is_err());
+        assert_eq!(app.routing.estimate().unwrap(), initial);
+        app.planner.polygon = "0.0007,0.0007\n0.0015,0.001\n0.0007,0.0013".into();
+        app.use_plan(false).unwrap();
+        settle(&mut app);
+        assert!(app.routing.estimate().is_none());
+        app.finish_route();
+        assert!(app.engine.view.selection.is_empty());
+        app.open_planner();
+        app.planner.polygon.clear();
+        app.use_plan(false).unwrap();
+        settle(&mut app);
+        assert_ne!(app.routing.estimate().unwrap(), initial);
+        app.finish_route();
+        let id = *app.engine.view.selection.first().unwrap();
+        let library::Geometry::Route { points, path } =
+            app.engine.library().get_item(id).unwrap().geometry
+        else {
+            panic!("missing loop")
+        };
+        assert_eq!(path.first(), path.last());
+        assert!(path.len() > points.len());
+        assert!(path.iter().any(|p| p.lat() > 0.));
+    }
+
+    #[test]
+    fn invalid_stops_and_broken_files_keep_the_map_unchanged() {
+        let mut app = desktop();
+        app.open_planner();
+        app.planner.start = "0,0".into();
+        app.planner.end = "0,0.002".into();
+        assert!(app.use_plan(true).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let pbf = dir.path().join("bad.osm.pbf");
+        fs::write(&pbf, b"bad").unwrap();
+        assert!(read_graph(&pbf, "").is_err());
+        fs::write(&pbf, fixture::snapshot(false)).unwrap();
+        app.planner.ready = Some(read_graph(&pbf, "").unwrap());
+        for invalid in ["", "0,0", "nan,6", "91,0", "0,181"] {
+            app.planner.end = invalid.into();
+            assert!(app.use_plan(true).is_err());
+            assert!(!app.routing.has_draft());
+            assert_eq!(app.routing.edges(), 0);
+        }
+        assert!(area("0,0\n1,0\n2,0").is_err());
     }
 }
