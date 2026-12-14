@@ -1,0 +1,20 @@
+  Button  Collapse Collections
+  Label  No collections
+  Button  Collapse Items
+  Label  No items
+  Image  Map, Local tiles. Centre 44.39000, 7.55000. Zoom 13.0. North at 0 degrees. No items selected.
+  Button  Reset north up
+  Button  Zoom in
+  Button  Zoom out
+  Label  1 km. MapCraft · Synthetic terrain
+  Button  Collapse Elevation profile
+  Label  No elevation data
+  Button  Collapse Inspector
+  Label  Nothing selected
+  Button  Pan map (H)
+  Button  Zoom box (Z)
+  Button  Reverse scroll direction
+  Button  Toggle inspector
+  Button  Toggle elevation profile
+  Button  Toggle sidebar
+  Status  Centre   44.39000°,  7.55000°. Offline     ·     Zoom 13.0

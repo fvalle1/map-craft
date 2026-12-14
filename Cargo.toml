@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/mapcraft-cli", "crates/engine", "crates/geo", "crates/gpx", "crates/legacy", "crates/library", "crates/osm", "crates/route"]
+members = ["apps/mapcraft", "apps/mapcraft-cli", "crates/engine", "crates/geo", "crates/gpx", "crates/legacy", "crates/library", "crates/osm", "crates/route", "crates/tiles", "crates/ui"]
 resolver = "3"
 
 [workspace.package]
@@ -10,11 +10,15 @@ license = "GPL-3.0-or-later"
 unsafe_code = "forbid"
 
 [workspace.dependencies]
+eframe = { version = "0.32.3", default-features = false, features = ["accesskit", "wgpu", "x11", "wayland"] }
+engine = { path = "crates/engine" }
 geo = { path = "crates/geo" }
 gpx = { path = "crates/gpx" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+legacy = { path = "crates/legacy" }
+library = { path = "crates/library" }
+miniz_oxide = "0.8"
 osm = { path = "crates/osm" }
 route = { path = "crates/route" }
-engine = { path = "crates/engine" }
-library = { path = "crates/library" }
-legacy = { path = "crates/legacy" }
-miniz_oxide = "0.8"
+tiles = { path = "crates/tiles" }
+ui = { path = "crates/ui" }
