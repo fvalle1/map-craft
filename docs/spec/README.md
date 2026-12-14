@@ -1,0 +1,43 @@
+# Behaviour specification
+
+This folder is the only source of truth for how MapCraft behaves. Screenshots in `screens/` were supplied by the user from the discontinued reference app. They are a **behaviour reference only**: we do not copy their icons, layout, colours or wording. Each spec describes the behaviour in our own words and says where MapCraft deliberately differs.
+
+| Document | Contents |
+|---|---|
+| [ux.md](ux.md) | UX spec by area: reference behaviour, MapCraft behaviour, acceptance criteria |
+| [menus.md](menus.md) | MapCraft menu bar, shortcuts and engine command ids |
+| `img-format.md` | (to come) clean-room notes on the `.gmap`/`.img` map format, with sources |
+
+## Screenshot index
+
+| File | Shows | Used in |
+|---|---|---|
+| `screens/main-window.png` | Main window: sidebar, map, toolbar, map controls overlay | ux.md §1, §2, §3 |
+| `screens/main-window-track-menu.png` | Item context menu on a track; status bar with track stats | ux.md §2, §4, §5 |
+| `screens/menu-file.png` | File menu: lists, import/export, eject, backup, print | ux.md §2, §11; menus.md |
+| `screens/menu-edit.png` | Edit menu: undo, clipboard, create waypoint/route, join tracks | ux.md §6, §11; menus.md |
+| `screens/menu-tools.png` | Tool modes and their shortcuts | ux.md §3, §11 |
+| `screens/menu-maps.png` | Installed-map picker and map info | ux.md §3 |
+| `screens/menu-trip-planner.png` | Multi-day trip planner menu (dropped for now) | ux.md §0 |
+| `screens/route-assistant.png` | Start/destination route dialog | ux.md §6 |
+| `screens/symbol-picker.png` | Waypoint inspector with symbol grid | ux.md §4 |
+| `screens/prefs-general.png`, `screens/prefs-general-2.png` | Units, heading, position format, datum (duplicate shot) | ux.md §10 |
+| `screens/prefs-display.png` | Tooltips, icon size, labels, line widths, 3D | ux.md §3, §10 |
+| `screens/prefs-routing.png` | Per-activity routing preferences and avoidances | ux.md §7 |
+| `screens/prefs-transfer.png` | Per-device transfer options | ux.md §9 |
+| `screens/prefs-find.png` | Search radius | ux.md §8 |
+| `screens/prefs-controls.png` | Scroll/zoom and hand-tool controls | ux.md §3, §10 |
+| `screens/prefs-advanced.png` | Cache size, library location, track→route via points | ux.md §2, §10 |
+
+New screenshots: add them under `screens/` with a descriptive name and a row here.
+
+## Sources
+
+All consulted read-only; nothing was copied into the repo.
+
+- **Screenshots** supplied by the user (`screens/`).
+- **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas. We did not disassemble or decompile any executables or frameworks.
+- **The user's own library files** (`~/Library/Application Support/Garmin/BaseCamp/Database/4.8/`): file magics and headers observed with `xxd` for `formats/legacy-library.md`.
+- **The READMEs only** of two similar open-source Mac projects. Both are **GPL-3.0**, so their source code was not read and must not be:
+  - `mattackerman808/swiftcamp` (Swift, touring-focused). Ideas taken: import from the reference app's backups; testable stand-in device folder; scripted UI actions for tests; find along route; MTP device support.
+  - `jjdejong/HighCamp` (Swift, rides and hikes). Ideas taken: several `.img` maps shown at once; relief from the maps' own heights; steep sections marked on the map; bridges and tunnels levelled in profiles; explicit straight legs where routing fails; a list exported as one GPX; map pictures and printed reports; FIT courses.

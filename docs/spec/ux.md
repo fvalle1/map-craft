@@ -1,0 +1,520 @@
+# MapCraft UX specification
+
+Each area has three parts:
+
+- **Reference**: what the discontinued reference app does, in our own words. The source is a screenshot in `screens/`, or a feature seen in the app's resource files (see README "Sources").
+- **MapCraft**: what we build. Where it differs from the reference, the reason is given.
+- **Accept**: criteria a test or a person can check. Where possible they run headless, through engine commands or `mapcraft-cli`.
+
+Command ids such as `library.new_list` are listed in [menus.md](menus.md).
+
+---
+
+## §0 Scope: what we drop
+
+The reference app also serves drivers, boaters, pilots, geocachers and its vendor's ecosystem. MapCraft is for hikers. We **do not build**:
+
+| Reference feature | Why dropped |
+|---|---|
+| Driving routing options: motorways, carpool lanes, tolls, U-turns, "curvy roads", average driving speeds | Not hiking |
+| Address, intersection and postal-code search; third-party business reviews in search | Needs online commercial data. Offline OSM place search replaces it (§8) |
+| Map unlock codes, "buy maps", locked-map handling | We read only maps the user already has, unlocked |
+| Downloading vendor satellite imagery; raster overlay imagery (`.jnx`) | Proprietary service and format. Open imagery tile layers may come later |
+| Sharing "adventures" to the vendor's website, and photo uploads to web albums | Vendor service. Export GPX plus photos instead (later) |
+| Multi-day trip planner with "hubs" (`menu-trip-planner.png`) | Low value for hikers as built. A later *multi-day plan* that splits a route into stages with overnight stops may replace it |
+| Marine and aviation waypoint types; tide and current graphs | Out of scope |
+| Programming map cards | Obsolete hardware |
+
+---
+
+## §1 Main window layout
+
+**Reference** (`main-window.png`):
+
+- A single window with a toolbar and a left sidebar split into two stacked panes: the library tree above, the items of the selected list below. The map fills the rest.
+- A status bar at the bottom summarises the selection, e.g. a track's name, total distance, elapsed time and total ascent/descent.
+- On-map controls sit in a translucent overlay: pan arrows, zoom and detail sliders, label/overlay toggles and a compass rose. A north arrow and a scale bar are drawn on the map.
+- The toolbar groups: device send/receive, assistants, activity picker, map tools, creation tools, overview-map toggle, notifications and search.
+
+**MapCraft:**
+
+```
+┌ toolbar: [Import] [Send▾] │ [Activity▾] │ tools H Z V M │ W R T │ [Layers▾] │ search… ┐
+├────────────┬────────────────────────────────────────────┬──────────────┤
+│ Library    │                                            │  Inspector   │
+│  tree      │                 Map                        │  (collapsible│
+├────────────┤                                            │   ⌘⌥I)       │
+│ Items of   │                                            │              │
+│ selected   ├────────────────────────────────────────────┤              │
+│ list       │  Elevation profile (collapsible, ⌘⌥P)      │              │
+├────────────┴────────────────────────────────────────────┴──────────────┤
+│ status: selection summary · cursor coordinates · task activity           │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- Three columns: the sidebar, the map with the docked profile below it, and the inspector. Every panel except the map can be collapsed, and the layout is remembered.
+- The on-map overlay is reduced to a zoom +/− pair, a compass button (click resets to north-up), a scale bar and an attribution line. Pan arrows and the "detail" slider are dropped: panning is by drag or keyboard, and map detail is a setting (§10).
+- The status bar always shows the cursor position in the chosen coordinate format, plus a progress indicator for background tasks (import, routing graph build, tile download).
+- Notifications appear as non-blocking toasts with a history popover, not modal alerts.
+
+**Accept:**
+
+- Collapsing and re-opening a panel keeps the map's centre and zoom.
+- Panel layout survives a restart.
+- The status bar summary for a selected track shows distance, moving time, elapsed time, ascent and descent.
+
+---
+
+## §2 Sidebar and library
+
+**Reference** (`main-window.png`, `main-window-track-menu.png`, `menu-file.png`, `prefs-advanced.png`):
+
+- **Tree:**
+  - One root collection holds user lists, list folders and smart lists, which are drawn with a gear badge.
+  - Built-in lists include *recently downloaded from a device* and *recently imported*.
+  - An *unlisted data* list holds items that belong to no list.
+  - Connected devices appear in their own section above.
+- **Items pane:**
+  - Lists the items of the selected list with an icon per type. Sorts by type, name, newest or oldest. A data filter can be shown or hidden.
+  - An item can be deleted from one list or from the whole library. Deleting from the library cannot be undone.
+- **Library file:** a library location can be chosen, created fresh or reset to the default. Backup and restore exist, and a corrupt library falls back to its backup copy.
+
+**MapCraft:**
+
+- **Tree:** `Library` (all items) → user folders → lists. Built-in smart lists sit at the top: *Recently imported*, *From device*, *Unlisted*, *Trash*. A *Devices* section shows mounted GPS units (§9). An *Avoid areas* section lists routing avoidances (§7).
+- **Smart lists:** rules edited in a filter bar above the items pane, not a modal dialog. The rules are:
+  - item type;
+  - date range (including "last 7 / 30 days");
+  - inside the visible map area or a drawn area;
+  - activity;
+  - distance or ascent range;
+  - name or comment contains;
+  - symbol.
+
+  "Save as smart list" turns the current filter into a sidebar entry.
+- **Delete:**
+  - Removing from a list leaves the item in the library.
+  - Deleting from the library moves it to *Trash*, where it can be recovered and stays until the user empties the Trash.
+  - Both can be undone with ⌘Z.
+- **Drag and drop:**
+  - Dragging items onto a list adds them. ⌥-drag copies.
+  - Dropping a GPX/KML/FIT/TCX file on a list imports into that list.
+- **Items pane:**
+  - Columns: name, type icon, date, distance, ascent.
+  - Sortable by clicking the header.
+  - Type-to-select.
+  - Multi-select with ⇧/⌘.
+- **Export:** a list exports as one GPX file named after the list. The selection or the whole library exports as GPX, KML or CSV.
+- **Print and map pictures:** save the current view, or a selection's extent, as PNG or PDF, with a scale bar, attribution and optional legend. A printed report for a route or track adds the profile and statistics.
+- **Storage:**
+  - The library is a single SQLite file in a user-chosen folder.
+  - Backup writes a timestamped copy. Restore is offered when the file fails to open.
+  - Automatic rolling backups: the last 5.
+
+**Accept:**
+
+- `library.delete` followed by `edit.undo` restores the item, its list memberships and its position in each list.
+- A smart list's membership updates when an item's date or name changes.
+- An unreadable library opens the newest good backup and says so in a notification.
+
+---
+
+## §3 Map view, tools and layers
+
+**Reference** (`main-window.png`, `menu-tools.png`, `menu-maps.png`, `prefs-display.png`, `prefs-controls.png`):
+
+- **Tool modes:** hand (pan), zoom, select, waypoint, route, track and measure, each with a modifier+letter shortcut. Holding a key, Space by default, gives a temporary hand tool.
+- **Scrolling** zooms by default; with a modifier it pans. Inversion is optional. Moving data by dragging can be set to require a modifier.
+- **Maps:** exactly one installed map product is shown at a time, chosen from a menu, with an info sheet listing installed maps.
+- **Display options:** label density, icon size, route and track line width, a tooltip delay with optional extra info, coordinate grid lines (many national grids), map coverage outlines, and hiding chosen map feature types.
+- **3D:** a 3D terrain view with exaggeration and quality settings.
+
+**MapCraft:**
+
+- **Tools**, with single-letter shortcuts that don't fire while typing in a text field:
+
+  | Key | Tool |
+  |---|---|
+  | H | Pan |
+  | Z | Zoom box |
+  | V | Select |
+  | W | Waypoint |
+  | R | Route |
+  | T | Track (draw) |
+  | M | Measure |
+
+  - Space-hold gives a temporary pan.
+  - Esc returns to Select.
+  - The active tool shows in the toolbar and in the cursor.
+- **Navigation:**
+  - Trackpad pinch zooms and two-finger drag pans, the macOS-native behaviour.
+  - With a mouse, the wheel zooms by default; that and inversion are settings.
+  - Arrow keys pan and +/− zoom.
+  - Double-click zooms in; ⌥-double-click zooms out.
+- **Layers** replace the single map picker. The Layers popover has:
+  - **Base map** (exactly one): the user's installed `.gmap` maps, an OSM-rendered vector map from a PBF extract, or an online/offline tile source.
+  - **Several `.gmap` maps at once**: the user can stack them (e.g. a topo map over a regional map), with an order and an opacity for each.
+  - **Online tile sources** as base maps, configurable (e.g. OpenTopoMap, national mapping agencies' open WMTS), with a disk cache for offline use.
+  - **Overlays** (any number): hillshade (from the DEM, or from the heights stored in a `.gmap` map when no DEM is installed); *steep sections* (route and track stretches above a chosen grade, marked on the line);, contour lines (from the DEM), coordinate grid (WGS84, UTM, MGRS, national grids as they are added), map coverage outlines, user data, avoid-areas.
+  - **Data layers:** show or hide waypoints, routes, tracks and labels.
+  - A *Maps…* sheet lists each installed map with its coverage, licence/attribution, source path and version.
+- **Moving data:** dragging a waypoint or route point needs it to be selected first, which avoids accidental moves. An optional setting adds a modifier key on top.
+- **Measure tool:** click to add segments. A live readout shows distance, bearing and, with DEM data, ascent and descent. Esc clears.
+- **Hover tooltips:** after a delay (a setting), hovering shows the item name, type and, for tracks and routes, distance and ascent.
+- **Hiding map features:** a per-base-map list of feature classes that can be hidden (e.g. buildings, minor roads, POI categories).
+- **3D:** not shown in the UI until it works (see CLAUDE.md: no placeholders). It is tracked in ROADMAP M6.
+
+**Accept:**
+
+- Each tool shortcut changes the engine's active tool.
+- Space-hold returns to the previous tool on release.
+- Switching base map keeps centre and zoom.
+- The attribution for every visible layer is on screen.
+- A map with no coverage at the current view shows an explanation, not a blank map.
+
+---
+
+## §4 Inspector and symbols
+
+**Reference** (`symbol-picker.png`, `main-window-track-menu.png`):
+
+- "Get Info" opens a modal window per item. For a waypoint, the tabs are general (name, comment, symbol, creation and modification time, show on map), advanced, contact info and references.
+- Symbols are picked from a large grid of colour icons.
+- Custom symbols can be managed.
+- Waypoints can be turned into geotagged photos and back.
+
+**MapCraft:**
+
+- **Inspector:** a right side panel showing the current selection, editable in place. Changes are undoable.
+  - **Waypoint:** name, symbol, coordinates (in the chosen format, editable), elevation (with a "from DEM" button), comment/notes, links, times, lists it belongs to.
+  - **Route:** name, activity, the via-point table (name, distance, cumulative distance, ascent, estimated time), recalculate, avoid-areas used.
+  - **Track:** name, colour (from a fixed palette that meets contrast on our base maps), activity, statistics, a points table with editable rows, segments.
+  - **Multi-select:** shared fields only, such as symbol, colour and lists.
+- **Track statistics:** distance, elapsed, moving time, average and moving speed, max speed, ascent, descent, min/max/average elevation. Speed figures are shown only when timestamps exist.
+- **Symbols:**
+  - Our own icon set, drawn as monochrome glyphs on a coloured disc so they read on any map.
+  - Categories cover hiking needs: summit, pass, hut/refuge, bivouac, shelter, spring/water, viewpoint, parking, bus stop, camp, danger, bridge, ford, junction, start, end, photo, food, toilet, info, plus generic pins.
+  - A searchable picker filters as you type.
+  - Custom symbols are imported from PNG/SVG files and live in the library.
+
+**Accept:**
+
+- Editing a coordinate in the inspector moves the waypoint on the map.
+- Undo puts it back.
+- Multi-select colour change applies to every selected track in a single undo step.
+
+---
+
+## §5 Elevation profile
+
+**Reference** (`main-window-track-menu.png`): "Show Graph" opens a separate graph window for a track or route. Tracks can also be replayed, animating along the timeline.
+
+**MapCraft:**
+
+- **Docked panel:** the profile is a panel under the map, showing the selected track or route. Its x-axis switches between distance and time.
+- **Linked to the map:**
+  - Hovering the profile moves a marker along the line on the map.
+  - Hovering the line on the map moves the profile cursor.
+  - Dragging across the profile selects a range. The map highlights it, and the status bar shows that range's distance, ascent, descent, time and average grade.
+- **Clean elevations:** bridges and tunnels are levelled, so a DEM sampled under a bridge doesn't show a false dip.
+- **Grade shading:** optional colour bands by slope, with the bands also labelled so colour isn't the only signal.
+- **Range actions:** split here, trim to range, and "new track from range".
+- **Replay:** a play button animates a marker along a timed track at 1× to 100×.
+
+**Accept:**
+
+- A range selection's ascent plus the ascent outside it equals the track's total ascent, within rounding.
+- Split at a profile point produces two tracks whose distances add up to the original.
+
+---
+
+## §6 Route planning
+
+**Reference** (`route-assistant.png`, `menu-edit.png`, `main-window-track-menu.png`, `prefs-advanced.png`):
+
+- **Route assistant:** pick a map and an activity, then drop or search a start and a destination (from waypoints or search results), then *Go*. It has a "do not show again" checkbox.
+- **Route tool:** clicking adds route points. Points can be inserted into a route, and a section can be inserted.
+- **Editing routes:** routes can be joined, split at a point, recalculated, reversed and stripped of shaping points.
+- **Track to route:** "Create route from track" makes a route with a configurable number of via points (default 50).
+
+**MapCraft:**
+
+- **Inline planning, the main way:** with the Route tool (R), each click adds a via point.
+  - The router computes the leg from the previous point at once and draws it snapped to trails.
+  - Dragging any point on the line inserts a shaping point and re-routes only the two legs around it.
+  - ⌥-click adds a straight-line leg for off-trail travel.
+  - Backspace removes the last point.
+  - Enter or a double-click finishes.
+  - A live readout in the status bar shows distance, ascent, descent and estimated time.
+- **Estimated time:** Tobler's hiking function on the DEM profile, scaled by the activity profile's pace factor. The readout shows how the estimate was made, e.g. "est. 5 h 20 min (Tobler, pace 1.0)".
+- **Plan route…:** a sheet for start and destination (⌘⇧R).
+  - Fields accept library waypoints, search results or typed coordinates.
+  - An activity picker and an optional "return to start" checkbox, which makes a loop.
+  - No "don't show again" checkbox: the sheet only appears when asked for.
+- **Route commands:**
+  - recalculate (with another activity);
+  - reverse;
+  - join;
+  - split at point;
+  - remove shaping points;
+  - *convert track to route* with an adjustable via-point count and a preview;
+  - *convert route to track*, which gives a planned GPS-style track for devices that only follow tracks.
+- **Find along route:** search for POIs (water, huts, parking) within a corridor around the route, and add them as waypoints or via points.
+- **Validation:**
+  - Consecutive duplicate via points are refused, with a message.
+  - When a leg can't be routed, the user can choose *keep this leg straight*. The leg is then drawn as an explicit straight section and labelled as such.
+  - Unroutable legs are shown dashed in red with the reason, e.g. "no path within 200 m of this point" or "blocked by avoid area". They are never silently replaced by straight lines.
+
+**Accept:**
+
+- Moving one shaping point re-routes only the two adjacent legs.
+- A route between two points on a closed path avoids that path.
+- A loop route's start and end coincide.
+- Leg failure is reported, not hidden.
+
+---
+
+## §7 Routing profiles (activities)
+
+**Reference** (`prefs-routing.png`, `route-assistant.png`):
+
+- Routing preferences are kept per *activity profile*. The profiles can be managed, and importing routes can create matching profiles.
+- **Settings in each profile:**
+  - calculation mode (fastest, shortest, curvy);
+  - elevation mode (standard, or minimise ascent);
+  - road-type avoidances;
+  - feature avoidances (tolls, carpool, U-turns, ferries, seasonal closures, cable cars, climbing paths, roundabouts, narrow trails);
+  - avoidance areas drawn on the map.
+
+**MapCraft:**
+
+- **Built-in profiles**, all editable and duplicable: *Hiking*, *Mountain hiking*, *Alpine*, *Walking*, *Trail running*, *Cycling (touring)*.
+- **Settings per profile:**
+  - **Optimise:** time (Tobler with pace) or distance.
+  - **Elevation:** standard / minimise ascent.
+  - **Max trail difficulty:** an SAC scale grade from T1 to T6. Ways above the grade are excluded.
+  - **Avoid** (checkboxes):
+    - via ferrata/climbing;
+    - glaciers;
+    - cable cars and lifts as transport;
+    - ferries;
+    - faint or invisible trails (`trail_visibility`);
+    - roads with motor traffic, as a weight from "don't care" to "strongly avoid";
+    - private or no-access ways;
+    - seasonally closed ways.
+  - **Pace factor:** for time estimates.
+- **Avoid areas:** polygons drawn on the map and listed in the sidebar, each enabled or disabled per profile. They are exported with the library.
+- The routing graph is built from an OSM PBF extract for the region, in the background, and cached. The *Maps…* sheet shows which regions have a routing graph.
+
+**Accept:**
+
+- Lowering the max SAC grade never shortens a route; it can only lengthen it or make it unroutable.
+- Enabling an avoid area that a route crosses changes the route so it no longer enters the area, or reports that it can't.
+
+---
+
+## §8 Search
+
+**Reference** (`prefs-find.png`, `main-window.png`): a toolbar search field and a find window. They search:
+
+- points of interest by category;
+- addresses and intersections;
+- named trails;
+- the user's own data;
+- "near selected data".
+
+Results are limited to a radius from the screen centre (default 500 miles), can be filtered, and can be dropped into the route assistant.
+
+**MapCraft:**
+
+- **One search field (⌘F)** with sectioned results:
+  - **Your library:** names, comments, notes.
+  - **Places and POIs:** from the active base map and OSM data. These are offline: peaks, huts, springs, towns, passes, named trails.
+  - **Coordinates:** typed in any supported format jump straight to that position.
+- **Scope:** a selector for the visible area, near the selection, or within a radius. The radius uses the user's units.
+- **Results:** shown as a list and as pins on the map. Each result can be saved as a waypoint, used as a route start/end, or used as the "near" anchor for another search.
+
+**Accept:**
+
+- Coordinates in every supported format parse to the same position.
+- A library search finds an item by a word in its comment.
+- Search works with networking disabled.
+
+---
+
+## §9 Devices and transfer
+
+**Reference** (`prefs-transfer.png`, `menu-file.png`, `main-window.png`):
+
+- **Sidebar and toolbar:** devices are listed in the sidebar. The toolbar sends data to, and receives it from, a device. Eject is ⌘E.
+- **Per-device transfer options:**
+  - strip shaping points from routes, optionally also sending the original;
+  - match routes to the device's map;
+  - simplify tracks to at most N points (default 500).
+- **After transfer:** a "recently downloaded" list collects what came from a device.
+
+**MapCraft:**
+
+- **Detection:** a GPS mounted as USB storage (it has a `Garmin/` or `GPX/` folder layout) appears under *Devices*. Its GPX files show as read-only lists. Import copies them into the library, into *From device*.
+- **Send to device:** drag items onto the device, or use ⌘⇧E.
+  - Options are per device and are shown in the send sheet with a preview: points before and after simplification, and the route as a track if the device needs it.
+  - Writing goes to the device's GPX folder in one new file per send, named with the date and the first item's name. Existing files are never overwritten.
+- **Eject:** ⌘E, with a warning if a write is still running.
+- **MTP devices (later, M5+):** newer units (watches, bike computers, recent handhelds) appear over MTP rather than as a disk. macOS has no built-in MTP support. MapCraft will speak MTP itself over USB through a permissively licensed Rust USB crate. LGPL `libmtp` can't be used (CLAUDE.md licence rule). Until then the device section says MTP devices aren't supported yet.
+- **Course files:** sending a route or track as a FIT course is planned for devices that prefer courses to GPX.
+- **No proprietary device protocols** beyond MTP and USB mass storage.
+- **Testing:** any folder can be designated a stand-in device (`--device-folder DIR`), so transfer is testable without hardware.
+
+**Accept:**
+
+- A send to a temp folder set up like a device writes valid GPX 1.1 that re-imports to the same items.
+- Simplifying to N points never yields more than N points, and keeps the start and end points.
+
+---
+
+## §10 Settings
+
+**Reference** (`prefs-*.png`): seven tabs.
+
+- **General:** units, heading true/magnetic, position format, datum, factory reset.
+- **Display:** tooltips, 3D, icon size, labels, line widths, hide features.
+- **Routing:** per activity.
+- **Transfer:** per device.
+- **Find:** radius, third-party search.
+- **Controls:** scroll behaviour, hand-tool key, a modifier needed to drag data.
+- **Advanced:** disk cache size, library location, the via-point count used when converting a track to a route.
+
+**MapCraft:** a single settings window (⌘,), with sections in a sidebar:
+
+| Section | Contents |
+|---|---|
+| General | Units (metric / imperial / nautical, with per-quantity overrides); coordinate format (decimal degrees, deg-min, deg-min-sec, UTM, MGRS, plus national grids as added); datum (display only; data is stored in WGS84); heading (true/magnetic) |
+| Map & display | Icon size; label density; route/track line width; tooltip delay; hidden feature classes per base map |
+| Routing | Profiles (§7) |
+| Devices | Per-device transfer defaults (§9) |
+| Controls | Scroll behaviour; invert; temporary-pan key; "drag needs modifier" |
+| Storage | Library location (choose / new / default); backups; tile and graph cache size with a "clear" button; map folders to scan (default includes the reference app's map folder if present) |
+
+- Every setting takes effect immediately; there is no Apply button.
+- "Reset section to defaults" sits at the bottom of each section.
+- Developer-facing hardware warnings are not shown.
+
+**Accept:**
+
+- Changing units updates the status bar, inspector, profile axes and measure readout without a restart.
+- Every setting can be set from `mapcraft-cli settings set <key> <value>`.
+
+---
+
+## §11 Menus and keyboard
+
+**Reference** (`menu-file.png`, `menu-edit.png`, `menu-tools.png`, `menu-maps.png`): menus for file, edit, view, maps, tools and trip planner. Notable shortcuts include:
+
+| Shortcut | Command |
+|---|---|
+| ⇧⌘N | New list |
+| ⌥⌘N | New smart list |
+| ⌘O | Import |
+| ⌘S | Export collection |
+| ⇧⌘S | Export selection |
+| ⌘E | Eject |
+| ⌘L | New waypoint at coordinates |
+| ⌘J | Join tracks |
+| ⌘I | Get info |
+| ⇧⌘D | Duplicate |
+| ⌘⌫ | Delete from library |
+| ⌃H/Z/S/W/R/T/M | Tools |
+
+**MapCraft:**
+
+- The full menu bar is in [menus.md](menus.md).
+- **Kept shortcuts:** the ones above where they match macOS conventions. The exception is tools, which use single letters (§3).
+- **Command palette (⌘K):** fuzzy search over every engine command, showing its shortcut, so every action can be reached by keyboard.
+- **Focus order:** Tab and ⇧Tab move between regions: sidebar tree → items → map → profile → inspector.
+
+**Accept:**
+
+- Every menu item maps to one engine command id.
+- The palette lists every command.
+- No shortcut is bound twice.
+
+---
+
+## §12 Accessibility (new in MapCraft)
+
+- **Keyboard:** every control works without a mouse. Map items can be stepped through with Tab while the map has focus, and the selected item is announced.
+- **Screen readers:**
+  - Controls expose a role, a name starting with the visible label, and their state.
+  - The map exposes a summary: the centre coordinates, the zoom and the selected item.
+  - Changes away from focus are announced through a live region: import finished, route failed, device connected.
+- **Contrast:** text is 4.5:1 and controls 3:1. Track colours are distinguished by more than hue: there is a dash-pattern option.
+- **Appearance:** dark and light modes follow the system. The map can be dimmed in dark mode.
+
+---
+
+## §13 Import from the reference app (new in MapCraft)
+
+People leaving the reference app must be able to bring their whole library over without exporting list by list. The reference app had a similar migration for its own predecessors: it reports "data found" on launch.
+
+**Where the data is** (macOS), under `~/Library/Application Support/Garmin/`:
+
+- `BaseCamp/Database/<version>/`:
+  - `AllData.gdb`: waypoints, routes and track headers;
+  - `FolderData.gfi`: the list and folder tree;
+  - `TrackSegments/*`: track points;
+  - `Adventures/*.adb`, `GeocacheLogs/`, `Thumbnails/`;
+  - `.bak` copies of the first two files.
+- `BaseCamp/GeotaggedPhotos/`, `BaseCamp/JnxFiles/`.
+- `Custom Waypoint Symbols/`.
+- The reference app's own backup files, chosen by the user. These are accepted as an import source too, so a library can be brought over from a backup taken on another Mac.
+- `Maps/*.gmap`: offered as base maps (§3), not imported.
+
+The file formats are in [formats/legacy-library.md](formats/legacy-library.md).
+
+**Entry points:**
+
+1. **First launch:** if that folder exists, a dismissible banner says "A library from Garmin BaseCamp was found: N lists, N waypoints, N tracks, N routes. Import…". It appears once, and can be re-offered from File ▸ Import.
+2. **File ▸ Import ▸ From Garmin BaseCamp library…:** a sheet with the detected path, a *Choose…* button and the counts. It has two options: *Keep list structure* (on) and *Import geotagged photos* (on).
+3. **CLI:** `mapcraft-cli import-legacy [--path DIR] [--dry-run] [--json]`.
+
+**What comes over:**
+
+| Source | Becomes |
+|---|---|
+| Folder/list tree | Folders and lists under a new folder "Imported from BaseCamp (date)" |
+| Smart lists | Plain lists of their current members. The rule is noted in the list's description, because the rule language differs |
+| Unlisted data | The list "Unlisted (imported)" |
+| Waypoints | Waypoints, keeping name, comment, position, elevation, times and links. The symbol is mapped through `legacy_symbols` (reference symbol name → our symbol). Unknown symbols become a generic pin, and the original name is kept in a metadata field so it survives export |
+| Routes | Routes, keeping via and shaping points and the activity name. The activity is matched to a MapCraft profile, or the default |
+| Tracks | Tracks, with all segments and points from `TrackSegments/`, plus colour (nearest palette colour) and times |
+| Geotagged photos | Photo waypoints linked to copies of the images |
+| Custom symbols | Custom symbols |
+
+**Reported, not imported:**
+
+- adventures;
+- geocache logs;
+- raster imagery (`.jnx`);
+- device-specific trip data.
+
+The report names each one and says why.
+
+**Safety:**
+
+- **Read-only source:** the source files are copied to a temp folder before parsing, because the reference app may be running. The source folder is never modified.
+- **One step:** the whole import is a single undoable step.
+- **Re-running:** a second run skips items already imported, matched by the source record's identity. It reports "N new, N already imported".
+- **Partial failure:**
+  - Unparseable records are listed by name where readable, with the advice to export those items from the reference app as GPX.
+  - The rest of the import continues.
+  - The result is never reported as complete when it isn't.
+- **Corrupt main file:** if the main file is corrupt, the importer offers the `.bak` copy instead.
+
+**Accept:**
+
+- A dry run on a real library prints counts per type and the list tree.
+- On the user's library, the top-level lists match `main-window.png`: 26 entries under the root.
+- An imported track's distance and ascent fall within 1 % / 5 m of the figures the reference app showed. Example from `main-window-track-menu.png`: 13.6 km, 950 m ascent, 967 m descent.
+- Importing twice adds nothing the second time.
+- The source folder's file hashes are unchanged after import.
+- Tests on the user's real library are opt-in, enabled by `MAPCRAFT_LEGACY_LIBRARY=<path>`. CI uses only synthetic fixtures (see the format doc).
