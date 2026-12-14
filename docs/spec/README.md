@@ -40,6 +40,6 @@ All consulted read-only; nothing was copied into the repo.
 - **Screenshots** supplied by the user (`screens/`).
 - **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas (namespaces and element names only). We did not disassemble or decompile any executables or frameworks.
 - **The user's own library files** (`~/Library/Application Support/Garmin/BaseCamp/Database/4.8/`): file magics and headers observed with `xxd` for `formats/legacy-library.md`.
-- **The READMEs only** of two similar open-source Mac projects. Both are **GPL-3.0**, so their source code was not read and must not be:
+- **The READMEs** of two similar open-source Mac projects, both **GPL-3.0**. Their source code was not read for this spec. Since MapCraft is now GPL-3.0-or-later, it MAY be read and reused under CLAUDE.md rule 5:
   - `mattackerman808/swiftcamp` (Swift, touring-focused). Ideas taken: import from the reference app's backups; testable stand-in device folder; scripted UI actions for tests; find along route; MTP device support.
   - `jjdejong/HighCamp` (Swift, rides and hikes). Ideas taken: several `.img` maps shown at once; relief from the maps' own heights; steep sections marked on the map; bridges and tunnels levelled in profiles; explicit straight legs where routing fails; a list exported as one GPX; map pictures and printed reports; FIT courses.
