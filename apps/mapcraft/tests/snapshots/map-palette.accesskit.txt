@@ -52,5 +52,5 @@
     Button  tool.track   T
     Button  tool.waypoint   W
     Button  tool.zoom   Z
-    Button  map.toggle_overlay   Not implemented yet
+    Button  map.toggle_overlay
     Button  Close window
