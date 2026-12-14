@@ -1,0 +1,263 @@
+#![forbid(unsafe_code)]
+use std::{fs, path::Path, process::Command};
+
+#[test]
+fn rejects_bad_coordinates_without_creating_a_window() {
+    for pos in ["99,1", "1,181", "0,NaN", ""] {
+        let output = Command::new(env!("CARGO_BIN_EXE_mapcraft"))
+            .args(["--center", pos, "--tiles", "missing"])
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(!String::from_utf8_lossy(&output.stderr).contains("panicked"));
+    }
+}
+
+// Invented contours, paths and river. Only the tile addresses use real-world coordinates.
+fn generate(root: &Path) {
+    use eframe::egui::{Pos2, Rect, vec2};
+    let center = geo::Coord::new(44.39, 7.55).unwrap();
+    let camera = ui::Camera::new(center, 13.).unwrap();
+    for (tile, rect) in camera.visible(Rect::from_center_size(Pos2::ZERO, vec2(1280., 800.))) {
+        let dir = root.join(tile.z.to_string()).join(tile.x.to_string());
+        fs::create_dir_all(&dir).unwrap();
+        let image = image::RgbImage::from_fn(512, 512, |i, j| {
+            let x = (rect.left() + i as f32 * 0.5) * 0.01;
+            let y = (rect.top() + j as f32 * 0.5) * 0.01;
+            let river =
+                (y + 0.36 * x - 0.44 * (x * 1.6).sin() - 0.05 * (x * 5.).sin() - 0.18).abs();
+            let ridge = (1.45 * x + 0.42 * y).sin() * 0.32
+                + (1.6 * y - 0.31 * x).cos() * 0.26
+                + 0.12 * (x * 3.1 + y * 2.7).sin();
+            let z = river * 0.88 + ridge + 0.055 * (x * 6. - y * 2.).cos();
+            let woods = z + 0.085 * (x * 10. + y * 4.).sin() + 0.04 * (y * 19. - x * 5.).sin();
+            let mut rgb = if woods < 0.24 || woods > 2.65 {
+                [243, 239, 216]
+            } else if woods < 1.6 {
+                [191, 218, 176]
+            } else {
+                [221, 229, 199]
+            };
+            if (z * 8.).rem_euclid(1.) < 0.105 && river > 0.1 {
+                rgb = if (z * 8.).floor().rem_euclid(5.) < 1. {
+                    [174, 150, 116]
+                } else {
+                    [198, 185, 152]
+                }
+            }
+            if river < 0.032 {
+                rgb = [99, 178, 205]
+            }
+            let trail = (x - 0.7 * y - 0.3 * (3. * y).sin() - 0.09 * (11. * y).cos() - 1.6).abs();
+            if trail < 0.016 && (y * 13.).rem_euclid(1.) < 0.65 {
+                rgb = [166, 88, 49]
+            }
+            let road = (y + 0.36 * x - 0.37 * (x * 1.6).sin() + 0.11).abs();
+            if road < 0.043 {
+                rgb = [183, 156, 111]
+            }
+            if road < 0.032 {
+                rgb = [255, 251, 242]
+            }
+            image::Rgb(rgb)
+        });
+        image::imageops::resize(&image, 256, 256, image::imageops::FilterType::Triangle)
+            .save(dir.join(format!("{}.png", tile.y)))
+            .unwrap();
+    }
+}
+
+#[test]
+fn offline_snapshot() {
+    let Some(dir) = std::env::var_os("MAPCRAFT_SNAPSHOT_DIR") else {
+        eprintln!("Skipping GPU readback because MAPCRAFT_SNAPSHOT_DIR is unset");
+        return;
+    };
+    let root = std::env::temp_dir().join(format!("mapcraft-xyz-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    generate(&root);
+    let db = root.join("demo.mapcraft");
+    synthetic_library(&db);
+    let dir = Path::new(&dir);
+    fs::create_dir_all(dir).unwrap();
+    for mode in ["light", "dark"] {
+        let path = dir.join(format!("map-{mode}.png"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft"));
+        cmd.arg("--library")
+            .arg(&db)
+            .arg("--tiles")
+            .arg(&root)
+            .args(["--center", "44.39,7.55", "--zoom", "13", "--snapshot"])
+            .arg(&path)
+            .env("MAPCRAFT_TILE_ATTRIBUTION", "MapCraft · Synthetic terrain");
+        if mode == "dark" {
+            cmd.arg("--dark");
+        }
+        let result = cmd.output().unwrap();
+        assert!(
+            result.status.success(),
+            "{:?}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        for label in [
+            "Zoom in",
+            "North valley",
+            "Weekend walks",
+            "Ridge traverse",
+            "Valley walk",
+            "Birch spring",
+            "Upper saddle",
+            "Zoom out",
+            "Reset north up",
+            "Synthetic terrain",
+            "Centre",
+            "Toggle inspector",
+            "Toggle sidebar",
+            "Toggle elevation profile",
+        ] {
+            assert!(tree.contains(label), "{tree}");
+        }
+        let img = image::open(path).unwrap().to_rgb8();
+        assert!(img.pixels().any(|p| p.0 == [99, 178, 205]));
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+#[path = "../../src/storage.rs"]
+mod storage;
+
+fn synthetic_library(path: &Path) {
+    use library::{Geometry, Item, Library, RoutePoint, Segment};
+    let mut engine =
+        engine::Engine::new(Library::open(path).unwrap(), Box::new(engine::SystemClock)).unwrap();
+    let at = |x, y| {
+        ui::Camera::new(geo::Coord::new(44.39, 7.55).unwrap(), 13.)
+            .unwrap()
+            .at(eframe::egui::vec2(x, y))
+    };
+    let route = vec![
+        at(-206., 102.),
+        at(-143., 83.),
+        at(-123., 48.),
+        at(-69., 44.),
+        at(-46., 12.),
+        at(23., -2.),
+        at(6., -24.),
+        at(66., -48.),
+        at(48., -77.),
+        at(113., -92.),
+        at(153., -146.),
+    ];
+    let track = vec![
+        at(-193., -148.),
+        at(-156., -103.),
+        at(-118., -99.),
+        at(-109., -71.),
+        at(-95., -30.),
+        at(-35., -39.),
+        at(8., 13.),
+        at(52., 105.),
+        at(112., 116.),
+        at(153., 171.),
+    ];
+    let when = 1_750_000_000_000;
+    let items = vec![
+        Item::new(
+            "Birch spring",
+            Geometry::Waypoint {
+                at: at(66., -48.),
+                elevation: None,
+            },
+            when,
+        ),
+        Item::new(
+            "Upper saddle",
+            Geometry::Waypoint {
+                at: at(-143., 83.),
+                elevation: None,
+            },
+            when,
+        ),
+        Item::new(
+            "Ridge traverse",
+            Geometry::Route {
+                points: route
+                    .iter()
+                    .map(|&at| RoutePoint { at, shaping: false })
+                    .collect(),
+                path: route,
+            },
+            when,
+        ),
+        Item::new(
+            "Valley walk",
+            Geometry::Track {
+                segments: vec![Segment {
+                    elevation: track
+                        .iter()
+                        .enumerate()
+                        .map(|(i, _)| Some(i as f64 * 17.))
+                        .collect(),
+                    points: track,
+                    times: vec![],
+                }],
+            },
+            when,
+        ),
+    ];
+    engine
+        .run(
+            "library.new_folder",
+            serde_json::json!({"name":"Weekend walks"}),
+        )
+        .unwrap();
+    let folder = engine.library().folders().unwrap().remove(0);
+    engine
+        .run(
+            "library.new_list",
+            serde_json::json!({"name":"North valley","folder":folder.id}),
+        )
+        .unwrap();
+    let list = engine.library().lists().unwrap().remove(0);
+    engine
+        .execute(Box::new(engine::PutItems {
+            items,
+            list: Some(list.id),
+            provenance: vec![],
+        }))
+        .unwrap();
+}
+
+#[test]
+fn recovery_skips_bad_and_unrelated_backups_and_preserves_original() {
+    let root = std::env::temp_dir().join(format!("mc-recovery-{}", std::process::id()));
+    let backups = root.join("Backups");
+    fs::create_dir_all(&backups).unwrap();
+    let db = root.join("walks.mapcraft");
+    synthetic_library(&db);
+    let (engine, notice) = storage::open(Some(&db), false).unwrap();
+    assert!(notice.is_none());
+    let original = engine.library().summaries(library::View::All).unwrap();
+    drop(engine);
+    fs::write(&db, b"broken library").unwrap();
+    fs::write(
+        backups.join("walks-99990101-000000.mapcraft"),
+        b"broken backup",
+    )
+    .unwrap();
+    drop(library::Library::open(&backups.join("other-99990101-000000.mapcraft")).unwrap());
+    let (engine, notice) = storage::open(Some(&db), false).unwrap();
+    assert!(notice.unwrap().contains("Recovered"));
+    assert_eq!(fs::read(&db).unwrap(), b"broken library");
+    let restored = engine.library().summaries(library::View::All).unwrap();
+    assert!(!restored.is_empty());
+    assert!(
+        original
+            .iter()
+            .all(|r| restored.iter().any(|s| s.id == r.id))
+    );
+    drop(engine);
+    fs::remove_dir_all(root).unwrap();
+}

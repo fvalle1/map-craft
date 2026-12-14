@@ -1,0 +1,41 @@
+  Button  Collapse Collections
+  Button  Library
+  Button  Recently imported · 7 days
+  Button  Unlisted
+  Button  Trash
+  Button  ▾  Weekend walks
+  Button  North valley
+  Button  + List
+  Button  + Folder
+  Button  Collapse Items
+  Button  Sort by name
+  Button  Sort by type
+  Button  Sort by date
+  Button  Sort by distance
+  Button  Sort by ascent
+  ListBoxOption  Birch spring · waypoint · 15 Jun 2025
+  ListBoxOption  Upper saddle · waypoint · 15 Jun 2025
+  ListBoxOption  Ridge traverse · route · 7.25 km · 15 Jun 2025
+  ListBoxOption  Valley walk · track · 7.22 km · +153 m · 15 Jun 2025
+  Image  Map, Local tiles. Centre 44.39000, 7.55000. Zoom 13.0. North at 0 degrees. 0 items selected.
+  Button  Reset north up
+  Button  Zoom in
+  Button  Zoom out
+  Label  1 km. MapCraft · Synthetic terrain
+  Button  Collapse Elevation profile
+  Label  No elevation data
+  Button  Collapse Inspector
+  Label  Nothing selected
+  Button  Select (V)
+  Button  Pan (H)
+  Button  Zoom box (Z)
+  Button  Waypoint (W)
+  Button  Route (R)
+  Button  Track (T)
+  Button  Measure (M)
+  Button  Data layers
+  Button  Reverse scroll direction
+  Button  Toggle inspector
+  Button  Toggle elevation profile
+  Button  Toggle sidebar
+  Status  Centre   44.39000°,  7.55000°. Offline     ·     Zoom 13.0

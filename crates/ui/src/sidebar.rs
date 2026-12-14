@@ -1,0 +1,417 @@
+use crate::{Desktop, Theme, browser::Sort, node, pane};
+use chrono::{DateTime, Days, Utc};
+use eframe::egui::{self, Key, Rect, Ui, UiBuilder, accesskit::Role, vec2};
+use library::{FolderId, ItemId, Kind, View};
+use serde_json::json;
+use std::collections::HashSet;
+
+pub(super) enum Edit {
+    Rename(ItemId),
+    Folder(Option<FolderId>),
+    List(Option<FolderId>),
+}
+impl Edit {
+    fn title(&self) -> &'static str {
+        match self {
+            Self::Rename(_) => "Rename item",
+            Self::Folder(_) => "New folder",
+            Self::List(_) => "New list",
+        }
+    }
+}
+
+fn content(ui: &mut Ui, area: Rect, t: &Theme, id: &str) -> Ui {
+    let mut bounds = area.shrink(5.);
+    bounds.min.y += t.control;
+    let mut child = ui.new_child(UiBuilder::new().id_salt(id).max_rect(bounds));
+    child.set_clip_rect(bounds);
+    child.spacing_mut().item_spacing = vec2(4., 3.);
+    child.visuals_mut().selection.bg_fill = t.tint;
+    child.visuals_mut().selection.stroke = egui::Stroke::new(t.icon, t.accent);
+    child.style_mut().override_font_id = Some(t.body.clone());
+    child.visuals_mut().override_text_color = Some(t.text);
+    child
+}
+
+fn tree_button(
+    ui: &mut Ui,
+    t: &Theme,
+    label: &str,
+    depth: usize,
+    selected: bool,
+) -> egui::Response {
+    let (area, r) = ui.allocate_exact_size(vec2(ui.available_width(), 27.), egui::Sense::click());
+    r.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label)
+    });
+    let paint = ui.painter_at(area);
+    if selected || r.hovered() {
+        paint.rect_filled(area, t.corner, if selected { t.tint } else { t.canvas });
+    }
+    if selected {
+        paint.vline(
+            area.left() + 2.,
+            area.shrink(4.).y_range(),
+            egui::Stroke::new(t.path_width, t.accent),
+        );
+    }
+    if r.has_focus() {
+        paint.rect_stroke(
+            area,
+            t.corner,
+            egui::Stroke::new(t.bold, t.accent),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let pos = area.left_center() + vec2(t.gap * (1. + depth.min(6) as f32), 0.);
+    paint.text(
+        pos,
+        egui::Align2::LEFT_CENTER,
+        label,
+        t.body.clone(),
+        if selected { t.accent } else { t.text },
+    );
+    node(ui, r.id, Role::Button, label);
+    ui.ctx()
+        .accesskit_node_builder(r.id, |n| n.set_selected(selected));
+    r.on_hover_text(label)
+}
+
+impl Desktop {
+    pub(super) fn sidebar(&mut self, ui: &mut Ui, t: &Theme, tree: Rect, items: Rect) {
+        pane(ui, t, tree, "Collections", "", &mut self.layout.collections);
+        if self.layout.collections && tree.height() > t.control {
+            let mut child = content(ui, tree, t, "tree");
+            egui::ScrollArea::vertical().show(&mut child, |ui| self.collections(ui, t));
+        }
+        pane(ui, t, items, "Items", "", &mut self.layout.items);
+        if self.layout.items && items.height() > t.control {
+            let mut child = content(ui, items, t, "items");
+            self.items(&mut child, t);
+        }
+    }
+
+    fn collections(&mut self, ui: &mut Ui, t: &Theme) {
+        let mut next = None;
+        let mut edit = None;
+        let mut add = None;
+        let since = Utc::now()
+            .checked_sub_days(Days::new(7))
+            .map_or(0, |d| d.timestamp_millis());
+        let mut row = |ui: &mut Ui, label: &str, view: View, depth: usize, plain: bool| {
+            let selected = self.browser.view == view
+                || matches!(
+                    (view, self.browser.view),
+                    (View::ImportedSince(_), View::ImportedSince(_))
+                );
+            let response = tree_button(ui, t, label, depth, selected);
+            if response.clicked() {
+                next = Some(view);
+            }
+            if plain
+                && let View::List(list) = view
+                && let Some(ids) = response.dnd_release_payload::<Vec<ItemId>>()
+            {
+                add = Some((list, ids));
+            }
+        };
+        row(ui, "Library", View::All, 0, false);
+        row(
+            ui,
+            "Recently imported · 7 days",
+            View::ImportedSince(since),
+            1,
+            false,
+        );
+        row(ui, "Unlisted", View::Unlisted, 1, false);
+        row(ui, "Trash", View::Trash, 1, false);
+        ui.separator();
+        let mut stack = vec![(None, 0_usize)];
+        let mut seen = HashSet::new();
+        while let Some((parent, depth)) = stack.pop() {
+            if let Some(id) = parent {
+                if !seen.insert(id) {
+                    continue;
+                }
+                let Some(folder) = self.browser.folders.iter().find(|f| f.id == id) else {
+                    continue;
+                };
+                let open = !self.browser.collapsed.contains(&id);
+                let name = format!("{}  {}", if open { "▾" } else { "▸" }, folder.name);
+                let response = tree_button(ui, t, &name, depth.saturating_sub(1), false);
+                ui.ctx()
+                    .accesskit_node_builder(response.id, |n| n.set_expanded(open));
+                response.context_menu(|ui| {
+                    if ui.button("New list here").clicked() {
+                        edit = Some(Edit::List(parent));
+                        ui.close();
+                    }
+                    if ui.button("New subfolder").clicked() {
+                        edit = Some(Edit::Folder(parent));
+                        ui.close();
+                    }
+                });
+                if response.clicked() {
+                    if open {
+                        self.browser.collapsed.insert(id);
+                    } else {
+                        self.browser.collapsed.remove(&id);
+                    }
+                }
+                if self.browser.collapsed.contains(&id) {
+                    continue;
+                }
+            }
+            for list in self.browser.lists.iter().filter(|l| l.folder == parent) {
+                let label = if list.rule.is_some() {
+                    format!("Smart · {}", list.name)
+                } else {
+                    list.name.clone()
+                };
+                row(ui, &label, View::List(list.id), depth, list.rule.is_none());
+            }
+            stack.extend(
+                self.browser
+                    .folders
+                    .iter()
+                    .rev()
+                    .filter(|f| f.parent == parent)
+                    .map(|f| (Some(f.id), depth + 1)),
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("+ List").clicked() {
+                edit = Some(Edit::List(None));
+            }
+            if ui.button("+ Folder").clicked() {
+                edit = Some(Edit::Folder(None));
+            }
+        });
+        if let Some(edit) = edit {
+            self.edit = Some((edit, String::new()));
+        }
+        if let Some(view) = next
+            && let Err(e) = self.open_view(view)
+        {
+            self.notify(e.to_string());
+        }
+        if let Some((list, ids)) = add {
+            self.run(
+                "library.add_to_list",
+                json!({"list":list,"items":ids.as_ref()}),
+            );
+        }
+    }
+
+    fn items(&mut self, ui: &mut Ui, t: &Theme) {
+        ui.horizontal_wrapped(|ui| {
+            for (sort, label, name) in [
+                (Sort::Name, "Name", "Sort by name"),
+                (Sort::Kind, "Type", "Sort by type"),
+                (Sort::Date, "Date", "Sort by date"),
+                (Sort::Distance, "km", "Sort by distance"),
+                (Sort::Ascent, "↑", "Sort by ascent"),
+            ] {
+                let active = self.browser.sort == sort;
+                let r = ui.selectable_label(active, label).on_hover_text(name);
+                node(ui, r.id, Role::Button, name);
+                if r.clicked() {
+                    self.browser.descending = active && !self.browser.descending;
+                    self.browser.sort = sort;
+                    self.browser.order();
+                }
+            }
+        });
+        let mut selection = None;
+        let mut focus = None;
+        let mut rename = None;
+        let mut remove = None;
+        let count = self.browser.rows.len();
+        if count == 0 {
+            ui.label("No items");
+        }
+        let height = t.control + 10.;
+        let mut scroll = egui::ScrollArea::vertical();
+        if let Some(id) = self.browser.reveal.take()
+            && let Some(i) = self.browser.rows.iter().position(|r| r.item.id == id)
+        {
+            scroll =
+                scroll.vertical_scroll_offset((height + ui.spacing().item_spacing.y) * i as f32);
+        }
+        scroll.show_rows(ui, height, count, |ui, range| {
+            for row in self.browser.rows.get(range).into_iter().flatten() {
+                let id = row.item.id;
+                let selected = self.engine.view.selection.contains(&id);
+                let icon = match row.item.kind() {
+                    Kind::Waypoint => "●",
+                    Kind::Route => "◇",
+                    Kind::Track => "∿",
+                };
+                let date = DateTime::<Utc>::from_timestamp_millis(row.item.created_at)
+                    .map(|d| d.format("%d %b %Y").to_string())
+                    .unwrap_or_default();
+                let mut detail = date.clone();
+                if let Some(d) = row.distance {
+                    detail.push_str(&format!("   {:.1} km", d / 1000.));
+                }
+                if let Some(a) = row.ascent {
+                    detail.push_str(&format!("   +{a:.0} m"));
+                }
+                let (rect, r) = ui.allocate_exact_size(
+                    vec2(ui.available_width(), height),
+                    egui::Sense::click_and_drag(),
+                );
+                let label = format!("{} · {date}", row.details());
+                r.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::WidgetType::SelectableLabel,
+                        true,
+                        selected,
+                        &label,
+                    )
+                });
+                node(ui, r.id, Role::ListBoxOption, &label);
+                ui.ctx()
+                    .accesskit_node_builder(r.id, |n| n.set_selected(selected));
+                let paint = ui.painter_at(rect);
+                if selected || r.hovered() {
+                    paint.rect_filled(rect, t.corner, if selected { t.tint } else { t.canvas });
+                }
+                if selected {
+                    paint.vline(
+                        rect.left() + 2.,
+                        rect.shrink(4.).y_range(),
+                        egui::Stroke::new(t.path_width, t.accent),
+                    );
+                }
+                if r.has_focus() {
+                    paint.rect_stroke(
+                        rect,
+                        t.corner,
+                        egui::Stroke::new(t.bold, t.accent),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                paint.text(
+                    rect.left_center() + vec2(t.gap, 0.),
+                    egui::Align2::CENTER_CENTER,
+                    icon,
+                    t.title.clone(),
+                    t.accent,
+                );
+                paint.text(
+                    rect.min + vec2(27., 4.),
+                    egui::Align2::LEFT_TOP,
+                    &row.item.name,
+                    t.body.clone(),
+                    t.text,
+                );
+                paint.text(
+                    rect.min + vec2(27., 24.),
+                    egui::Align2::LEFT_TOP,
+                    &detail,
+                    t.small.clone(),
+                    t.muted,
+                );
+                if r.clicked() {
+                    r.request_focus();
+                    selection = Some(id);
+                    if r.double_clicked() {
+                        focus = row.item.geometry.bounds();
+                    }
+                }
+                if r.has_focus() || r.clicked() {
+                    self.browser.focused_row = Some(r.id);
+                }
+                if self.browser.view != View::Trash {
+                    r.dnd_set_drag_payload(if selected {
+                        self.engine.view.selection.clone()
+                    } else {
+                        vec![id]
+                    });
+                    r.context_menu(|ui| {
+                        if ui.button("Rename").clicked() {
+                            rename = Some((Edit::Rename(id), row.item.name.clone()));
+                            ui.close();
+                        }
+                        if self.browser.plain().is_some() && ui.button("Remove from list").clicked()
+                        {
+                            remove = Some(false);
+                            ui.close();
+                        }
+                        if ui.button("Move to Trash").clicked() {
+                            remove = Some(true);
+                            ui.close();
+                        }
+                        if remove.is_some() && !selected {
+                            selection = Some(id);
+                        }
+                    });
+                }
+                r.on_hover_text(label);
+            }
+        });
+        if let Some(id) = selection {
+            let m = ui.input(|s| s.modifiers);
+            self.select(id, m.command, m.shift);
+        }
+        if let Some(bounds) = focus {
+            self.camera.pan(
+                -self.camera.offset(bounds.min()) * 0.5 - self.camera.offset(bounds.max()) * 0.5,
+            );
+        }
+        if rename.is_some() {
+            self.edit = rename;
+        }
+        if let Some(whole) = remove {
+            self.delete_selection(whole);
+        }
+    }
+
+    pub(super) fn dialogs(&mut self, ctx: &egui::Context) {
+        if let Some((edit, mut name)) = self.edit.take() {
+            let mut ok = false;
+            let mut cancel = false;
+            egui::Modal::new(egui::Id::new("edit-name")).show(ctx, |ui| {
+                ui.heading(edit.title());
+                let r = ui.text_edit_singleline(&mut name);
+                node(ui, r.id, Role::TextInput, "Name");
+                if !r.has_focus() && !r.lost_focus() && !ctx.input(|i| i.key_pressed(Key::Tab)) {
+                    r.request_focus();
+                }
+                ok = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                ui.horizontal(|ui| {
+                    ok |= ui.button("Save").clicked();
+                    cancel =
+                        ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape));
+                });
+            });
+            if ok {
+                match edit {
+                    Edit::Rename(item) => self.run("item.rename", json!({"item":item,"name":name})),
+                    Edit::List(folder) => {
+                        self.run("library.new_list", json!({"folder":folder,"name":name}))
+                    }
+                    Edit::Folder(parent) => {
+                        self.run("library.new_folder", json!({"parent":parent,"name":name}))
+                    }
+                }
+            } else if !cancel {
+                self.edit = Some((edit, name));
+            }
+        }
+        if self.layers {
+            let overlay = &mut self.browser.overlay;
+            egui::Window::new("Data layers")
+                .open(&mut self.layers)
+                .resizable(false)
+                .collapsible(false)
+                .show(ctx, |ui| {
+                    ui.checkbox(&mut overlay.waypoints, "Waypoints");
+                    ui.checkbox(&mut overlay.routes, "Routes");
+                    ui.checkbox(&mut overlay.tracks, "Tracks");
+                    ui.checkbox(&mut overlay.labels, "Labels");
+                });
+        }
+    }
+}

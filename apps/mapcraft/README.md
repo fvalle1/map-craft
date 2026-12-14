@@ -1,0 +1,73 @@
+# Desktop map and library
+
+Run `cargo run -p mapcraft -- --library ./walks.mapcraft` to open or create
+a library. Without that flag the native window uses
+`~/Library/Application Support/MapCraft/library.mapcraft` on macOS and the
+platform data directory elsewhere. Camera and panel visibility follow the
+library. An existing library gets a timestamped backup on launch. The newest
+five are kept in the adjacent `Backups` directory. If the file fails its
+integrity check, the app opens a separate recovery copy of the newest usable
+backup and displays its filename. Open that copy with `--library` next time.
+A newer schema is refused.
+
+Select a collection to see its items on the map. The tree includes folders,
+plain lists, existing smart lists, recent imports, Unlisted and Trash. The
+items pane sorts by name, type, date, distance and ascent. A route without
+a calculated path shows only its control points. The elevation panel and
+detailed inspector are future work.
+
+## Controls
+
+| Action | Input |
+| --- | --- |
+| Pan | Drag, arrow keys with the map focused, or hold Space while dragging |
+| Select, pan or zoom box | V, H or Z |
+| Add a waypoint | W, then click |
+| Draw a track or place unrouted route points | T or R, then click points and press Enter or Finish |
+| Measure distance and bearing | M, then click points |
+| Cancel drawing and return to Select | Escape |
+| Select multiple items | Shift for a range or Command to toggle |
+| Jump to an item | Type its name while an item row has focus |
+| Centre the map on an item | Double-click its row |
+| Rename | F2 or the row context menu |
+| Add items to another plain list | Drag the items to the list |
+| Remove from the active plain list | Delete |
+| Move to Trash | Command-Delete, or Delete outside a plain list |
+| Undo or redo | Command-Z or Command-Shift-Z |
+| Zoom at the pointer | Pinch, scroll, double-click or Option-double-click |
+| Zoom at the centre | + or − |
+| Reverse scroll direction | ⇅ in the toolbar |
+| Turn the map and return to north | [ or ], then N or the compass button |
+| Toggle sidebar, inspector and elevation | Command-Option-S, I or P respectively |
+| Step through controls and activate | Tab, Shift-Tab and Enter |
+
+## Map sources and storage
+
+Switch between OpenStreetMap and OpenTopoMap with the source button. Requests
+are limited to the viewport. The disk cache defaults to 256 MiB. Use
+`--cache-mib` to change the limit. The layout and cache use the user config
+and cache directories, respecting `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`.
+
+For a custom HTTPS source set `MAPCRAFT_TILE_URL` to a template containing
+`{z}`, `{x}` and `{y}`, and set `MAPCRAFT_TILE_ATTRIBUTION` to the required
+credit. For offline use pass `--tiles` with a directory containing
+`z/x/y.png` or JPEG files. Local mode never falls back to web sources.
+Set the attribution variable for local tiles that require credit.
+
+## Headless review
+
+```sh
+cargo run -p mapcraft -- --tiles ./xyz --center 44.39,7.55 --zoom 13 --snapshot out.png
+```
+
+The command creates a PNG and an adjacent `out.accesskit.txt`. It waits for the
+visible tiles and exits unsuccessfully if the map has no coverage. It uses
+an in-memory library unless you supply an existing `--library` path. It accepts `--dark`. It needs
+a wgpu adapter, which may be a software renderer. No display server is required.
+
+To reproduce both snapshots and reports with original synthetic data, run
+the following from the workspace root.
+
+```sh
+MAPCRAFT_SNAPSHOT_DIR="$PWD/apps/mapcraft/tests/snapshots" cargo test -p mapcraft --test it offline_snapshot
+```
