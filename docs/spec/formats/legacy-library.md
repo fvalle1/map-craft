@@ -66,7 +66,9 @@ A reader MUST skip record types it doesn't know by using `length`. It MUST stop 
 | latitude, longitude | `i32` LE each, semicircles: degrees = v × 180 / 2³¹ | ✅ |
 | comment | NUL-terminated UTF-8. It can contain `\n` | ✅ |
 | … | flags, symbol, display mode, elevation, depth, address strings | to do |
-| creation time, modification time | `u32` LE Unix seconds (UTC), each preceded by a `01` "present" byte | ✅ (step 1: both equal the creation moment) |
+| two timestamps | `u32` LE Unix seconds (UTC), each preceded by a `01` "present" byte | ✅ encoding. In step 1 both equal the creation moment, and **a rename (step 2) changes neither**. So the second one is not a "last edited" time; it may be a display or "last used" time, still to find out |
+
+**Step 2 (rename) ✅:** only the name bytes and the record length changed. The length grew by exactly the added characters. Every other byte, times included, is identical. A rename doesn't rewrite the record's identity, because the record has no id field.
 
 **Step 1 check:** a waypoint "test waypoint" at N44° 23.372′ E7° 32.869′, as shown in the reference app. It decodes to 44.389538, 7.547812: exact to the displayed 0.001′. Its comment was filled automatically with the nearest address. Its times decode to the moment it was created (2026-12-14 21:04:51 UTC).
 
@@ -91,16 +93,24 @@ The common header is followed by the same record chain as `AllData.gdb` (`u32` l
   - child counts or ids (`01 00 00 00`, …);
   - a `u32` Unix time (2026-12-14 21:04:12 UTC, when the library was created).
 - **Record `I` (list):**
+  - payload length 35;
   - name `"Unlisted Data\0"`;
-  - then a reference to the waypoint by **type letter `W` and name** (`"test waypoint"`), not by a numeric id.
+  - `i32` −1;
+  - counts and flags (still to decode).
+- **Item references ✅:** separate records follow their list, with the same chain layout. A reference record has type `W` (the item type) and this payload:
+  - `u32` 0;
+  - the item name, NUL-terminated;
+  - `u32` 0.
 
-  So items are probably matched by (type, name), which matches the app's requirement that names be unique per type.
+  Items are referenced **by (type, name)**, not by an id. The rename in step 2 rewrote the reference's name and length to match. The gfi file has **no** `EndOfFile` record: the chain simply ends at the end of the file.
 
-To determine from steps 2–4: how a rename updates the reference; list records; nesting; smart-list rules.
+**Importer consequence:** list membership has to be resolved by joining on (type, name) against `AllData.gdb`. If two items of a type share a name, the importer reports the clash and doesn't guess.
+
+To determine from steps 3–4: track references; list records with items; nesting; smart-list rules.
 
 ## Method (how to extend this doc)
 
-Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**.
+Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**.
 
 1. **Use the free before/after pair:** `AllData.gdb` and `.bak` are the same size in the current library and differ in a few bytes. `cmp -l` shows which fields change on an ordinary save.
 2. **Differential observation**, which the user does in the reference app on a throwaway library (Settings ▸ Library ▸ New Library):
