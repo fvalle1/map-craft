@@ -205,6 +205,7 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
                     points: r
                         .points
                         .iter()
+                        // Decided with the user: every imported route point is a via point.
                         .map(|p| RoutePoint {
                             at: p.at,
                             shaping: false,

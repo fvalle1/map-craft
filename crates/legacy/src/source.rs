@@ -368,8 +368,7 @@ pub fn read_database(dir: &Path) -> Result<LegacyData, Error> {
     later(
         !all.routes.is_empty(),
         "route details",
-        "all route points come over as via points; shaping points and the activity are not \
-         imported yet, and turn instructions are not imported",
+        "the route's activity is not imported yet, and turn instructions are not imported",
     );
     later(
         has_tracks,
