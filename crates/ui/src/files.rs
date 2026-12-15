@@ -177,6 +177,8 @@ impl Desktop {
                     }
                     ui.separator();
                     self.library_file_menu(ui);
+                    ui.separator();
+                    self.find_file_menu(ui);
                 })
                 .response;
             node(ui, response.id, Role::Button, "File");

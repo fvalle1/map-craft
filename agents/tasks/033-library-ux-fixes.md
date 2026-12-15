@@ -1,5 +1,5 @@
 # 033 Split on the map, system file dialogs, folders and lists (rename, delete, drag feel)
-Status: review
+Status: done
 Owner: Sol (Codex)
 Branch: task/033-library-ux-fixes
 Depends on: 011, 014, 022, 025 (done)
