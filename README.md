@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#try-mapcraft">Try MapCraft</a> ·
-  <a href="docs/wiki/Home.md">Wiki</a> ·
+  <a href="https://github.com/fvalle1/map-craft/wiki">Wiki</a> ·
   <a href="apps/mapcraft/README.md">Desktop guide</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
@@ -47,6 +47,10 @@ MapCraft works fully offline, on the Garmin maps you already have, and is free a
 Unzip the download, open the DMG and drag **MapCraft** to **Applications**. This preview has no Developer ID signature or Apple notarization, so macOS may block it.
 
 Find [installed maps](apps/mapcraft/README.md#offline-vector-maps) in **Layers**, or try **File → Plan route… → Direct** with two stops.
+
+## ☕ Buy me a coffee
+
+If MapCraft helped you plan a trip, [buy me a coffee on PayPal](https://paypal.me/FilippoValle). Thanks for supporting MapCraft!
 
 ---
 

@@ -16,4 +16,8 @@ Open a local map and choose which paths MapCraft follows on foot or by bike.
 <img src="../../assets/icons/symbols/end.svg" width="22" alt=""> **[Check the climb and send a GPX](Tracks-and-GPS.md)**<br>
 Read the elevation profile, save a section and take it with you on a GPS.
 
+## ☕ Buy me a coffee
+
+If MapCraft helped you plan a trip, [buy me a coffee on PayPal](https://paypal.me/FilippoValle). Thanks for supporting MapCraft!
+
 [Desktop controls](../../apps/mapcraft/README.md#controls) · [Roadmap](../../ROADMAP.md) · [Build & contribute](../../contributing.md) · [Artwork credits](../../assets/ATTRIBUTION.md)
