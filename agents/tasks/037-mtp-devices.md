@@ -6,6 +6,8 @@ Depends on: 028 (devices over USB storage, done)
 Owns: a new MTP module or crate under `crates/` (L1, no egui), device listing and transfer in `crates/engine/src/devices.rs`, the device section and send sheet in `crates/ui`, `mapcraft-cli device` commands
 
 ## Goal
+Note (2026-12-15): the user's current handheld is a disk-mode unit, so it does not need MTP. That is why this task comes after 038.
+
 Recent Garmin handhelds, watches and bike computers connect over MTP, not as a disk, and macOS has no MTP support of its own. MapCraft talks MTP itself, so those units appear under *Devices* and work exactly like USB-storage units: list, receive, send (`docs/spec/ux.md` §9 "MTP devices"). User request, 2026-12-15.
 
 ## Library
@@ -24,7 +26,8 @@ OpenMTP (MIT) may be studied for behaviour only (how it handles macOS taking the
 ## Acceptance
 - Unit tests against a fake MTP transport (in-memory object tree): send writes one new file, a name clash adds a suffix and never overwrites, cancel leaves no file, receive imports what was sent.
 - A hostile-input sweep over object listings and file data from the fake transport: no panic.
-- Opt-in test with `MAPCRAFT_TEST_MTP=1` and a real unit plugged in: list storages, receive, send a one-point GPX to a test file name, read it back, delete only that test file. Report the device model in the PR.
+- **Real devices:** tests and agents never write to a real device. An opt-in test with `MAPCRAFT_TEST_MTP=1` may only **list** storages and **read** files. It must not call any write, rename or delete.
+- **Write safety:** writes follow the same rules as task 038 "Device safety": only the paths the unit's `GarminDevice.xml` declares, a confirmation first, and never touching files MapCraft did not write.
 - Unsupported features are labelled: if a unit lists no usable storage, the GUI says so; it never pretends to succeed.
 
 ## Out of scope
