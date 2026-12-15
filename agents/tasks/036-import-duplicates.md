@@ -1,5 +1,5 @@
 # 036 Ask what to do with items already imported
-Status: claimed
+Status: review
 Owner: Codex
 Branch: task/036-import-duplicates
 Depends on: 014, 015, 022, 028 (done)
