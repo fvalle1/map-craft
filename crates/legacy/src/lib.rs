@@ -18,6 +18,7 @@
 
 mod bytes;
 mod container;
+mod fields;
 pub mod gdb;
 pub mod gfi;
 mod import;

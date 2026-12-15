@@ -126,6 +126,15 @@ pub type Stop<'a> = (&'a str, u32, Vec<(f64, f64)>);
 /// `stops`: route points with the path from each one to the next; the last has none.
 /// `steps` are extra instruction steps placed after the first route point.
 pub fn route(name: &str, stops: &[Stop<'_>], steps: &[Vec<(f64, f64)>]) -> Vec<u8> {
+    route_with(name, stops, steps, &[0; 16])
+}
+
+pub fn route_with(
+    name: &str,
+    stops: &[Stop<'_>],
+    steps: &[Vec<(f64, f64)>],
+    tail: &[u8],
+) -> Vec<u8> {
     let mut p = Vec::new();
     cstr(&mut p, name);
     p.push(1);
@@ -154,19 +163,40 @@ pub fn route(name: &str, stops: &[Stop<'_>], steps: &[Vec<(f64, f64)>]) -> Vec<u
             }
         }
     }
-    p.extend_from_slice(&[0; 40]);
+    p.extend_from_slice(&[0; 24]);
+    p.extend_from_slice(tail);
     record(b'R', &p)
 }
 
 /// A track with one segment stored in blocks of at most `block` points; adjacent blocks
 /// repeat their boundary point, as observed.
 pub fn track(name: &str, time: u32, pts: &[(f64, f64)], block: usize, file: &str) -> Vec<u8> {
+    track_with(name, time, pts, block, file, None, None)
+}
+
+pub fn track_with(
+    name: &str,
+    time: u32,
+    pts: &[(f64, f64)],
+    block: usize,
+    file: &str,
+    color: Option<u32>,
+    after_bounds: Option<f64>,
+) -> Vec<u8> {
     let mut p = Vec::new();
     cstr(&mut p, name);
-    p.extend_from_slice(&[0; 23]);
+    u32le(&mut p, 0);
+    p.push(u8::from(color.is_some()));
+    if let Some(index) = color {
+        u32le(&mut p, index);
+    }
+    p.extend_from_slice(&[0; 18]);
     p.push(0);
     bbox(&mut p, pts);
-    p.push(0);
+    p.push(u8::from(after_bounds.is_some()));
+    if let Some(value) = after_bounds {
+        p.extend_from_slice(&value.to_le_bytes());
+    }
     p.extend_from_slice(&1234.5f64.to_le_bytes());
     p.push(1);
     u32le(&mut p, time);

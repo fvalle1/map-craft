@@ -204,8 +204,12 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
             );
             item.notes = w.comment.clone();
             let mut fields = serde_json::json!({ "class": w.class });
-            if let Some(words) = w.after_proximity {
-                fields["after_proximity"] = serde_json::json!(words);
+            if let Some(details) = w.after_proximity {
+                if let Some(words) = details.words {
+                    fields["after_proximity"] = serde_json::json!(words);
+                }
+                fields["symbol_code"] = details.symbol_code.into();
+                item.symbol = crate::fields::symbol(details.symbol_code).map(str::to_owned);
             }
             item.extra = legacy_extra(fields);
             item
@@ -220,7 +224,7 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
     }
     for r in &data.routes {
         let make = || {
-            Item::new(
+            let mut item = Item::new(
                 r.name.clone(),
                 Geometry::Route {
                     points: r
@@ -235,7 +239,12 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
                     path: r.path.clone(),
                 },
                 now_ms,
-            )
+            );
+            if let Some(code) = r.activity_code {
+                item.extra = legacy_extra(serde_json::json!({ "activity_code": code }));
+                item.activity = crate::fields::activity(code).map(str::to_owned);
+            }
+            item
         };
         let id = add(lib, &mut out, ItemType::Route, &r.key, &make)?;
         let name = r.name.as_str();
@@ -266,8 +275,12 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
                 Geometry::Track { segments },
                 ms(t.created.or(first_time), now_ms),
             );
+            if let Some(index) = t.color_index {
+                item.extra = legacy_extra(serde_json::json!({ "color_index": index }));
+                item.color = crate::fields::color(index);
+            }
             if !partial_times.is_empty() {
-                item.extra = serde_json::Value::from_iter([("partial_times", partial_times)]);
+                item.extra["partial_times"] = partial_times.into();
             }
             item
         };

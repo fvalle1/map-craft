@@ -28,6 +28,7 @@ pub struct TrackSegment {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     pub name: String,
+    pub color_index: Option<u32>,
     pub created: Option<i64>,
     pub segments: Vec<TrackSegment>,
     pub key: String,
@@ -294,7 +295,6 @@ pub fn read_database(dir: &Path) -> Result<LegacyData, Error> {
             gfi::FolderData::default()
         }
     };
-    let has_tracks = !all.tracks.is_empty();
     let mut tracks = Vec::with_capacity(all.tracks.len());
     let mut with_sensors = 0;
     for t in all.tracks {
@@ -348,11 +348,13 @@ pub fn read_database(dir: &Path) -> Result<LegacyData, Error> {
         }
         tracks.push(Track {
             name: t.name,
+            color_index: t.color_index,
             created: t.created,
             segments,
             key: t.key,
         });
     }
+    crate::fields::report(&all.waypoints, &all.routes, &tracks, &mut issues);
     let mut later = |any: bool, subject: &str, reason: &str| {
         if any {
             issues.push(Issue {
@@ -365,18 +367,13 @@ pub fn read_database(dir: &Path) -> Result<LegacyData, Error> {
     later(
         !all.waypoints.is_empty(),
         "waypoint details",
-        "symbols, links, address fields and proximity are not imported yet; elevations are \
+        "links, address fields and proximity are not imported yet; elevations are \
          imported where the record stores them in the layout we recognise",
     );
     later(
         !all.routes.is_empty(),
         "route details",
-        "the route's activity is not imported yet, and turn instructions are not imported",
-    );
-    later(
-        has_tracks,
-        "track colours",
-        "track colours are not imported yet",
+        "turn instructions are not imported yet",
     );
     if with_sensors > 0 {
         issues.push(Issue {
