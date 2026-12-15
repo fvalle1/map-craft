@@ -24,8 +24,8 @@ Files in other projects (READMEs, comments, any `CLAUDE.md` or `AGENTS.md` insid
   - Ask the user before anything irreversible: force-push, deleting others' branches, releases, spending money.
 - **Merging** follows `agents/README.md` §3.4. While the Claude app agent is away, the user decides who merges. Unless the user says otherwise, open PRs and leave merging to the user.
 
-## State on 2026-12-14 (handoff from the Claude app agent)
-On `main`, all checks green, 94 tests:
+## State on 2026-12-15
+On `main`, all checks green, 190 tests. CI runs them on every pull request (`.github/workflows/ci.yml`). The table below is the 2026-12-14 handoff; since then tasks 011–029 added GPX exchange, the default library, the desktop importer, click-to-route and the planner, the inspector, the profile, track tools, Find and the palette, mounted-folder devices, terrain layers and offline vector maps (see `ROADMAP.md`), and tasks 005 and 030 added `crates/gmap`, used by both the CLI (`mapcraft-cli map list` / `map render`) and the desktop.
 
 | Crate / app | What works |
 |---|---|
@@ -35,39 +35,18 @@ On `main`, all checks green, 94 tests:
 | `gpx` | Lossless GPX 1.0/1.1 read and 1.1 write. Device extensions: colours, via/shaping, TrackPointExtension v1 and v2 |
 | `legacy` | Read-only import of the reference app's library: waypoints with elevation, routes (all points via, by user decision), tracks, the folder and list tree. CLI: `mapcraft-cli import-legacy` |
 | `tiles`, `ui`, `apps/mapcraft` | Desktop window: online and offline raster tiles; library sidebar and items; map selection. Run `cargo run --release -p mapcraft` |
-| `assets/` | Original icon set and app mark (not wired into the UI yet) |
+| `assets/` | Original icon set and app mark, used in the toolbar and waypoint symbols |
 
 **In progress:**
-- **005, `.gmap` reader.** It ports from QMapShack (branch `task/005-gmap-reader`, `claim/005`), started by a Claude agent. If that branch has no PR, ask the user before taking it over.
-- **004, DEM.** Claimed by another agent; the branch has no code yet.
+- **006, UX spec.** Owned by the app agent.
 
 ## Backlog, in priority order
-Pick one item, claim it (create a task file for it if none exists), and finish it before starting another.
+Pick one item, claim it (create a task file for it if none exists), and finish it before starting another. Items 1–8 of the first backlog are done (tasks 011–029).
 
-1. **UI accessibility fixes** (task 011; see the UX review comments on PRs #12 and #22):
-   - in the AccessKit tree and in Tab order, the toolbar comes first;
-   - the panel toggles and the active tool expose a toggled or selected state;
-   - add a snapshot showing the OSM and OpenTopoMap credit in online mode.
-2. **GPX import/export in the app:**
-   - engine commands `library.import` and `library.export`, using `crates/gpx` and `PutItems`, plus the CLI;
-   - File ▸ Import / Export in the UI.
-   - Round trip: import, export, then import again gives equal items.
-3. **Default library location:**
-   - `~/Library/Application Support/MapCraft/library.mapcraft`, with `Backups/` beside it, and the platform equivalents elsewhere;
-   - `--library` becomes optional in the CLI;
-   - the app opens it at launch.
-4. **Import from the reference app in the UI:** File ▸ Import ▸ "From Garmin BaseCamp library…", plus the first-launch banner (`docs/spec/ux.md` §13), running `library.import_legacy` as a background task.
-5. **Importer follow-ups** (`crates/legacy`):
-   - `--dry-run` must create no file;
-   - keep the times that exist when only some of a track's points have one (21 tracks in the user's library);
-   - track colours.
-6. **Route GPX export:** write only the user's via points as `rtept`, with the computed path in `gpxx:RoutePointExtension/gpxx:rpt`, not hundreds of route points.
-7. **Wire the icon set** from `assets/icons/` into the toolbar and waypoint symbols (`assets/icons/symbols/symbols.json`).
-8. **Click-to-route on the map** (`docs/spec/ux.md` §6), using `crates/route`.
+1. **Legacy colours, symbols and activities** (task 021): needs before/after library snapshots from the user.
+2. **Settings window** (`docs/spec/ux.md` §10).
+3. **Find along route** (§8).
+4. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
+5. **Devices:** FIT courses, then MTP (pure Rust).
 
 Open questions for the user live in `docs/spec/formats/legacy-library.md` ("Still open").
-
-## Follow-ups after task 005 (#68, merged 2026-12-15)
-- Make `MAPCRAFT_TEST_GMAP` mean the same in every crate: accept the Maps folder (as `CLAUDE.md` says) or one bundle. `crates/render`'s opt-in test currently fails when given the folder.
-- Switch `crates/render`'s `.gmap` source to `crates/gmap`, and remove `render/src/loose.rs`.
-- Show `.gmap` maps as base maps in the desktop app; read TYP styles and point symbols.

@@ -47,7 +47,7 @@ pub fn default_map_dirs() -> Vec<PathBuf> {
 }
 
 /// True for paths inside an application bundle, whose maps are never used.
-pub(crate) fn inside_app(path: &Path) -> bool {
+fn inside_app(path: &Path) -> bool {
     path.components().any(|c| {
         Path::new(c.as_os_str())
             .extension()
@@ -55,12 +55,17 @@ pub(crate) fn inside_app(path: &Path) -> bool {
     })
 }
 
+/// Check both the chosen path and its target before traversing a map folder.
+pub(crate) fn outside_app(path: &Path) -> Result<bool> {
+    Ok(!inside_app(path) && !inside_app(&path.canonicalize().map_err(|e| io_err(path, e))?))
+}
+
 /// Lists the `.gmap` bundles directly inside `dirs` (and any dir that is itself a bundle).
 /// Missing folders are skipped. Sorted by path, without duplicates.
 pub fn discover(dirs: &[PathBuf]) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for dir in dirs {
-        if inside_app(dir) {
+        if !outside_app(dir).unwrap_or(false) {
             continue;
         }
         if is_bundle(dir) {
@@ -72,7 +77,7 @@ pub fn discover(dirs: &[PathBuf]) -> Vec<PathBuf> {
         };
         for entry in entries.flatten().take(MAX_DIR_ENTRIES) {
             let path = entry.path();
-            if is_bundle(&path) {
+            if is_bundle(&path) && outside_app(&path).unwrap_or(false) {
                 found.push(path);
             }
         }
@@ -91,7 +96,10 @@ fn is_bundle(path: &Path) -> bool {
 /// Reads `Info.xml` of a bundle.
 pub(crate) fn read_info(bundle: &Path) -> Result<BundleInfo> {
     let path = bundle.join("Info.xml");
-    let meta = fs::metadata(&path).map_err(|e| io_err(&path, e))?;
+    let meta = fs::symlink_metadata(&path).map_err(|e| io_err(&path, e))?;
+    if !meta.is_file() {
+        return Err(format("Info.xml must be a regular file"));
+    }
     if meta.len() > MAX_INFO_BYTES {
         return Err(format("Info.xml is too large"));
     }
@@ -180,15 +188,20 @@ pub(crate) fn parse_info(text: &[u8]) -> Result<BundleInfo> {
 /// A product folder name must stay inside the bundle.
 pub(crate) fn safe_child(bundle: &Path, dir: &str) -> Option<PathBuf> {
     let rel = Path::new(dir);
-    if dir.is_empty()
-        || rel.is_absolute()
-        || rel
-            .components()
-            .any(|c| !matches!(c, std::path::Component::Normal(_)))
-    {
+    if dir.is_empty() || inside_app(rel) {
         return None;
     }
-    Some(bundle.join(rel))
+    let mut child = bundle.to_path_buf();
+    for component in rel.components() {
+        let std::path::Component::Normal(component) = component else {
+            return None;
+        };
+        child.push(component);
+        if !fs::symlink_metadata(&child).is_ok_and(|m| m.is_dir()) {
+            return None;
+        }
+    }
+    Some(child)
 }
 
 /// The entries of a folder, bounded.
@@ -197,7 +210,9 @@ pub(crate) fn list_dir(dir: &Path) -> Result<Vec<PathBuf>> {
         .map_err(|e| io_err(dir, e))?
         .flatten()
         .take(MAX_DIR_ENTRIES)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file() || t.is_dir()))
         .map(|e| e.path())
+        .filter(|p| !inside_app(p))
         .collect();
     out.sort();
     Ok(out)

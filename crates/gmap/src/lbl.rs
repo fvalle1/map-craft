@@ -55,6 +55,14 @@ pub(crate) fn read_lbl_header(lbl: &mut PartReader) -> Result<Option<LblHeader>>
     let head = lbl.read_clamped(0, 0x100)?;
     let len = check_common(&head, "LBL")?;
     let u32h = |o| u32_at(&head, o).unwrap_or(0);
+    if len < 0x1F
+        || len > lbl.size() as usize
+        || u32h(0x15)
+            .checked_add(u32h(0x19))
+            .is_none_or(|end| end > lbl.size())
+    {
+        return Err(crate::error::format("LBL: truncated header or label table"));
+    }
     let coding = match u8_at(&head, 0x1E) {
         Some(0x06) => Coding::SixBit,
         Some(0x09) => Coding::EightBit,

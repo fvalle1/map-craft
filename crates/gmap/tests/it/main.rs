@@ -102,6 +102,24 @@ fn a_bundle_is_found_and_reads_like_the_img() {
 }
 
 #[test]
+#[cfg(unix)]
+fn application_maps_stay_excluded_through_links() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    let hidden = bundle(&dir.path().join("Sample.app"), "Hidden", &tile(false));
+    let link = dir.path().join("Link.gmap");
+    symlink(&hidden, &link).unwrap();
+    assert!(gmap::discover(&[dir.path().into(), link.clone()]).is_empty());
+    assert!(MapSource::open(&link).is_err());
+
+    let outer = dir.path().join("Outside.gmap");
+    std::fs::create_dir(&outer).unwrap();
+    std::fs::copy(hidden.join("Info.xml"), outer.join("Info.xml")).unwrap();
+    symlink(hidden.join("Product1"), outer.join("Product1")).unwrap();
+    assert!(MapSource::open(&outer).is_err());
+}
+
+#[test]
 fn zooming_in_never_shows_fewer_details_in_the_same_area() {
     let dir = tempfile::tempdir().unwrap();
     let map = MapSource::open(&write(dir.path(), "t.img", &img(&tile(false), 0))).unwrap();

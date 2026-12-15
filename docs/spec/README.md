@@ -31,6 +31,7 @@ This folder is the only source of truth for how MapCraft behaves. Screenshots in
 | `screens/prefs-controls.png` | Scroll/zoom and hand-tool controls | ux.md §3, §10 |
 | `screens/prefs-advanced.png` | Cache size, library location, track→route via points | ux.md §2, §10 |
 | `screens/birdseye-download-no-device.png` | Imagery download dialog: asks for a connected, supported device; refuses with none | Not planned (paid vendor service); see ROADMAP "Imagery" note |
+| `screens/legacy-step7-symbols.png` | Step 7 test library: each waypoint's symbol and the driving route's activity icon | formats/legacy-library.md, step 7 |
 
 New screenshots: add them under `screens/` with a descriptive name and a row here.
 
@@ -41,6 +42,7 @@ All consulted read-only; nothing was copied into the repo.
 - **Screenshots** supplied by the user (`screens/`).
 - **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas (namespaces and element names only). We did not disassemble or decompile any executables or frameworks.
 - **The user's own library files** (`~/Library/Application Support/Garmin/BaseCamp/Database/4.8/`): file magics and headers observed with `xxd` for `formats/legacy-library.md`.
+- **`.img` format** (`formats/img-format.md`): QMapShack's Garmin map reader (GPL-3.0-or-later, ported in `crates/gmap`, see `assets/ATTRIBUTION.md`); the public [IMG format overview](https://imgforge.garmin.allfabox.fr/en/reference/garmin-img-format/) and observations of a Freizeitkarte download, used for `crates/render`'s first reader (task 020).
 - **The READMEs** of two similar open-source Mac projects, both **GPL-3.0**. Their source code was not read for this spec. Since MapCraft is now GPL-3.0-or-later, it MAY be read and reused under CLAUDE.md rule 5:
   - `mattackerman808/swiftcamp` (Swift, touring-focused). Ideas taken: import from the reference app's backups; testable stand-in device folder; scripted UI actions for tests; find along route; MTP device support.
   - `jjdejong/HighCamp` (Swift, rides and hikes). Ideas taken: several `.img` maps shown at once; relief from the maps' own heights; steep sections marked on the map; bridges and tunnels levelled in profiles; explicit straight legs where routing fails; a list exported as one GPX; map pictures and printed reports; FIT courses.
