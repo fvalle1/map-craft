@@ -42,6 +42,8 @@ Legend: ⌘ Command, ⇧ Shift, ⌥ Option, ⌃ Control, ⌫ Delete.
 | Undo / Redo | ⌘Z / ⇧⌘Z | `edit.undo` / `edit.redo` |
 | Cut / Copy / Paste | ⌘X / ⌘C / ⌘V | `edit.cut` / `edit.copy` / `edit.paste` |
 | Duplicate | ⌘D | `edit.duplicate` |
+| Add to List ▸ / Choose List… | ⌘L | `library.add_to_list` |
+| Move to Folder ▸ | | `library.move_to_folder` |
 | Remove from List | ⌫ | `library.remove_from_list` |
 | Move to Trash | ⌘⌫ | `library.delete` |
 | Select All | ⌘A | `edit.select_all` |
