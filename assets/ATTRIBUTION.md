@@ -127,3 +127,9 @@ above. Graph preparation tests reuse the invented OSM extract generated in
 - **Test tiles.** `crates/gmap/tests/it/fixture.rs` builds tiny tiles in the documented layout.
   Names and coordinates are invented; no bytes come from any real map.
 - **Fonts.** None bundled. Labels use a font found on the system at run time.
+
+## Desktop product maps
+
+The render integration tests reuse the synthetic tiles from
+`crates/gmap/tests/it/fixture.rs` with an invented source notice. The desktop
+uses the shared GPL-3.0-or-later reader credited above.

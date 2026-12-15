@@ -1,5 +1,5 @@
-//! Opt-in: reads the user's own maps in place. Set MAPCRAFT_TEST_GMAP to a folder of
-//! `.gmap` bundles (e.g. ~/Library/Application Support/Garmin/Maps). Nothing is copied.
+//! Opt-in: set MAPCRAFT_TEST_GMAP to a Maps folder or a single `.gmap` bundle.
+//! Maps are read in place. Nothing is copied.
 
 use gmap::{MapSource, Theme, TileCache, View};
 use std::collections::hash_map::DefaultHasher;
@@ -17,7 +17,7 @@ fn stamp(names: &[std::path::PathBuf]) -> u64 {
 #[test]
 fn the_users_maps_list_and_render() {
     let Some(dir) = std::env::var_os("MAPCRAFT_TEST_GMAP") else {
-        eprintln!("skipped: set MAPCRAFT_TEST_GMAP to a folder of .gmap bundles to run this test");
+        eprintln!("Skipped: set MAPCRAFT_TEST_GMAP to a Maps folder or a single .gmap bundle");
         return;
     };
     let bundles = gmap::discover(&[dir.into()]);

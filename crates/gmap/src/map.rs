@@ -5,7 +5,7 @@
 //! only subdivisions that intersect the view, at the level for the requested resolution,
 //! are read from RGN. Memory is bounded by [`Limits`] and the LRU size, whatever the map.
 
-use crate::bundle::{self, BundleInfo, inside_app, list_dir, safe_child};
+use crate::bundle::{self, BundleInfo, list_dir, safe_child};
 use crate::bytes::units_to_deg;
 use crate::error::{Error, Result, format};
 use crate::img::{TileParts, read_img};
@@ -148,6 +148,7 @@ struct Tile {
 struct TileIndex {
     subdivs: Vec<Subdiv>,
     lbl: Option<LblHeader>,
+    label_error: Option<String>,
     net: Option<NetHeader>,
 }
 
@@ -176,7 +177,7 @@ impl std::fmt::Debug for MapSource {
 impl MapSource {
     /// Opens a `.gmap` bundle folder or an `.img` file, reading only tile headers.
     pub fn open(path: &Path) -> Result<Self> {
-        if inside_app(path) {
+        if !bundle::outside_app(path)? {
             return Err(Error::Unsupported(
                 "maps inside an application bundle are not used".into(),
             ));
@@ -184,7 +185,7 @@ impl MapSource {
         let mut skipped = Vec::new();
         let (info, groups) = if path.is_dir() {
             open_bundle(path, &mut skipped)?
-        } else {
+        } else if path.is_file() {
             let name = path
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
@@ -195,6 +196,8 @@ impl MapSource {
             };
             let groups = read_img(path)?.into_iter().map(|t| (t, false)).collect();
             (info, groups)
+        } else {
+            return Err(format("expected a map folder or regular file"));
         };
         let mut tiles = Vec::new();
         for (group, basemap) in groups {
@@ -234,6 +237,23 @@ impl MapSource {
 
     pub fn name(&self) -> &str {
         &self.info.name
+    }
+
+    /// First source notice, if the product supplies one.
+    pub fn credit(&self) -> Option<&str> {
+        self.tiles
+            .iter()
+            .map(|t| t.header.credit.as_str())
+            .find(|s| !s.is_empty())
+    }
+
+    /// Start on a real tile even when separate regions leave a gap in the middle.
+    pub fn initial_bounds(&self) -> Option<Rect> {
+        self.tiles
+            .iter()
+            .find(|t| !t.basemap)
+            .or_else(|| self.tiles.first())
+            .map(|t| t.header.bounds)
     }
 
     /// Tiles that could not be opened, with the reason.
@@ -363,16 +383,20 @@ impl MapSource {
         let rgn = tre::read_rgn_header(&mut rgn_part.open()?)?;
         let subdivs = tre::read_subdivs(&mut tre_part.open()?, &tile.header, &rgn)?;
         // A tile without readable labels still draws.
-        let lbl = match part("LBL") {
-            Some(p) => p
-                .open()
-                .and_then(|mut r| read_lbl_header(&mut r))
-                .ok()
-                .flatten(),
-            None => None,
+        let (lbl, label_error) = match part("LBL")
+            .map(|p| p.open().and_then(|mut r| read_lbl_header(&mut r)))
+            .transpose()
+        {
+            Ok(header) => (header.flatten(), None),
+            Err(e) => (None, Some(e.to_string())),
         };
         let net = part("NET").and_then(|p| p.open().and_then(|mut r| read_net_header(&mut r)).ok());
-        let idx = Arc::new(TileIndex { subdivs, lbl, net });
+        let idx = Arc::new(TileIndex {
+            subdivs,
+            lbl,
+            label_error,
+            net,
+        });
         if let Ok(mut cache) = self.index.lock() {
             if cache.len() >= INDEX_CACHE {
                 cache.remove(0);
@@ -392,6 +416,9 @@ impl MapSource {
     ) -> Result<()> {
         let tile = self.tiles.get(i).ok_or_else(|| format("no such tile"))?;
         let idx = self.tile_index(i)?;
+        if let Some(reason) = &idx.label_error {
+            out.errors.push(format!("{}: {reason}", tile.name));
+        }
         let rgn_part = tile.parts.get("RGN").ok_or_else(|| format("no RGN"))?;
         let mut rgn = rgn_part.open()?;
         let lbl_part = tile.parts.get("LBL");
@@ -500,10 +527,36 @@ fn open_tile(parts: &BTreeMap<String, Part>) -> Result<Option<TreHeader>> {
 type Groups = Vec<(TileParts, bool)>;
 
 fn open_bundle(path: &Path, skipped: &mut Vec<String>) -> Result<(BundleInfo, Groups)> {
-    let info = bundle::read_info(path)?;
+    // Older unpacked products accepted by the desktop can lack a manifest.
+    // Only infer product folders for a missing file, never for a malformed one.
+    let info = match bundle::read_info(path) {
+        Err(Error::Io { source, .. })
+            if source.kind() == std::io::ErrorKind::NotFound
+                && path
+                    .extension()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("gmap")) =>
+        {
+            let products = list_dir(path)?
+                .into_iter()
+                .filter(|p| p.is_dir())
+                .filter_map(|p| {
+                    Some(bundle::SubProduct {
+                        directory: p.file_name()?.to_str()?.to_owned(),
+                        ..Default::default()
+                    })
+                })
+                .collect();
+            BundleInfo {
+                products,
+                ..Default::default()
+            }
+        }
+        other => other?,
+    };
     let mut groups = Vec::new();
     for product in &info.products {
         let Some(dir) = safe_child(path, &product.directory) else {
+            skipped.push("missing or unsafe product directory".into());
             continue;
         };
         for entry in list_dir(&dir)? {

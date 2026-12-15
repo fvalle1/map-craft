@@ -14,7 +14,7 @@ use tiles::{Cache, Source};
 use ui::{Camera, Desktop, install_fonts};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--graph <path>] [--device-folder <dir>] [--dem <HGT directory>] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo | --vector-map <folder.gmap|network.osm.pbf>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
+const USAGE: &str = "mapcraft [--center lat,lon] [--zoom z] [--graph <path>] [--device-folder <dir>] [--dem <HGT directory>] [--library <path>] [--tiles <XYZ directory> | --cached-map osm|topo | --vector-map <folder.gmap|file.img|network.osm.pbf>] [--snapshot <png>] [--dark] [--cache-mib <limit>]";
 
 fn main() -> ExitCode {
     match run() {
