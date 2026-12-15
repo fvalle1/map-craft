@@ -58,6 +58,7 @@ impl Default for Registry {
     fn default() -> Self {
         let mut builders: BTreeMap<&'static str, Build> = BTreeMap::new();
         builders.insert("library.new_list", build::<NewList>);
+        builders.insert("library.new_smart_list", build::<NewSmartList>);
         builders.insert("library.new_folder", build::<NewFolder>);
         builders.insert("library.delete", build::<Delete>);
         builders.insert("library.add_to_list", build::<AddToList>);

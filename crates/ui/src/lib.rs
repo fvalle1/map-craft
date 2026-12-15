@@ -11,6 +11,7 @@ mod notifications;
 mod overlay;
 mod profile;
 mod routing;
+mod search;
 mod sidebar;
 mod terrain;
 mod tools;
@@ -58,6 +59,7 @@ pub struct Desktop {
     engine: Engine,
     browser: browser::Browser,
     files: files::Files,
+    find: Option<search::Find>,
     device: devices::Device,
     track_tools: Option<track_tools::Dialog>,
     edit: Option<(sidebar::Edit, String)>,
@@ -127,6 +129,7 @@ impl Desktop {
             engine,
             browser,
             files: Default::default(),
+            find: None,
             device: Default::default(),
             track_tools: None,
             edit: None,
@@ -168,7 +171,8 @@ impl Desktop {
         let before = self.layout;
         self.poll_route();
         self.poll_vectors(ctx);
-        if !self.migration.open && self.track_tools.is_none() && !self.device.active() {
+        self.find_keys(ctx);
+        if !self.dialog_active() {
             self.file_keys(ctx);
         }
         if !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
@@ -196,6 +200,7 @@ impl Desktop {
                 }
             }
         });
+        let mut map_area = Rect::NOTHING;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.surface))
             .show(ctx, |ui| {
@@ -226,6 +231,7 @@ impl Desktop {
                     self.sidebar(ui, &t, sidebar(top, middle), sidebar(middle, bottom));
                 }
                 let map = Rect::from_min_max(pos2(left, top), pos2(right, base));
+                map_area = map;
                 self.map(ui, &t, map);
                 if self.layout.profile {
                     self.profile_panel(ui, &t, map, bottom);
@@ -297,6 +303,7 @@ impl Desktop {
         self.track_dialog(ctx, &t);
         self.notification_panel(ctx, &t);
         self.migration_sheet(ctx);
+        self.find_window(ctx, map_area, &t);
         let center = self.camera.center();
         self.engine.view.camera = engine::Camera {
             lat: center.lat(),
@@ -347,11 +354,11 @@ impl Desktop {
         } else {
             146.
         };
-        let reserved = 2. * t.gap + 48. + source_width + 42. + 3. * small + 13. * 4.;
+        let reserved = 2. * t.gap + 2. * 48. + source_width + 42. + 3. * small + 14. * 4.;
         let needed = reserved + layers_width + tools.iter().map(|tool| tool.3).sum::<f32>();
         let compact = full.width() < needed;
-        let brand_width = if full.width() >= needed + 138. {
-            138.
+        let brand_width = if full.width() >= needed + 118. {
+            118.
         } else {
             0.
         };
@@ -378,6 +385,7 @@ impl Desktop {
             r
         };
         self.file_menu(ui, rect(48.), t);
+        self.find_menu(ui, rect(48.), t);
         let tool_buttons = tools.map(|(key, tool, name, width)| {
             let letter = key.name();
             let label = if compact { "" } else { name };

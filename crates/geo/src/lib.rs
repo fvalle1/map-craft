@@ -3,6 +3,8 @@
 use geographiclib_rs::{DirectGeodesic, Geodesic, InverseGeodesic};
 use std::sync::LazyLock;
 
+mod coordinates;
+
 static EARTH: LazyLock<Geodesic> = LazyLock::new(Geodesic::wgs84);
 const R: f64 = 6_378_137.0;
 
