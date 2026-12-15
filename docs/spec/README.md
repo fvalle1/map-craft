@@ -8,7 +8,8 @@ This folder is the only source of truth for how MapCraft behaves. Screenshots in
 | [menus.md](menus.md) | MapCraft menu bar, shortcuts and engine command ids |
 | [formats/gpx-extensions.md](formats/gpx-extensions.md) | GPX extension namespaces read and written for device compatibility |
 | [formats/legacy-library.md](formats/legacy-library.md) | Clean-room notes on the reference app's library files, for the importer (§13) |
-| `formats/img-format.md` | (to come) clean-room notes on the `.gmap`/`.img` map format, with sources |
+| [formats/img-format.md](formats/img-format.md) | Clean-room notes on the `.gmap`/`.img` map format, with sources |
+| [formats/fit.md](formats/fit.md) | What MapCraft imports from FIT activity and course files |
 
 ## Screenshot index
 
@@ -43,6 +44,7 @@ All consulted read-only; nothing was copied into the repo.
 - **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas (namespaces and element names only). We did not disassemble or decompile any executables or frameworks.
 - **The user's own library files** (`~/Library/Application Support/Garmin/BaseCamp/Database/4.8/`): file magics and headers observed with `xxd` for `formats/legacy-library.md`.
 - **`.img` format** (`formats/img-format.md`): QMapShack's Garmin map reader (GPL-3.0-or-later, ported in `crates/gmap`, see `assets/ATTRIBUTION.md`); the public [IMG format overview](https://imgforge.garmin.allfabox.fr/en/reference/garmin-img-format/) and observations of a Freizeitkarte download, used for `crates/render`'s first reader (task 020).
+- **FIT** (`formats/fit.md`, 2026-12-15): the protocol owner's public FIT SDK documentation, for message meanings only; the `fitparser` crate's README (MIT).
 - **Devices and maps on devices** (§9, tasks 037–038, 2026-12-15):
   - the [`mtp-rs`](https://crates.io/crates/mtp-rs) crate page (MIT OR Apache-2.0, pure Rust on `nusb`);
   - [OpenMTP](https://github.com/ganeshrvel/openmtp) (MIT), its README only, for behaviour;
