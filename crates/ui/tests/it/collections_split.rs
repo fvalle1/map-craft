@@ -187,7 +187,10 @@ fn keyboard_add_and_move_pickers_and_empty_folder_hint_use_accesskit_names() {
     tab_to(&mut harness, "Weekend");
     harness.key_press_modifiers(Modifiers::SHIFT, Key::F10);
     harness.step();
-    tab_to(&mut harness, "Move to Folder…");
+    tab_to(&mut harness, "Move to Folder");
+    harness.key_press(Key::Enter);
+    harness.step();
+    tab_to(&mut harness, "Choose Folder…");
     harness.key_press(Key::Enter);
     harness.step();
     assert!(harness.get_by_label("Search folders").is_focused());

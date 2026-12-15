@@ -468,17 +468,51 @@ impl Desktop {
         }
     }
 
+    fn move_targets(&self, source: Collection) -> impl Iterator<Item = (Option<FolderId>, &str)> {
+        std::iter::once((None, "Library"))
+            .chain(
+                self.browser
+                    .folders
+                    .iter()
+                    .map(|folder| (Some(folder.id), folder.name.as_str())),
+            )
+            .filter(move |(target, _)| source.can_move_to(&self.browser, *target))
+    }
+
     pub(super) fn collection_actions(
         &mut self,
         ui: &mut Ui,
         collection: Collection,
         focus_move: bool,
     ) {
-        let move_button = ui.button("Move to Folder…");
+        let mut destination = None;
+        let mut search = false;
+        let move_menu = ui.menu_button("Move to Folder", |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(240.)
+                .show(ui, |ui| {
+                    for (id, name) in self.move_targets(collection) {
+                        ui.push_id(id, |ui| {
+                            if ui.button(name).clicked() {
+                                destination = Some(id);
+                                ui.close();
+                            }
+                        });
+                    }
+                });
+            if ui.button("Choose Folder…").clicked() {
+                search = true;
+                ui.close();
+            }
+        });
+        node(ui, move_menu.response.id, Role::Button, "Move to Folder");
         if focus_move {
-            move_button.request_focus();
+            move_menu.response.request_focus();
         }
-        if move_button.clicked() {
+        if let Some(destination) = destination {
+            self.move_collection(collection, destination);
+            ui.close();
+        } else if search {
             self.open_move_picker(collection);
             ui.close();
         }
@@ -588,23 +622,10 @@ impl Desktop {
                         .filter(|l| l.rule.is_none() && matches(&l.name))
                         .map(|l| (Some(Collection::List(l.id)), l.name.clone()))
                         .collect(),
-                    Pick::Move(source) => std::iter::once((None, "Library".into()))
-                        .chain(
-                            self.browser
-                                .folders
-                                .iter()
-                                .map(|f| (Some(Collection::Folder(f.id)), f.name.clone())),
-                        )
-                        .filter(|(target, name)| {
-                            matches(name)
-                                && source.can_move_to(
-                                    &self.browser,
-                                    target.and_then(|c| match c {
-                                        Collection::Folder(id) => Some(id),
-                                        _ => None,
-                                    }),
-                                )
-                        })
+                    Pick::Move(source) => self
+                        .move_targets(*source)
+                        .filter(|(_, name)| matches(name))
+                        .map(|(target, name)| (target.map(Collection::Folder), name.into()))
                         .collect(),
                 };
                 if field.has_focus() {
