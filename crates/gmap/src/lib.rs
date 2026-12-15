@@ -13,6 +13,7 @@
 mod bundle;
 mod bytes;
 mod cache;
+mod catalog;
 mod error;
 mod img;
 mod lbl;
@@ -26,6 +27,7 @@ mod tre;
 
 pub use bundle::{BundleInfo, SubProduct, default_map_dirs, discover};
 pub use cache::{TileCache, default_cache_dir};
+pub use catalog::{Catalog, InstalledMap};
 pub use error::{Error, Result};
 pub use map::{Feature, FeatureKind, Features, Limits, MapSource, Rect, TileSummary};
 pub use render::{RenderStats, Rendered, TileView, View, render_tile, render_view, zoom_to_bits};

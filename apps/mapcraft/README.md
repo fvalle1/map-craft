@@ -198,8 +198,16 @@ MAPCRAFT_SNAPSHOT_DIR="$PWD/apps/mapcraft/tests/snapshots" cargo test -p mapcraf
 
 ### Offline vector maps
 
-Open **Layers**, paste or drop a `.gmap` folder or `.img` file, and choose **Open map**.
-The camera stays where it is. Use **Show coverage** to jump into the product.
+Open **Layers → Base map** to see installed `.gmap` products and their coverage.
+MapCraft checks the `Maps` folder beside the default library and the standard
+map folders on macOS and Windows. Use **Add map folder…** to paste or drop
+another folder. Reopen Layers to refresh the list. **Remove** stops scanning
+a folder and leaves its files and the active map alone.
+
+Choose a map to keep your current view. For a map marked **Not here**,
+choose **Go to map** to open it and centre the view on a tile. An unavailable
+map shows the reason. You can also paste or drop a `.gmap` folder or `.img`
+file and choose **Open map**, then **Show coverage** to jump to it.
 You can also start the desktop with `--gmap /path/to/region.gmap` or
 `--vector-map /path/to/region.img`. Use
 `--vector-map /path/to/network.osm.pbf` for the walking network only.

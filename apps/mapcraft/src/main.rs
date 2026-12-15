@@ -179,6 +179,7 @@ fn run() -> Result<()> {
     if let Some(output) = output {
         return snapshot::save(app, &output, dark);
     }
+    app.start_map_discovery();
     app.offer_migration();
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,

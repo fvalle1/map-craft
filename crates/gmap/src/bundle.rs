@@ -38,10 +38,19 @@ pub struct SubProduct {
 pub fn default_map_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if cfg!(target_os = "macos") {
-        if let Some(home) = std::env::var_os("HOME") {
-            dirs.push(PathBuf::from(home).join("Library/Application Support/Garmin/Maps"));
+        if let Some(home) = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+        {
+            dirs.push(home.join("Library/Application Support/Garmin/Maps"));
         }
         dirs.push(PathBuf::from("/Library/Application Support/Garmin/Maps"));
+    } else if cfg!(windows)
+        && let Some(base) = std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    {
+        dirs.push(base.join("Garmin").join("Maps"));
     }
     dirs
 }

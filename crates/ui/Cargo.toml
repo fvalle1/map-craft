@@ -16,6 +16,7 @@ library.workspace = true
 legacy.workspace = true
 eframe.workspace = true
 geo.workspace = true
+gmap.workspace = true
 image.workspace = true
 osm.workspace = true
 tempfile = "3"

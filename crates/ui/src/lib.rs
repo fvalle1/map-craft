@@ -6,6 +6,10 @@ mod devices;
 mod files;
 mod icons;
 mod inspector;
+mod installed;
+#[cfg(test)]
+#[path = "../../gmap/tests/it/fixture.rs"]
+pub mod map_fixture;
 mod migration;
 mod notifications;
 mod overlay;
@@ -304,7 +308,7 @@ impl Desktop {
                     ),
                 );
             });
-        self.dialogs(ctx);
+        self.dialogs(ctx, map_area);
         self.file_dialog(ctx);
         self.planner_sheet(ctx);
         self.device_dialog(ctx, &t);
