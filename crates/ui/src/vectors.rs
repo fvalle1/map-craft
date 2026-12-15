@@ -1,0 +1,105 @@
+use super::{Camera, Desktop, Loader, Source, egui};
+use std::{io, path::PathBuf, sync::mpsc, time::Duration};
+#[derive(Default)]
+pub(super) struct VectorMaps {
+    path: String,
+    reading: Option<mpsc::Receiver<io::Result<Source>>>,
+    previous: Option<Source>,
+    pub typing: bool,
+}
+impl Desktop {
+    pub fn set_base(&mut self, source: Source) -> io::Result<()> {
+        let loader = Loader::new(source, self.disk.clone())?;
+        self.vectors.previous = Some(self.loader.source().clone());
+        self.loader = loader;
+        self.textures.clear();
+        self.failures.clear();
+        self.error = None;
+        self.visible = 0;
+        self.camera
+            .zoom_at(0., egui::Vec2::ZERO, self.loader.source().max_zoom);
+        Ok(())
+    }
+    pub(super) fn poll_vectors(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.vectors.reading else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result.and_then(|source| self.set_base(source)),
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(50));
+                return;
+            }
+            Err(_) => Err(io::Error::other("Map worker stopped")),
+        };
+        self.vectors.reading = None;
+        match result {
+            Err(e) => self.notify(format!("Could not open map. {e}")),
+            Ok(()) => {
+                self.notify("Local map loaded. Use Layers → Show coverage to centre it.".into())
+            }
+        }
+    }
+    pub(super) fn vector_controls(&mut self, ui: &mut egui::Ui) {
+        ui.set_width(338.);
+        ui.heading("Base map");
+        ui.label("Unpacked .gmap folder or .osm.pbf walking network");
+        ui.label("Standard features only. Packed IMG and custom styles are unavailable.");
+        if let Some(path) = ui.input(|s| s.raw.dropped_files.first().and_then(|f| f.path.clone())) {
+            self.vectors.path = path.to_string_lossy().into_owned();
+        }
+        let input = ui.add(
+            egui::TextEdit::singleline(&mut self.vectors.path)
+                .hint_text("Local map path")
+                .desired_width(f32::INFINITY),
+        );
+        super::node(
+            ui,
+            input.id,
+            egui::accesskit::Role::TextInput,
+            "Local map path",
+        );
+        self.vectors.typing = input.has_focus();
+        let busy = self.vectors.reading.is_some();
+        let enabled = !busy && !self.vectors.path.trim().is_empty();
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(
+                    enabled,
+                    egui::Button::new(if busy { "Opening…" } else { "Open map" }),
+                )
+                .clicked()
+                || (enabled && input.lost_focus() && ui.input(|s| s.key_pressed(egui::Key::Enter)))
+            {
+                let (tx, rx) = mpsc::channel();
+                let path = PathBuf::from(self.vectors.path.trim());
+                match std::thread::Builder::new()
+                    .name("map-index".into())
+                    .spawn(move || {
+                        let _ = tx.send(Source::vector(&path));
+                    }) {
+                    Ok(_) => {
+                        self.vectors.reading = Some(rx);
+                        ui.ctx().request_repaint();
+                    }
+                    Err(e) => self.notify(e.to_string()),
+                }
+            }
+            if let Some((lat, lon)) = self.loader.source().vector_center()
+                && ui.button("Show coverage").clicked()
+                && let Some(center) = geo::Coord::new(lat, lon)
+                && let Some(camera) = Camera::new(center, 13.)
+            {
+                self.camera = camera;
+            }
+            if let Some(source) = self.vectors.previous.clone()
+                && ui
+                    .add_enabled(!busy, egui::Button::new(format!("Use {}", source.name)))
+                    .clicked()
+                && let Err(e) = self.set_base(source)
+            {
+                self.notify(e.to_string())
+            }
+        });
+    }
+}

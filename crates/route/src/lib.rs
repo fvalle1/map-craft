@@ -11,9 +11,7 @@ mod search;
 use geo::Coord;
 pub use plan::{Mode, Plan, PointKind, RoutePoint};
 
-pub trait ElevationSource {
-    fn elevation_m(&self, point: Coord) -> Option<f64>;
-}
+pub use geo::ElevationSource;
 pub struct NoElevation;
 impl ElevationSource for NoElevation {
     fn elevation_m(&self, _: Coord) -> Option<f64> {

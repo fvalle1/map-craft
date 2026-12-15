@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 //! WGS84 positions in degrees, lengths in metres, initial bearings clockwise from north.
-use geographiclib_rs::{Geodesic, InverseGeodesic};
+use geographiclib_rs::{DirectGeodesic, Geodesic, InverseGeodesic};
 use std::sync::LazyLock;
+
+mod coordinates;
 
 static EARTH: LazyLock<Geodesic> = LazyLock::new(Geodesic::wgs84);
 const R: f64 = 6_378_137.0;
@@ -10,6 +12,11 @@ const R: f64 = 6_378_137.0;
 pub struct Coord {
     lat: f64,
     lon: f64,
+}
+
+/// A height in metres, or None where no elevation is available.
+pub trait ElevationSource {
+    fn elevation_m(&self, point: Coord) -> Option<f64>;
 }
 
 impl Coord {
@@ -32,6 +39,15 @@ impl Coord {
         let (_, azimuth, _, _): (f64, f64, f64, f64) =
             EARTH.inverse(self.lat, self.lon, to.lat, to.lon);
         azimuth.rem_euclid(360.0)
+    }
+
+    /// Follow the initial bearing clockwise from north on WGS84.
+    pub fn at_distance(self, bearing_deg: f64, distance_m: f64) -> Option<Self> {
+        if !bearing_deg.is_finite() || !distance_m.is_finite() || distance_m < 0. {
+            return None;
+        }
+        let (lat, lon): (f64, f64) = EARTH.direct(self.lat, self.lon, bearing_deg, distance_m);
+        Self::new(lat, lon)
     }
 
     pub fn mercator(self) -> (f64, f64) {

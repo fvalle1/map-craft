@@ -75,6 +75,19 @@ impl Engine {
         match id {
             "edit.undo" => self.undo(),
             "edit.redo" => self.redo(),
+            "device.preview" | "device.send" => crate::devices::send(
+                &self.lib,
+                &self.view.selection,
+                id,
+                args,
+                self.clock.now_ms(),
+            ),
+            "library.export"
+            | "library.export_selection"
+            | "library.export_list"
+            | "library.export_all" => {
+                crate::exchange::export(&self.lib, &self.view.selection, id, args)
+            }
             _ => {
                 let cmd = self.registry.build(id, args)?;
                 self.execute(cmd)
@@ -86,6 +99,9 @@ impl Engine {
     pub fn execute(&mut self, mut cmd: Box<dyn Command>) -> Result<Outcome, Error> {
         let now = self.clock.now_ms();
         let outcome = self.atomically(|lib| cmd.apply(lib, now))?;
+        if !cmd.changed() {
+            return Ok(outcome);
+        }
         self.undo.push(cmd);
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);

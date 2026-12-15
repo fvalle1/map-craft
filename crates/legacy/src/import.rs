@@ -144,6 +144,23 @@ fn legacy_extra(fields: serde_json::Value) -> serde_json::Value {
     serde_json::json!({ "legacy": fields })
 }
 
+/// Segment.times is dense. Keep mixed segments in item metadata by
+/// zero-based segment index with a null for each missing point time.
+fn segment_times(
+    seconds: &[Option<i64>],
+    index: usize,
+    partial_times: &mut serde_json::Map<String, serde_json::Value>,
+) -> Vec<i64> {
+    let millis = seconds.iter().map(|t| t.and_then(|t| t.checked_mul(1000)));
+    if let Some(times) = millis.clone().collect::<Option<Vec<_>>>() {
+        return times;
+    }
+    if millis.clone().any(|time| time.is_some()) {
+        partial_times.insert(index.to_string(), millis.collect());
+    }
+    Vec::new()
+}
+
 /// Looks up `key` among earlier imports; if absent, queues a new item made by `make`.
 fn add(
     lib: &Library,
@@ -186,7 +203,11 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
                 ms(w.created, now_ms),
             );
             item.notes = w.comment.clone();
-            item.extra = legacy_extra(serde_json::json!({ "class": w.class }));
+            let mut fields = serde_json::json!({ "class": w.class });
+            if let Some(words) = w.after_proximity {
+                fields["after_proximity"] = serde_json::json!(words);
+            }
+            item.extra = legacy_extra(fields);
             item
         };
         let id = add(lib, &mut out, ItemType::Waypoint, &w.key, &make)?;
@@ -221,22 +242,17 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
         by_name.entry((ItemType::Route, name)).or_default().push(id);
         all_ids.push(id);
     }
-    let mut partial_times = Vec::new();
     for t in &data.tracks {
         let make = || {
+            let mut partial_times = serde_json::Map::new();
             let segments = t
                 .segments
                 .iter()
-                .map(|s| Segment {
+                .enumerate()
+                .map(|(index, s)| Segment {
                     points: s.points.clone(),
                     elevation: s.elevation.clone(),
-                    // The library keeps times only when every point has one.
-                    times: s
-                        .times
-                        .iter()
-                        .map(|t| t.and_then(|t| t.checked_mul(1000)))
-                        .collect::<Option<Vec<i64>>>()
-                        .unwrap_or_default(),
+                    times: segment_times(&s.times, index, &mut partial_times),
                 })
                 .collect();
             let first_time = t
@@ -245,31 +261,20 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
                 .flat_map(|s| s.times.iter().flatten())
                 .next()
                 .copied();
-            Item::new(
+            let mut item = Item::new(
                 t.name.clone(),
                 Geometry::Track { segments },
                 ms(t.created.or(first_time), now_ms),
-            )
+            );
+            if !partial_times.is_empty() {
+                item.extra = serde_json::Value::from_iter([("partial_times", partial_times)]);
+            }
+            item
         };
         let id = add(lib, &mut out, ItemType::Track, &t.key, &make)?;
         let name = t.name.as_str();
-        let some_times = t
-            .segments
-            .iter()
-            .any(|s| s.times.iter().any(Option::is_some) && s.times.iter().any(Option::is_none));
-        if some_times && out.items.last().map(|i| i.id) == Some(id) {
-            partial_times.push(t.name.clone());
-        }
         by_name.entry((ItemType::Track, name)).or_default().push(id);
         all_ids.push(id);
-    }
-    for name in partial_times {
-        out.issues.push(Issue {
-            severity: Severity::Partial,
-            subject: format!("track \u{201c}{name}\u{201d}"),
-            reason: "only some of its points have a time, so its point times were not imported"
-                .into(),
-        });
     }
 
     if out.is_empty() {

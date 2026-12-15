@@ -4,15 +4,22 @@
 //! so the UI, `mapcraft-cli`, the command palette and MCP behave identically.
 
 mod commands;
+mod devices;
+pub use devices::device_files;
 mod engine;
+mod exchange;
+pub use exchange::ImportGpx;
 mod import_legacy;
+mod inspector;
+pub use inspector::{TRACK_COLORS, TrackStats, waypoint_links};
 mod registry;
 mod state;
 mod tasks;
+mod tracks;
 
 pub use commands::PutItems;
 pub use engine::{Clock, Engine, SystemClock};
-pub use import_legacy::{ImportLegacy, ImportLegacyTask};
+pub use import_legacy::{ImportLegacy, ImportLegacyTask, ReviewedImport};
 pub use registry::{CommandInfo, CommandStatus, Registry};
 pub use state::{Camera, Panels, Tool, ViewState};
 pub use tasks::{CancelToken, Progress, Task, TaskId, TaskState, TaskStatus};
@@ -24,6 +31,10 @@ use library::Library;
 /// `apply` may run again after `undo` (redo), so anything it generates, such as new ids,
 /// is created once and kept in the command.
 pub trait Command: Send {
+    /// An idempotent no-op must not consume an undo step or invalidate redo.
+    fn changed(&self) -> bool {
+        true
+    }
     fn id(&self) -> &'static str;
     fn apply(&mut self, lib: &Library, now_ms: i64) -> Result<Outcome, Error>;
     fn undo(&mut self, lib: &Library) -> Result<(), Error>;

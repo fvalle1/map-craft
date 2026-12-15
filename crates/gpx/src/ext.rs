@@ -1,6 +1,6 @@
 //! The device extensions MapCraft understands (`docs/spec/formats/gpx-extensions.md`).
 
-use crate::xml::Element;
+use crate::xml::{Element, Node};
 use crate::{Role, Sensors};
 use geo::Coord;
 
@@ -160,6 +160,44 @@ pub fn read_path(exts: &[Element]) -> Vec<Coord> {
             Coord::new(lat, lon)
         })
         .collect()
+}
+
+/// Keep the original XML, including nested directions, for unchanged legs.
+/// Recalculation invalidates the old geometry and its per-vertex directions.
+pub fn write_path(exts: &mut Vec<Element>, path: &[Coord]) {
+    if read_path(exts) == path {
+        return;
+    }
+    const CONTAINER: &str = "RoutePointExtension";
+    for e in exts.iter_mut().filter(|e| e.is(NS_GPXX, CONTAINER)) {
+        e.remove_children(|e| e.is(NS_GPXX, "rpt"));
+    }
+    exts.retain(|e| !(e.is(NS_GPXX, CONTAINER) && e.children.is_empty() && e.attrs.is_empty()));
+    if path.is_empty() {
+        return;
+    }
+    let mut new = Element::new(Some(NS_GPXX), Some("gpxx"), CONTAINER);
+    let container = exts.iter_mut().find(|e| e.is(NS_GPXX, CONTAINER));
+    let create = container.is_none();
+    let target = container.unwrap_or(&mut new);
+    // The device schema puts rpt before the optional Extensions child.
+    let at = target
+        .children
+        .iter()
+        .position(|node| matches!(node, Node::Element(e) if e.is(NS_GPXX, "Extensions")))
+        .unwrap_or(target.children.len());
+    target.children.splice(
+        at..at,
+        path.iter().map(|p| {
+            let mut rpt = Element::new(Some(NS_GPXX), Some("gpxx"), "rpt");
+            rpt.attrs.push(("lat".into(), p.lat().to_string()));
+            rpt.attrs.push(("lon".into(), p.lon().to_string()));
+            Node::Element(rpt)
+        }),
+    );
+    if create {
+        exts.push(new);
+    }
 }
 
 /// Reads track-point values from the v1 or v2 track-point extension (v2 adds speed,

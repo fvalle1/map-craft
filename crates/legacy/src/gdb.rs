@@ -21,6 +21,9 @@ pub struct Waypoint {
     /// The `u32` after the name: 0 for waypoints the user placed; other values were seen
     /// on waypoints made by the router. Kept for reference only.
     pub class: u32,
+    /// Two raw words immediately after the optional proximity. Their meanings
+    /// are unconfirmed, so neither is used to choose a waypoint symbol.
+    pub after_proximity: Option<[u32; 2]>,
     pub at: Coord,
     pub comment: String,
     /// Creation time, Unix seconds, when it could be decoded.
@@ -183,12 +186,22 @@ fn waypoint(p: &[u8]) -> Result<Waypoint, String> {
     Ok(Waypoint {
         name,
         class,
+        after_proximity: after_proximity(r),
         at,
         comment,
         created: waypoint_time(p),
         elevation: waypoint_elevation(p),
         key: String::new(),
     })
+}
+
+fn after_proximity(mut r: Reader<'_>) -> Option<[u32; 2]> {
+    match r.u8()? {
+        0 => (),
+        1 => r.skip(8)?,
+        _ => return None,
+    }
+    Some([r.u32()?, r.u32()?])
 }
 
 /// Elevation: `01` + `f64` metres, then six zero bytes, then the two time stamps (see

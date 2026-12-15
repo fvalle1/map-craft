@@ -1,8 +1,8 @@
 # 011 Desktop UI: window, map view and panels
-Status: open
-Owner: —
-Branch: —
-Depends on: 001 (done). Engine wiring waits for 012; the first milestone below needs neither 010 nor 012.
+Status: done
+Owner: desktop UI agent
+Branch: task/011-accessibility (PR #37)
+Depends on: 001, 010 and 012 (done)
 Owns: `crates/tiles`, `crates/ui`, `apps/mapcraft`
 
 ## Goal
@@ -51,3 +51,20 @@ The MapCraft desktop window on Apple Silicon macOS. The UX source of truth is `d
   - Tile tests run against a local tile source only.
 - **Milestone B:** ux.md §2 and §3 acceptance items that involve the UI.
 - **For every UI PR:** attach `--snapshot` images, and ask task 006 to review the UX before marking it ready.
+
+## Part B progress
+
+PR #22 carries forward the window from closed PR #12. It adds library
+navigation, map data, selection, editing through the engine, undo and backup
+recovery. The branch includes local snapshot fixtures and AccessKit reports.
+Task 006 reviewed the merged work in PRs #12 and #22. The engine does not yet expose device-specific
+queries, smart-list creation or an independent restore-from-Trash command.
+
+
+## Accessibility follow-up
+
+The toolbar comes first in keyboard and AccessKit traversal. Active tool,
+panel visibility and scroll direction are exposed in the tree. Local light
+and dark snapshots and both built-in online source previews use synthetic
+tiles. Each image in `apps/mapcraft/tests/snapshots/` has a matching
+AccessKit report. PR #37 requests task 006 UX review.

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>MapCraft</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#65D9CE"/>
+      <stop offset=".54" stop-color="#E9F6CE"/>
+    </linearGradient>
+    <linearGradient id="slope" x2=".28" y2="1">
+      <stop stop-color="#268C82"/>
+      <stop offset="1" stop-color="#005355"/>
+    </linearGradient>
+    <linearGradient id="meadow" x2=".85" y2=".6">
+      <stop stop-color="#DAF59E"/>
+      <stop offset="1" stop-color="#63CF91"/>
+    </linearGradient>
+    <linearGradient id="forest" x1="0" y1="0" x2=".9" y2=".7">
+      <stop stop-color="#007466"/>
+      <stop offset="1" stop-color="#003C44"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1024V1024H0Z"/>
+  <circle cx="755" cy="257" r="133" fill="#FFB332"/>
+  <path fill="url(#slope)" d="M0 527L356 188Q384 162 412 191L724 533L847 417Q870 395 895 415L1024 510V1024H0Z"/>
+  <path fill="#55B9A1" d="M0 527L356 188Q384 162 412 191L463 245L373 234L234 538L0 663Z"/>
+  <path fill="#FFFCE7" d="M278 260L356 188Q384 162 412 191L523 309L428 268L392 324L363 265L296 302L321 246Z"/>
+  <path fill="url(#meadow)" d="M0 389C306 427 484 587 699 585Q852 584 1024 496V1024H0Z"/>
+  <path fill="url(#forest)" d="M0 823C294 590 729 629 1024 441V1024H0Z"/>
+  <path fill="#FFFAE3" d="M201 1024C260 892 448 837 623 774C698 747 705 732 641 716L395 658C272 630 288 574 391 542L505 491C541 480 537 469 508 463L371 430Q353 425 372 417C459 420 554 425 597 450C640 475 627 506 560 534L453 595L714 651C894 689 874 790 733 860C606 923 508 954 464 1024Z"/>
+</svg>

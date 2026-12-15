@@ -1,7 +1,59 @@
 #![forbid(unsafe_code)]
 #[path = "../../../../crates/osm/tests/it/fixture.rs"]
 mod fixture;
+#[path = "../../../../crates/legacy/tests/it/synth.rs"]
+mod legacy_fixture;
 use std::{fs, process::Command};
+
+#[test]
+fn legacy_preview_uses_no_scratch_files_and_counts_existing_imports() {
+    let dir = std::env::temp_dir().join(format!("mapcraft-cli-preview-{}", std::process::id()));
+    let src = dir.join("source");
+    legacy_fixture::library().write(&src);
+    let file = dir.join("library #1%20.mapcraft");
+    let preview = || {
+        // Scratch directories cannot be created below this regular file.
+        let no_temp = src.join("Database/4.8/AllData.gdb");
+        let output = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+            .env("TMPDIR", &no_temp)
+            .env("TMP", &no_temp)
+            .env("TEMP", &no_temp)
+            .args(["import-legacy", "--dry-run", "--json", "--path"])
+            .arg(&src)
+            .arg("--library")
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let first = preview();
+    assert_eq!(first["new"]["tracks"], 1);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+    {
+        let lib = library::Library::open(&file).unwrap();
+        let data = legacy::read_library(&src).unwrap();
+        let plan = legacy::prepare(&data, &lib, 0).unwrap();
+        lib.transaction(|l| plan.apply(l, 0)).unwrap();
+        // The committed import is still in the live write-ahead log.
+        assert_eq!(preview()["already_imported"], first["new"]);
+    }
+    let before = fs::read(&file).unwrap();
+    {
+        let preview_lib = library::Library::open_for_preview(&file).unwrap();
+        assert!(
+            preview_lib
+                .new_list("Must not be written", None, None)
+                .is_err()
+        );
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    }
+    assert_eq!(preview()["already_imported"], first["new"]);
+    assert_eq!(fs::read(&file).unwrap(), before);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
 
 #[test]
 fn build_then_plan_offline() {
@@ -38,6 +90,16 @@ fn build_then_plan_offline() {
     assert!(gpx.status.success());
     let xml = String::from_utf8(gpx.stdout).unwrap();
     assert!(xml.contains("<rtept") && xml.contains("Elevation unavailable"));
+    let route = gpx::parse(xml.as_bytes()).unwrap().routes.remove(0);
+    assert_eq!(route.points.len(), 2);
+    assert!(route.points.iter().all(|p| p.role == gpx::Role::Via));
+    assert!(route.points[0].path.len() > route.points.len());
+    assert_eq!(
+        route.points[0].path.first(),
+        Some(&route.points[0].point.at)
+    );
+    assert_eq!(route.points[0].path.last(), Some(&route.points[1].point.at));
+    assert!(route.points[1].path.is_empty());
     let json = plan("0,0.002", true);
     assert!(json.status.success());
     let doc = String::from_utf8(json.stdout).unwrap();
@@ -83,4 +145,190 @@ fn help_lists_every_subcommand() {
         .expect("runs");
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("import-legacy"));
+}
+
+#[test]
+fn command_runner_exchanges_gpx_between_libraries() {
+    let dir = std::env::temp_dir().join(format!("mapcraft-cli-gpx-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let input = dir.join("input.gpx");
+    let output = dir.join("export.gpx");
+    fs::write(&input,r#"<gpx version="1.0" creator="MapCraft"><wpt lat="47" lon="11"><name>Meadow</name></wpt></gpx>"#).unwrap();
+    for (db, id, path) in [
+        ("a", "library.import", &input),
+        ("a", "library.export", &output),
+        ("b", "library.import", &output),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+            .args(["command", "run", id, "--library"])
+            .arg(dir.join(db))
+            .arg("--args")
+            .arg(serde_json::json!({"path":path}).to_string())
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+    }
+    let names = |db: &str| {
+        library::Library::open(&dir.join(db))
+            .unwrap()
+            .summaries(library::View::All)
+            .unwrap()
+            .into_iter()
+            .map(|s| s.name)
+            .collect::<Vec<_>>()
+    };
+    assert!(!names("a").is_empty());
+    assert_eq!(names("a"), names("b"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn isolated_cli(root: &std::path::Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"));
+    cmd.env("HOME", root)
+        .env("USERPROFILE", root)
+        .env("LOCALAPPDATA", root.join("Local"))
+        .env("XDG_DATA_HOME", root.join("Data"));
+    cmd
+}
+
+fn data_folder(root: &std::path::Path) -> std::path::PathBuf {
+    if cfg!(target_os = "macos") {
+        root.join("Library/Application Support")
+    } else if cfg!(windows) {
+        root.join("Local")
+    } else {
+        root.join("Data")
+    }
+    .join("MapCraft")
+}
+
+#[test]
+fn commands_share_a_default_library_unless_overridden() -> Result<(), Box<dyn std::error::Error>> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-home-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let data = data_folder(&root);
+    let default = data.join("library.mapcraft");
+    let explicit = root.join("another.mapcraft");
+    for args in [&["--help"][..], &["command", "list"]] {
+        assert!(isolated_cli(&root).args(args).output()?.status.success());
+    }
+    assert!(!data.exists());
+
+    let create_folder = |name| {
+        let mut cmd = isolated_cli(&root);
+        cmd.args(["command", "run", "library.new_folder", "--args"])
+            .arg(serde_json::json!({"name": name}).to_string());
+        cmd
+    };
+    let other = create_folder("Other")
+        .arg("--library")
+        .arg(&explicit)
+        .output()?;
+    assert!(other.status.success(), "{other:?}");
+    assert!(explicit.is_file());
+    assert!(!data.exists());
+    for name in ["First", "Second"] {
+        let result = create_folder(name).output()?;
+        assert!(result.status.success(), "{result:?}");
+    }
+    assert!(default.is_file());
+    let mut names: Vec<_> = library::Library::open(&default)?
+        .folders()?
+        .into_iter()
+        .map(|folder| folder.name)
+        .collect();
+    names.sort();
+    assert_eq!(names, ["First", "Second"]);
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+#[test]
+fn relative_data_directory_falls_back_to_home() -> std::io::Result<()> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-fallback-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let result = isolated_cli(&root)
+        .current_dir(&root)
+        .env("XDG_DATA_HOME", "relative")
+        .args([
+            "command",
+            "run",
+            "library.new_folder",
+            "--args",
+            r#"{"name":"Local"}"#,
+        ])
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    assert!(!root.join("relative").exists());
+    assert!(
+        root.join(".local/share/MapCraft/library.mapcraft")
+            .is_file()
+    );
+    fs::remove_dir_all(root)
+}
+
+#[test]
+fn legacy_import_creates_default_only_after_preview() -> Result<(), Box<dyn std::error::Error>> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-import-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let source = root.join("source");
+    legacy_fixture::library().write(&source);
+    let data = data_folder(&root);
+    let import = || {
+        let mut cmd = isolated_cli(&root);
+        cmd.args(["import-legacy", "--path"]).arg(&source);
+        cmd
+    };
+    let preview = import().arg("--dry-run").output()?;
+    assert!(preview.status.success(), "{preview:?}");
+    assert!(!data.exists());
+    let saved = import().output()?;
+    assert!(saved.status.success(), "{saved:?}");
+    let file = data.join("library.mapcraft");
+    assert!(file.is_file());
+    assert!(
+        !library::Library::open(&file)?
+            .summaries(library::View::All)?
+            .is_empty()
+    );
+    let again = import().args(["--dry-run", "--json"]).output()?;
+    assert!(again.status.success(), "{again:?}");
+    let report: serde_json::Value = serde_json::from_slice(&again.stdout)?;
+    assert_eq!(report["new"]["tracks"], 0);
+    assert_eq!(report["already_imported"]["tracks"], 1);
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn explicit_device_folder_supports_receive_preview_and_send()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = std::env::temp_dir().join(format!("mapcraft-cli-usb-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let folder = root.join("GPX");
+    fs::create_dir(&folder)?;
+    let original=br#"<gpx version="1.1" creator="MapCraft" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="40" lon="7"><name>Spring</name></wpt></gpx>"#;
+    fs::write(folder.join("walk.gpx"), original)?;
+    let run = |id: &str,
+               args: serde_json::Value|
+     -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+        let out = isolated_cli(&root)
+            .args(["command", "run", id, "--device-folder"])
+            .arg(&root)
+            .arg("--args")
+            .arg(args.to_string())
+            .output()?;
+        assert!(out.status.success(), "{out:?}");
+        Ok(serde_json::from_slice(&out.stdout)?)
+    };
+    let received = run("device.receive", serde_json::json!({"file":"walk.gpx"}))?;
+    let args = serde_json::json!({"items":received["created"]});
+    run("device.preview", args.clone())?;
+    assert_eq!(fs::read_dir(&folder)?.count(), 1);
+    run("device.send", args)?;
+    assert_eq!(fs::read_dir(&folder)?.count(), 2);
+    assert_eq!(fs::read(folder.join("walk.gpx"))?, original);
+    fs::remove_dir_all(root)?;
+    Ok(())
 }

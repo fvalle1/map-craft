@@ -25,3 +25,15 @@ fn valid_bounds_and_projection() {
         assert!(point.distance(Coord::from_mercator(x, y).unwrap()) < 1e-6);
     }
 }
+
+#[test]
+fn direct_geodesic_matches_inverse_across_the_date_line() {
+    let a = Coord::new(72.0, 179.0).unwrap();
+    let b = Coord::new(71.1, -178.5).unwrap();
+    let midpoint = a.at_distance(a.bearing(b), a.distance(b) / 2.).unwrap();
+    assert!((a.distance(midpoint) - midpoint.distance(b)).abs() < 1e-6);
+    let end = a.at_distance(a.bearing(b), a.distance(b)).unwrap();
+    assert!(end.distance(b) < 1e-6);
+    assert!(a.at_distance(f64::NAN, 1.).is_none());
+    assert!(a.at_distance(0., -1.).is_none());
+}

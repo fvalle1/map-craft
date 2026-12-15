@@ -340,6 +340,7 @@ fn legacy_data() -> legacy::LegacyData {
     let waypoint = |name: &str, lat: f64| legacy::gdb::Waypoint {
         name: name.into(),
         class: 0,
+        after_proximity: None,
         at: Coord::new(lat, 7.0).unwrap(),
         comment: String::new(),
         created: Some(1_700_000_000),
@@ -400,3 +401,70 @@ fn legacy_import_of_a_missing_folder_changes_nothing() {
     assert_eq!(snapshot(&e), before);
     assert!(!e.can_undo());
 }
+
+mod exchange;
+mod tracks;
+
+mod inspector;
+#[test]
+fn reviewed_snapshot_can_skip_lists_and_undo() {
+    let mut e = engine();
+    let before = snapshot(&e);
+    let task = ReviewedImport {
+        data: legacy_data(),
+        keep_lists: false,
+    };
+    e.spawn(Box::new(task)).unwrap();
+    let start = Instant::now();
+    loop {
+        if let Some((_, outcome)) = e.poll().pop() {
+            outcome.unwrap();
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(8));
+        std::thread::yield_now();
+    }
+    assert!(e.library().folders().unwrap().is_empty());
+    assert!(e.library().lists().unwrap().is_empty());
+    assert!(!e.library().summaries(View::Unlisted).unwrap().is_empty());
+    e.undo().unwrap();
+    assert_eq!(snapshot(&e), before);
+}
+
+#[test]
+fn smart_list_follows_edits_and_survives_undo_and_redo() -> Result<(), Box<dyn std::error::Error>> {
+    let mut e = engine();
+    let item = wpt("River", 0);
+    e.library().put_item(&item)?;
+    let rule = library::Rule {
+        all: vec![
+            library::Clause::Text {
+                contains: "hut".to_owned(),
+            },
+            library::Clause::Kind {
+                any_of: vec![library::Kind::Waypoint],
+            },
+        ],
+    };
+    let create = json!({"name":"Huts","rule":rule});
+    e.run("library.new_smart_list", create)?;
+    let list = e.library().lists()?.first().ok_or("list missing")?.id;
+    assert!(e.library().summaries(View::List(list))?.is_empty());
+    e.run("item.rename", json!({"item":item.id,"name":"Hut"}))?;
+    assert_eq!(
+        e.library()
+            .summaries(View::List(list))?
+            .first()
+            .map(|s| s.id),
+        Some(item.id)
+    );
+    e.undo()?;
+    assert!(e.library().summaries(View::List(list))?.is_empty());
+    e.undo()?;
+    assert!(e.library().lists()?.is_empty());
+    e.redo()?;
+    assert_eq!(e.library().list(list)?.rule, Some(rule));
+    assert!(e.library().add_to_list(list, &[item.id]).is_err());
+    Ok(())
+}
+mod devices;

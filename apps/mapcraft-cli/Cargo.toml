@@ -12,6 +12,7 @@ workspace = true
 engine.workspace = true
 geo.workspace = true
 gmap.workspace = true
+gpx.workspace = true
 legacy.workspace = true
 library.workspace = true
 osm.workspace = true

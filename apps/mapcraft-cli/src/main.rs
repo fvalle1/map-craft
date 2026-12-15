@@ -2,6 +2,7 @@
 mod command;
 mod import_legacy;
 mod map;
+mod route_gpx;
 use geo::Coord;
 use route::{Graph, Mode, NoElevation, Plan, Profile, RoutePoint, Stats, Status};
 use std::{
@@ -125,18 +126,7 @@ fn plan(args: &[String]) -> Result<()> {
         }
     }
     if !json {
-        let stats = plan.stats();
-        writeln!(
-            out,
-            r#"<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MapCraft" xmlns="http://www.topografix.com/GPX/1/1">
-<rte><desc>Hiking, {:.1} m, estimated {:.0} s at flat speed (pace 1.0). Elevation unavailable. © OpenStreetMap contributors (ODbL).</desc>"#,
-            stats.distance_m, stats.seconds
-        )?;
-        for p in plan.geometry().ok_or("incomplete route")? {
-            writeln!(out, r#"<rtept lat="{}" lon="{}"/>"#, p.lat(), p.lon())?;
-        }
-        writeln!(out, "</rte></gpx>")?;
+        route_gpx::write(&mut out, &plan)?;
         out.flush()?;
     }
     Ok(())

@@ -8,7 +8,13 @@ use std::path::Path;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const USAGE: &str = "  mapcraft-cli command list [--json]
-  mapcraft-cli command run <id> --library <file> [--args <json>]";
+  mapcraft-cli command run <id> [--library <file>] [--args <json>] [--device-folder DIR]
+    device.preview / device.send  {\"items\":[\"UUID\"],\"max_points\":500,\"routes_as_tracks\":false}
+    device.receive  {\"file\":\"walk.gpx\"}
+    Mounted GPX folders only. MTP, FIT and eject are unsupported.
+    Uses the desktop library by default.
+    library.import  {\"path\":\"walk.gpx\"}  (optional list UUID)
+    library.export  {\"path\":\"out.gpx\"}   (optional list UUID or items array)";
 
 pub fn main(args: &[String]) -> Result<()> {
     match args {
@@ -38,17 +44,51 @@ fn list_commands(json: bool) -> Result<()> {
 
 fn run_command(id: &str, rest: &[String]) -> Result<()> {
     let (mut library, mut args) = (None, serde_json::Value::Object(Default::default()));
+    let mut folder = None;
     let mut it = rest.iter();
     while let Some(flag) = it.next() {
         match flag.as_str() {
+            "--device-folder"
+                if matches!(id, "device.preview" | "device.receive" | "device.send") =>
+            {
+                folder = Some(it.next().ok_or("--device-folder needs a directory")?);
+            }
             "--library" => library = Some(it.next().ok_or("--library needs a file")?),
             "--args" => args = serde_json::from_str(it.next().ok_or("--args needs JSON")?)?,
             other => return Err(format!("unknown option {other}\nUsage\n{USAGE}").into()),
         }
     }
-    let library = library.ok_or("--library <file> is required")?;
-    let mut engine = Engine::new(Library::open(Path::new(library))?, Box::new(SystemClock))?;
+    if let Some(folder) = folder {
+        let options = args.as_object_mut().ok_or("expected an options object")?;
+        if options
+            .insert("folder".into(), serde_json::Value::String(folder.clone()))
+            .is_some()
+        {
+            return Err("Supply the device folder only once".into());
+        }
+    }
+    let lib = if matches!(id, "device.preview" | "device.send") {
+        let path = match library {
+            Some(path) => std::path::PathBuf::from(path),
+            None => library::default_path()?,
+        };
+        Library::open_for_preview(&path)?
+    } else {
+        open_library(library.map(Path::new))?
+    };
+    let mut engine = Engine::new(lib, Box::new(SystemClock))?;
     let outcome = engine.run(id, args)?;
     writeln!(io::stdout().lock(), "{}", serde_json::to_string(&outcome)?)?;
     Ok(())
+}
+
+/// Only the implicit destination may require a new application directory.
+/// Preserve the caller's choice of directory for an explicit path.
+pub(crate) fn open_library(path: Option<&Path>) -> Result<Library> {
+    if let Some(path) = path {
+        return Ok(Library::open(path)?);
+    }
+    let file = library::default_path()?;
+    std::fs::create_dir_all(file.parent().ok_or("invalid library location")?)?;
+    Ok(Library::open(&file)?)
 }
