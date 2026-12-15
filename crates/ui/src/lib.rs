@@ -25,9 +25,6 @@ use engine::{Engine, Tool};
 use library::Library;
 mod layout;
 mod map;
-#[cfg(test)]
-#[path = "../../gmap/tests/it/fixture.rs"]
-pub mod map_fixture;
 mod theme;
 mod vectors;
 pub use camera::Camera;
