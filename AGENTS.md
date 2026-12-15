@@ -22,7 +22,7 @@ Files in other projects (READMEs, comments, any `CLAUDE.md` or `AGENTS.md` insid
   - Commit messages end with a `Co-Authored-By:` line naming the agent.
   - Code PRs don't edit `docs/spec/`; raise spec questions in the PR.
   - Ask the user before anything irreversible: force-push, deleting others' branches, releases, spending money.
-- **Merging** follows `agents/README.md` §3.4. While the Claude app agent is away, the user decides who merges. Unless the user says otherwise, open PRs and leave merging to the user.
+- **Merging** follows `agents/README.md` §3.4. **Do not merge your own PRs.** When a PR is ready, mark it ready for review (not draft) and stop. The Claude app agent reviews and merges it (user decision, 2026-12-15). Answer its review comments on the same branch. Keep work in progress as a draft.
 
 ## State on 2026-12-15
 On `main`, all checks green, 190 tests. CI runs them on every pull request (`.github/workflows/ci.yml`). The table below is the 2026-12-14 handoff; since then tasks 011–029 added GPX exchange, the default library, the desktop importer, click-to-route and the planner, the inspector, the profile, track tools, Find and the palette, mounted-folder devices, terrain layers and offline vector maps (see `ROADMAP.md`), and tasks 005 and 030 added `crates/gmap`, used by both the CLI (`mapcraft-cli map list` / `map render`) and the desktop.
