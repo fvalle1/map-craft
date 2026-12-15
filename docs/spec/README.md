@@ -10,6 +10,7 @@ This folder is the only source of truth for how MapCraft behaves. Screenshots in
 | [formats/legacy-library.md](formats/legacy-library.md) | Clean-room notes on the reference app's library files, for the importer (§13) |
 | [formats/img-format.md](formats/img-format.md) | Clean-room notes on the `.gmap`/`.img` map format, with sources |
 | [formats/fit.md](formats/fit.md) | What MapCraft imports from FIT activity and course files |
+| [formats/jnx.md](formats/jnx.md) | BirdsEye imagery: what MapCraft reads (read only, never sent to devices) |
 
 ## Screenshot index
 
