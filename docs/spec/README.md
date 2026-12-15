@@ -43,6 +43,10 @@ All consulted read-only; nothing was copied into the repo.
 - **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas (namespaces and element names only). We did not disassemble or decompile any executables or frameworks.
 - **The user's own library files** (`~/Library/Application Support/Garmin/BaseCamp/Database/4.8/`): file magics and headers observed with `xxd` for `formats/legacy-library.md`.
 - **`.img` format** (`formats/img-format.md`): QMapShack's Garmin map reader (GPL-3.0-or-later, ported in `crates/gmap`, see `assets/ATTRIBUTION.md`); the public [IMG format overview](https://imgforge.garmin.allfabox.fr/en/reference/garmin-img-format/) and observations of a Freizeitkarte download, used for `crates/render`'s first reader (task 020).
+- **Devices and maps on devices** (§9, tasks 037–038, 2026-12-15):
+  - the [`mtp-rs`](https://crates.io/crates/mtp-rs) crate page (MIT OR Apache-2.0, pure Rust on `nusb`);
+  - [OpenMTP](https://github.com/ganeshrvel/openmtp) (MIT), its README only, for behaviour;
+  - the OpenStreetMap wiki's [OSM Map On Garmin](https://wiki.openstreetmap.org/wiki/OSM_Map_On_Garmin) (CC BY-SA), and its help-forum answers on where units look for `.img` files (`Garmin/` folder; older units read only `gmapsupp.img`).
 - **The READMEs** of two similar open-source Mac projects, both **GPL-3.0**. Their source code was not read for this spec. Since MapCraft is now GPL-3.0-or-later, it MAY be read and reused under CLAUDE.md rule 5:
   - `mattackerman808/swiftcamp` (Swift, touring-focused). Ideas taken: import from the reference app's backups; testable stand-in device folder; scripted UI actions for tests; find along route; MTP device support.
   - `jjdejong/HighCamp` (Swift, rides and hikes). Ideas taken: several `.img` maps shown at once; relief from the maps' own heights; steep sections marked on the map; bridges and tunnels levelled in profiles; explicit straight legs where routing fails; a list exported as one GPX; map pictures and printed reports; FIT courses.

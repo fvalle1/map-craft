@@ -421,7 +421,20 @@ Results are limited to a radius from the screen centre (default 500 miles), can 
   - Options are per device and are shown in the send sheet with a preview: points before and after simplification, and the route as a track if the device needs it.
   - Writing goes to the device's GPX folder in one new file per send, named with the date and the first item's name. Existing files are never overwritten.
 - **Eject:** ⌘E, with a warning if a write is still running.
-- **MTP devices (later, M5+):** newer units (watches, bike computers, recent handhelds) appear over MTP rather than as a disk. macOS has no built-in MTP support. MapCraft will speak MTP itself over USB through a pure-Rust USB crate (preferred). LGPL `libmtp` is licence-compatible and is the fallback. Until then the device section says MTP devices aren't supported yet.
+- **MTP devices** (user request, 2026-12-15; task 037). Newer units (recent handhelds, watches, bike computers) appear over MTP rather than as a disk, and macOS has no built-in MTP support. MapCraft speaks MTP itself through a pure-Rust library (`mtp-rs`, MIT/Apache-2.0).
+  - An MTP unit shows under *Devices* like a disk-mode unit, with one entry per storage (internal memory, SD card) and its free space. Receive and send work the same way.
+  - Writes go to a temporary name first and are renamed when complete, so pulling the cable never leaves a half file on the unit. Long transfers show progress and can be cancelled; cancelling removes the partial file.
+  - If another app holds the device (for example a photo importer or another MTP tool), MapCraft says so and how to close it. It never closes other apps itself.
+- **Send a map to a device** (user request, 2026-12-15; task 038). The map used to plan a trip can go on the unit too.
+  - Map ▸ *Send Map to Device…*, or *Send map for this route* in the send sheet. Area choices:
+    - the tiles around the selected routes and tracks, with a margin (default 5 km);
+    - a box dragged on the map;
+    - the whole map.
+  - The sheet shows the chosen area on the map, its size against the free space on the chosen storage, and the map's own licence text.
+  - MapCraft writes one map file on the unit (`Garmin/<map name> (MapCraft).img`). The map data is copied unchanged from the installed map, never re-drawn. The unit lists the map under its own name.
+  - Older units read only one file, `gmapsupp.img`. That name is an option in the sheet. If the file exists, MapCraft says which map is in it and asks before replacing it. Other map files on the unit are never touched.
+  - Locked maps are refused with a plain reason; MapCraft never tries to unlock a map.
+  - Until it has been checked on a real unit, the feature is labelled *preview*.
 - **Course files:** sending a route or track as a FIT course is planned for devices that prefer courses to GPX.
 - **No proprietary device protocols** beyond MTP and USB mass storage.
 - **Testing:** any folder can be designated a stand-in device (`--device-folder DIR`), so transfer is testable without hardware.
