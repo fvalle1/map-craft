@@ -2,7 +2,8 @@ use crate::Error;
 use rusqlite::Connection;
 
 /// Ordered migrations; index + 1 is the schema version it produces.
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE item (
   id          BLOB PRIMARY KEY,
   kind        TEXT NOT NULL CHECK (kind IN ('waypoint','route','track')),
@@ -69,7 +70,9 @@ CREATE TABLE import_source (
 );
 
 CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-"#];
+"#,
+    "ALTER TABLE geometry ADD COLUMN sensors TEXT;",
+];
 
 pub const VERSION: i64 = MIGRATIONS.len() as i64;
 

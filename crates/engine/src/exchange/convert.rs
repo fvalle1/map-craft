@@ -94,45 +94,86 @@ pub(super) fn import(doc: Gpx, cancel: &CancelToken) -> Result<Vec<Item>, Error>
     Ok(items)
 }
 
+/// Accumulate both import formats without manufacturing a GPX XML tree for FIT.
+#[derive(Default)]
+pub(super) struct TrackBuilder {
+    segments: Vec<Segment>,
+    current: Segment,
+    times: Vec<Option<i64>>,
+    samples: Vec<library::SensorSample>,
+    partial: serde_json::Map<String, Value>,
+    readings: std::collections::BTreeMap<usize, Vec<library::SensorSample>>,
+    first: Option<i64>,
+}
+
+impl TrackBuilder {
+    pub fn push(
+        &mut self,
+        at: Coord,
+        time: Option<i64>,
+        elevation: Option<f64>,
+        sample: library::SensorSample,
+    ) {
+        self.first = self.first.or(time);
+        self.current.points.push(at);
+        self.current.elevation.push(elevation);
+        self.times.push(time);
+        self.samples.push(sample);
+    }
+    pub fn end_segment(&mut self) {
+        let index = self.segments.len();
+        let mut segment = std::mem::take(&mut self.current);
+        let times = std::mem::take(&mut self.times);
+        let samples = std::mem::take(&mut self.samples);
+        if samples
+            .iter()
+            .any(|s| *s != library::SensorSample::default())
+        {
+            self.readings.insert(index, samples);
+        }
+        if segment.elevation.iter().all(Option::is_none) {
+            segment.elevation.clear();
+        }
+        if times.iter().all(Option::is_some) {
+            segment.times = times.into_iter().flatten().collect();
+        } else if times.iter().any(Option::is_some) {
+            self.partial.insert(index.to_string(), json!(times));
+        }
+        self.segments.push(segment);
+    }
+    pub fn finish(self, line: &Line, fallback: i64) -> Item {
+        let mut item = line_item(
+            line,
+            Geometry::Track {
+                segments: self.segments,
+            },
+            self.first.unwrap_or(fallback),
+        );
+        item.sensors = self.readings;
+        if !self.partial.is_empty() {
+            item.extra["partial_times"] = Value::Object(self.partial);
+        }
+        item
+    }
+}
+
 pub(crate) fn track_item(
     t: gpx::Track,
     fallback: i64,
     cancel: &CancelToken,
     keep_xml: bool,
 ) -> Result<Item, Error> {
-    let mut segments = Vec::new();
-    let mut partial = serde_json::Map::new();
-    let mut first = None;
-    for (index, segment) in t.segments.iter().enumerate() {
+    let mut builder = TrackBuilder::default();
+    for segment in &t.segments {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        let mut s = Segment::default();
-        let mut times = Vec::new();
         for p in &segment.points {
-            first = first.or(p.point.time);
-            s.points.push(p.point.at);
-            s.elevation.push(p.point.ele);
-            times.push(p.point.time);
+            builder.push(p.point.at, p.point.time, p.point.ele, sample(p));
         }
-        if s.elevation.iter().all(Option::is_none) {
-            s.elevation.clear();
-        }
-        if times.iter().all(Option::is_some) {
-            s.times = times.into_iter().flatten().collect();
-        } else if times.iter().any(Option::is_some) {
-            partial.insert(index.to_string(), json!(times));
-        }
-        segments.push(s);
+        builder.end_segment();
     }
-    let mut item = line_item(
-        &t.line,
-        Geometry::Track { segments },
-        first.unwrap_or(fallback),
-    );
-    if !partial.is_empty() {
-        item.extra["partial_times"] = Value::Object(partial);
-    }
+    let mut item = builder.finish(&t.line, fallback);
     if keep_xml {
         save(
             &mut item,
@@ -154,10 +195,62 @@ fn update_line(line: &mut Line, item: &Item) {
     line.color = item.color.map(gpx::Color);
 }
 
+fn sample(p: &gpx::TrackPoint) -> library::SensorSample {
+    let power = p.point.extensions.iter().find_map(|e| {
+        let field = if e.is(gpx::NS_TPX2, "TrackPointExtension") {
+            e.child(gpx::NS_TPX2, "Extensions")
+                .and_then(|ext| ext.child(gpx::NS_MC, "power"))
+                .or_else(|| e.child(gpx::NS_TPX2, "power"))
+        } else {
+            (e.name == "power").then_some(e)
+        }?;
+        field.text().parse::<f64>().ok().filter(|v| v.is_finite())
+    });
+    library::SensorSample {
+        heart_rate: p.sensors.heart_rate,
+        cadence: p.sensors.cadence,
+        temperature: p.sensors.air_temp,
+        power,
+    }
+}
+
+fn write_sample(p: &mut gpx::TrackPoint, s: library::SensorSample) {
+    use gpx::{Element, NS_TPX2, Node};
+    // Keep an imported GPX point's original extension tree, including unknown fields.
+    if s == library::SensorSample::default() || sample(p) == s {
+        return;
+    }
+    let element = |name| Element::new(Some(NS_TPX2), Some("gpxtpx"), name);
+    let mut ext = element("TrackPointExtension");
+    for (name, value) in [
+        ("atemp", s.temperature),
+        ("hr", s.heart_rate),
+        ("cad", s.cadence),
+    ] {
+        if let Some(v) = value {
+            ext.children
+                .push(Node::Element(element(name).with_text(&v.to_string())));
+        }
+    }
+    // TPX v2 provides an extension slot but no standard watts field.
+    if let Some(power) = s.power {
+        let mut extra = element("Extensions");
+        extra.children.push(Node::Element(
+            Element::new(Some(gpx::NS_MC), Some("mc"), "power").with_text(&power.to_string()),
+        ));
+        ext.children.push(Node::Element(extra));
+    }
+    p.sensors.heart_rate = s.heart_rate;
+    p.sensors.cadence = s.cadence;
+    p.sensors.air_temp = s.temperature;
+    p.point.extensions.push(ext);
+}
+
 fn track_segment(
     mut old: gpx::Segment,
     segment: &Segment,
     partial: Option<&Value>,
+    samples: Option<&[library::SensorSample]>,
 ) -> Result<gpx::Segment, Error> {
     let times = partial
         .map(|v| serde_json::from_value::<Vec<Option<i64>>>(v.clone()))
@@ -182,6 +275,9 @@ fn track_segment(
             .get(i)
             .copied()
             .or_else(|| times.as_ref()?.get(i).copied().flatten());
+        if let Some(sample) = samples.and_then(|v| v.get(i)) {
+            write_sample(&mut p, *sample);
+        }
         old.points.push(p);
     }
     Ok(old)
@@ -313,6 +409,7 @@ pub(crate) fn append(doc: &mut Gpx, item: Item) -> Result<(), Error> {
                     original.next().unwrap_or_default(),
                     seg,
                     partial,
+                    item.sensors.get(&index).map(Vec::as_slice),
                 )?);
             }
             doc.tracks.push(t);

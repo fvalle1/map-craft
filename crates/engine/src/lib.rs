@@ -9,7 +9,7 @@ mod devices;
 pub use devices::device_files;
 mod engine;
 mod exchange;
-pub use exchange::ImportGpx;
+pub use exchange::{ImportFile, ImportFile as ImportGpx};
 mod import_legacy;
 mod imports;
 pub use imports::{Duplicate, DuplicateState, ImportPlan, OnDuplicate};

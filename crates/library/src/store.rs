@@ -31,6 +31,7 @@ pub struct Membership {
 
 pub struct Library {
     conn: Connection,
+    has_sensors: bool,
 }
 
 fn uuid_of(row: &Row<'_>, idx: usize) -> rusqlite::Result<Uuid> {
@@ -89,13 +90,19 @@ impl Library {
         let mut conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         schema::migrate(&mut conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            has_sensors: true,
+        })
     }
 
     pub fn open_in_memory() -> Result<Self, Error> {
         let mut conn = Connection::open_in_memory()?;
         schema::migrate(&mut conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            has_sensors: true,
+        })
     }
 
     /// Preview imports without creating a database, running migrations or
@@ -149,7 +156,10 @@ impl Library {
                 known: schema::VERSION,
             });
         }
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            has_sensors: found >= 2,
+        })
     }
 
     /// Runs `f` atomically: everything it writes is kept together or not at all.
@@ -221,6 +231,12 @@ impl Library {
                 "INSERT INTO geometry (item_id, part, role, coords, elevation, time, flags)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
+            if !item.sensors.is_empty()
+                && !matches!(&item.geometry, Geometry::Track { segments }
+                    if item.sensors.keys().all(|i| *i < segments.len()))
+            {
+                return Err(Error::Invalid("sensor readings require a matching track segment"));
+            }
             match &item.geometry {
                 Geometry::Waypoint { at, elevation } => {
                     ins.execute(params![
@@ -275,6 +291,15 @@ impl Library {
                             (!seg.times.is_empty()).then(|| codec::encode_times(&seg.times)),
                             None::<Vec<u8>>
                         ])?;
+                        if let Some(samples) = item.sensors.get(&part) {
+                            if samples.len() != n {
+                                return Err(Error::Invalid("sensor readings must match the number of points"));
+                            }
+                            lib.conn.execute(
+                                "UPDATE geometry SET sensors=?1 WHERE item_id=?2 AND role='segment' AND part=?3",
+                                params![serde_json::to_string(samples)?, id, part as i64],
+                            )?;
+                        }
                     }
                 }
             }
@@ -428,7 +453,25 @@ impl Library {
             }
         };
 
+        let mut sensors = std::collections::BTreeMap::new();
+        if self.has_sensors
+            && let Geometry::Track { segments } = &geometry
+        {
+            let mut query = self.conn.prepare("SELECT part, sensors FROM geometry WHERE item_id=?1 AND role='segment' AND sensors IS NOT NULL")?;
+            let mut data = query.query([&key])?;
+            while let Some(row) = data.next()? {
+                let part = usize::try_from(row.get::<_, i64>(0)?)
+                    .map_err(|_| Error::Corrupt("invalid segment number"))?;
+                let samples: Vec<SensorSample> = serde_json::from_str(&row.get::<_, String>(1)?)
+                    .map_err(|_| Error::Corrupt("invalid track sensor readings"))?;
+                if segments.get(part).map(|s| s.points.len()) != Some(samples.len()) {
+                    return Err(Error::Corrupt("segment sensor count"));
+                }
+                sensors.insert(part, samples);
+            }
+        }
         Ok(Item {
+            sensors,
             id,
             name,
             notes,

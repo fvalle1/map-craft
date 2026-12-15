@@ -1,6 +1,7 @@
-//! GPX exchange. Parsing happens before the import is applied. Redo never
+//! GPX and FIT exchange. Parsing happens before the import is applied. Redo never
 //! reopens the input. Export is read-only and leaves both history stacks alone.
 pub(crate) mod convert;
+mod fit_import;
 
 use crate::{CancelToken, Command, Error, Outcome, Progress, PutItems, Task};
 use crate::{
@@ -22,12 +23,12 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ImportGpx {
+pub struct ImportFile {
     pub path: PathBuf,
     #[serde(default)]
     pub list: Option<ListId>,
     #[serde(skip)]
-    prepared: Option<PutItems>,
+    prepared: Option<(PutItems, fit_import::Details)>,
     pub on_duplicate: Option<OnDuplicate>,
     #[serde(default)]
     pub overrides: BTreeMap<ItemId, OnDuplicate>,
@@ -41,7 +42,7 @@ fn failure(e: impl std::fmt::Display) -> Error {
     Error::Task(format!("GPX exchange failed. {e}"))
 }
 
-impl ImportGpx {
+impl ImportFile {
     pub fn new(path: PathBuf, list: Option<ListId>) -> Self {
         Self {
             path,
@@ -54,6 +55,12 @@ impl ImportGpx {
         }
     }
 
+    fn is_fit(&self) -> bool {
+        self.path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("fit"))
+    }
+
     fn prepare(&mut self, progress: &Progress, cancel: &CancelToken) -> Result<(), Error> {
         if self.prepared.is_some() {
             return Ok(());
@@ -61,53 +68,88 @@ impl ImportGpx {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        let file = File::open(&self.path).map_err(failure)?;
-        if !file.metadata().map_err(failure)?.is_file() {
-            return Err(failure("Choose a GPX file"));
+        let file_error = |e: std::io::Error| Error::Task(format!("Cannot read import file. {e}"));
+        let file = File::open(&self.path).map_err(file_error)?;
+        if !file.metadata().map_err(file_error)?.is_file() {
+            return Err(Error::Task("Choose a GPX or FIT file".into()));
         }
         let mut bytes = Vec::new();
         file.take(MAX_BYTES + 1)
             .read_to_end(&mut bytes)
-            .map_err(failure)?;
+            .map_err(file_error)?;
         if bytes.len() as u64 > MAX_BYTES {
-            return Err(failure("The file exceeds the 64 MiB import limit"));
+            return Err(Error::Task(
+                "The file exceeds the 64 MiB import limit".into(),
+            ));
         }
         progress.set(0.2);
-        let source = format!("gpx:{:x}", Sha256::digest(&bytes));
-        let doc = gpx::parse(&bytes).map_err(failure)?;
-        progress.set(0.55);
-        let items = convert::import(doc, cancel)?;
-        if items.is_empty() {
-            return Err(failure("No waypoints, routes or tracks found"));
-        }
+        let hash = Sha256::digest(&bytes);
+        let (source, items, details) = if self.is_fit() {
+            let fit = fit::read(&bytes).map_err(|e| Error::Task(e.to_string()))?;
+            let source = format!("fit:{hash:x}:{}:{:?}", fit.serial, fit.created);
+            progress.set(0.55);
+            let (items, details) = fit_import::map(fit, cancel)?;
+            (source, items, details)
+        } else {
+            let doc = gpx::parse(&bytes).map_err(failure)?;
+            progress.set(0.55);
+            let items = convert::import(doc, cancel)?;
+            if items.is_empty() {
+                return Err(failure("No waypoints, routes or tracks found"));
+            }
+            (
+                format!("gpx:{hash:x}"),
+                items,
+                fit_import::Details::default(),
+            )
+        };
         let provenance = (0..items.len())
             .map(|i| (source.clone(), i.to_string()))
             .collect();
-        self.prepared = Some(PutItems {
-            items,
-            list: self.list,
-            provenance,
-        });
+        self.prepared = Some((
+            PutItems {
+                items,
+                list: self.list,
+                provenance,
+            },
+            details,
+        ));
         progress.set(0.95);
         Ok(())
     }
 }
 
-impl Task for ImportGpx {
+impl Task for ImportFile {
     fn label(&self) -> String {
-        "Import GPX".into()
+        if self.is_fit() {
+            "Import FIT".into()
+        } else {
+            "Import GPX".into()
+        }
     }
     fn run(
         mut self: Box<Self>,
         progress: &Progress,
         cancel: &CancelToken,
     ) -> Result<Box<dyn Command>, Error> {
-        self.prepare(progress, cancel)?;
+        let name = self
+            .path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        self.prepare(progress, cancel).map_err(|e| match e {
+            Error::Cancelled => e,
+            _ => Error::Task(format!("{name} · {e}")),
+        })?;
+        if let Some((_, details)) = &mut self.prepared {
+            details.report = format!("{name} · {}", details.report);
+        }
         Ok(self)
     }
 }
 
-impl Command for ImportGpx {
+impl Command for ImportFile {
     fn id(&self) -> &'static str {
         "library.import"
     }
@@ -134,20 +176,20 @@ impl Command for ImportGpx {
     }
 }
 
-impl ImportGpx {
+impl ImportFile {
     pub fn plan(&mut self, lib: &Library) -> Result<ImportPlan, Error> {
         self.prepare(&Progress::default(), &CancelToken::default())?;
-        let put = self
+        let (put, details) = self
             .prepared
             .take()
             .ok_or_else(|| failure("Missing import data"))?;
         ImportPlan::inspect(
             lib,
             put,
-            if self.device {
-                Destination::Device
-            } else {
-                Destination::File
+            Destination::Exchange {
+                device: self.device,
+                course: details.course,
+                report: details.report,
             },
         )
     }

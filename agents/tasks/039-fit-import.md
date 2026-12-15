@@ -1,5 +1,5 @@
 # 039 Import FIT files
-Status: claimed
+Status: review
 Owner: Codex
 Branch: task/039-fit-import
 Depends on: 014 (GPX import), 036 (duplicate choice; if 036 is not merged yet, use its plan/apply API once it lands, or the current skip behaviour, and say which in the PR)

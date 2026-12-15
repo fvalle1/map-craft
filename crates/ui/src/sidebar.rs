@@ -199,16 +199,10 @@ impl Desktop {
                                     .filter_map(|f| f.path.clone())
                                     .collect::<Vec<_>>()
                             });
-                            if let [path] = dropped.as_slice()
-                                && path
-                                    .extension()
-                                    .is_some_and(|ext| ext.eq_ignore_ascii_case("gpx"))
+                            if !dropped.is_empty()
+                                && let Err(e) = self.start_imports(dropped, Some(id))
                             {
-                                if let Err(e) = self.start_gpx_import(path.clone(), Some(id)) {
-                                    self.notify(e);
-                                }
-                            } else if !dropped.is_empty() {
-                                self.notify("Drop one GPX file on a list.".into());
+                                self.notify(e);
                             }
                         }
                         let amount = self.browser.list_counts.get(&id).copied().unwrap_or(0);
