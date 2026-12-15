@@ -310,6 +310,7 @@ impl Desktop {
 
     pub fn load_dem(&mut self, path: &Path) -> io::Result<()> {
         self.profile.dem = Some(Arc::new(Dem::open(path)?));
+        self.routing.terrain = self.profile.dem.clone();
         self.profile.close();
         Ok(())
     }

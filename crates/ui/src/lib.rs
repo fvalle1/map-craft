@@ -9,6 +9,7 @@ mod inspector;
 mod migration;
 mod notifications;
 mod overlay;
+mod planner;
 mod profile;
 mod routing;
 mod search;
@@ -69,6 +70,7 @@ pub struct Desktop {
     previous: Option<Tool>,
     draft: Vec<geo::Coord>,
     routing: routing::Routing,
+    planner: planner::Planner,
     profile: profile::Dock,
     pub terrain_layers: TerrainLayers,
     terrain: terrain::Cache,
@@ -139,6 +141,7 @@ impl Desktop {
             previous: None,
             draft: Vec::new(),
             routing: Default::default(),
+            planner: Default::default(),
             profile: Default::default(),
             terrain_layers: Default::default(),
             terrain: Default::default(),
@@ -170,6 +173,7 @@ impl Desktop {
         let t = Theme::new(ctx.style().visuals.dark_mode);
         let before = self.layout;
         self.poll_route();
+        self.planner_keys(ctx);
         self.poll_vectors(ctx);
         self.find_keys(ctx);
         if !self.dialog_active() {
@@ -299,6 +303,7 @@ impl Desktop {
             });
         self.dialogs(ctx);
         self.file_dialog(ctx);
+        self.planner_sheet(ctx);
         self.device_dialog(ctx, &t);
         self.track_dialog(ctx, &t);
         self.notification_panel(ctx, &t);

@@ -89,6 +89,7 @@ impl Desktop {
     pub(super) fn dialog_active(&self) -> bool {
         self.files.editing()
             || self.migration.open
+            || self.planner.open
             || self.track_tools.is_some()
             || self.find.is_some()
             || self.device.active()

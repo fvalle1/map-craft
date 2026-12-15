@@ -185,6 +185,13 @@ impl Desktop {
             ui.style_mut().override_font_id = Some(t.body.clone());
             let response = ui
                 .menu_button("File", |ui| {
+                    if ui
+                        .add(egui::Button::new("Plan route…").shortcut_text("⇧⌘R"))
+                        .clicked()
+                    {
+                        self.open_planner();
+                        ui.close();
+                    }
                     ui.menu_button("Import", |ui| {
                         if ui
                             .add_enabled(

@@ -167,6 +167,7 @@ fn offline_snapshot() -> Result<()> {
         "topo",
         "route",
         "route-failed",
+        "planner",
         "profile",
         "track-tools",
         "device-send",
@@ -201,6 +202,9 @@ fn offline_snapshot() -> Result<()> {
             if mode == "dark" {
                 cmd.arg("--dark");
             }
+        }
+        if mode == "planner" {
+            cmd.env("MAPCRAFT_SNAPSHOT_PLANNER", "1");
         }
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
@@ -240,6 +244,18 @@ fn offline_snapshot() -> Result<()> {
             String::from_utf8_lossy(&result.stderr)
         );
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
+        if mode == "planner" {
+            for label in [
+                "Maximum SAC grade",
+                "Graph or .osm.pbf path",
+                "Destination latitude, longitude",
+                "Preview route",
+                "Return to start",
+            ] {
+                assert!(tree.contains(label), "{label} missing in {tree}");
+            }
+            continue;
+        }
         if mode == "find" {
             assert!(
                 tree.contains("Name, notes or coordinates")

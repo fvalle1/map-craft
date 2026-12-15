@@ -92,7 +92,19 @@ inspector are unavailable.
 
 ## Routing on trails
 
-Build a hiking graph from a local OSM extract and pass it to the desktop app.
+Choose **File → Plan route…** (Cmd/Ctrl+Shift+R). Drop a local graph or
+`.osm.pbf` into the sheet, or enter its path. Select **Open graph** or
+**Build graph**. A PBF can optionally be cached in a new graph file. Existing
+files are kept.
+
+Use **Apply to map** for click-to-route or to recalculate an open draft.
+For **Preview route**, select start and destination waypoints or enter
+decimal latitude and longitude. **Return to start** adds the return leg.
+Adjust the draft on the map and press Enter to save. Hiking options last
+for this session. **Terrain and avoidances** accepts an HGT folder and one
+polygon with a latitude, longitude pair on each line.
+
+You can also prepare the graph from the command line.
 
 ```sh
 cargo run -p mapcraft-cli -- route build-graph region.osm.pbf -o trails.graph
@@ -100,7 +112,8 @@ cargo run -p mapcraft -- --graph trails.graph
 ```
 
 The Hiking profile snaps to trails within 200 m. The status bar estimates time
-with Tobler's function on flat terrain because this tool has no elevation data.
+with Tobler's function where local terrain is available. Uncovered sections
+use flat speed and the estimate indicates partial or missing coverage.
 If a leg fails, move a point, remove it, or choose **Keep straight** to accept
 that leg explicitly. The saved route retains every bend even when you reopen
 the library without a graph.

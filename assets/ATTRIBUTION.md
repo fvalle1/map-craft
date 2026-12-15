@@ -103,3 +103,8 @@ The terrain screenshot and AccessKit report in `apps/mapcraft/tests/snapshots/`
 use a synthetic HGT tile generated in `apps/mapcraft/tests/it/main.rs` from
 the same mathematical landscape as the MapCraft raster fixtures. No external
 elevation data or map files are distributed.
+## Desktop route planner
+
+MapCraft generated the planner screenshot with the synthetic map and library
+above. Graph preparation tests reuse the invented OSM extract generated in
+`crates/osm/tests/it/fixture.rs`.

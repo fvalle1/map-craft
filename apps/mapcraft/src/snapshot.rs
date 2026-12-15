@@ -49,6 +49,10 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
         };
     }
     let waypoint = std::env::var_os("MAPCRAFT_SNAPSHOT_INSPECTOR").is_some();
+    let planner = std::env::var_os("MAPCRAFT_SNAPSHOT_PLANNER").is_some();
+    if planner {
+        app.open_planner();
+    }
     let find = std::env::var("MAPCRAFT_SNAPSHOT_FIND").ok();
     if notifications {
         app.notify("Imported 2 waypoints, 1 route and 1 track.".into());
@@ -173,6 +177,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             renderer.update_texture(&device, &queue, *id, delta)
         }
         if app.settled()
+            && (!planner || frames >= 5)
             && (!waypoint || frames >= 6)
             && (find.is_none() || frames >= 8)
             && (!import_dialog || frames >= 5)
