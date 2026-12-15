@@ -1,3 +1,5 @@
+#[path = "../../../gmap/tests/it/fixture.rs"]
+pub mod map_fixture;
 mod routing;
 use engine::Error;
 use engine::*;

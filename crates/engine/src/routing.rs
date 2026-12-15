@@ -5,13 +5,17 @@ use geo::Coord;
 use library::{Geometry, Item, ItemId, Library, RoutePoint};
 use route::{Activity, ElevationSource, Graph, Mode, NoElevation, Plan, Profile, Status};
 use serde::Deserialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+mod map;
+pub use map::MapSourceInfo;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Args {
     profile: Option<String>,
     graph: Option<PathBuf>,
+    map: Option<PathBuf>,
     dem: Option<PathBuf>,
     via: Option<Vec<[f64; 2]>>,
     name: Option<String>,
@@ -79,11 +83,41 @@ fn join(
     Ok(())
 }
 
+/// The desktop calls this on its worker. An explicit graph takes precedence
+/// over the base map. Direct and straight-only plans need no map I/O.
+pub fn plan_route<T>(
+    graph: &Graph,
+    map: Option<&Path>,
+    controls: &[(route::RoutePoint, Mode)],
+    profile: &Profile,
+    dem: &dyn ElevationSource,
+    finish: impl FnOnce(&Plan<'_>, Option<&MapSourceInfo>) -> T,
+) -> Result<T, Error> {
+    if profile.activity != Activity::Direct
+        && graph.edge_count() == 0
+        && controls
+            .iter()
+            .skip(1)
+            .any(|(_, mode)| *mode == Mode::Routed)
+        && let Some(path) = map
+    {
+        return map::plan_on_map(path, controls, profile, dem, |plan, source| {
+            finish(plan, Some(source))
+        });
+    }
+    let mut plan = Plan::new(graph, profile, dem).map_err(error)?;
+    for &(point, mode) in controls {
+        plan.push(point, mode).map_err(error)?;
+    }
+    Ok(finish(&plan, None))
+}
+
 fn calculate(
     item: &mut Item,
     movement: Option<(usize, Coord)>,
     profile: Option<&Profile>,
     graph: &Graph,
+    map: Option<&Path>,
     dem: &dyn ElevationSource,
 ) -> Result<String, Error> {
     if item.trashed_at.is_some() {
@@ -114,36 +148,41 @@ fn calculate(
     let activity = profile.activity;
     if activity == Activity::Direct {
         points.retain(|p| !p.shaping);
-    } else if graph.edge_count() == 0 {
-        return Err(error("Load a graph in Plan route or choose Direct"));
+    } else if graph.edge_count() == 0 && map.is_none() {
+        return Err(error("Choose a routable .gmap, a local graph or Direct"));
     }
     if points.len() < 2 {
         return Err(error("Choose at least two route points"));
     }
-    let mut plan = Plan::new(graph, profile, dem).map_err(error)?;
-    for point in points.iter() {
-        let control = if point.shaping {
-            route::RoutePoint::shaping(point.at)
-        } else {
-            route::RoutePoint::via(point.at)
-        };
-        plan.push(control, Mode::Routed).map_err(error)?;
-        if let Some(leg) = plan.legs().last() {
+    let controls = points
+        .iter()
+        .map(|point| {
+            let control = if point.shaping {
+                route::RoutePoint::shaping(point.at)
+            } else {
+                route::RoutePoint::via(point.at)
+            };
+            (control, Mode::Routed)
+        })
+        .collect::<Vec<_>>();
+    let (stats, source) = plan_route(graph, map, &controls, profile, dem, |plan, source| {
+        let note = source.map_or_else(String::new, |s| format!(" · {}", s.description));
+        for leg in plan.legs() {
             if let Status::Failed(reason) = leg.status {
-                return Err(error(activity.failure(reason)));
+                return Err(error(format!("{}{note}", activity.failure(reason))));
             }
             if leg.stats.distance_m == 0. {
                 return Err(error("Both points snap to the same place"));
             }
         }
-    }
-    *path = plan.geometry().ok_or_else(|| error("Incomplete route"))?;
+        *path = plan.geometry().ok_or_else(|| error("Incomplete route"))?;
+        Ok((plan.stats(), note))
+    })??;
     if item.activity.as_deref().and_then(Activity::from_activity) != Some(activity) {
         item.activity = Some(activity.label().into());
     }
-    let stats = plan.stats();
     Ok(format!(
-        "{} · {:.2} km · estimated {:.0} min · {}{}",
+        "{} · {:.2} km · estimated {:.0} min · {}{}{source}",
         activity.label(),
         stats.distance_m / 1000.,
         (stats.seconds / 60.).ceil(),
@@ -165,10 +204,11 @@ pub fn recalculate_route(
     movement: Option<(usize, Coord)>,
     profile: Option<&Profile>,
     graph: &Graph,
+    map: Option<&Path>,
     dem: &dyn ElevationSource,
 ) -> Result<Box<dyn Command>, Error> {
     let mut item = original.clone();
-    let message = calculate(&mut item, movement, profile, graph, dem)?;
+    let message = calculate(&mut item, movement, profile, graph, map, dem)?;
     Ok(Box::new(Edit {
         id: "route.recalculate",
         args: None,
@@ -248,11 +288,14 @@ impl Args {
                 p.avoid.traffic = t
             }
         }
-        let graph = if activity.is_some_and(|a| a != Activity::Direct) {
-            let path = self
-                .graph
-                .ok_or_else(|| error("Supply a graph or choose direct"))?;
-            Graph::load(&std::fs::read(path).map_err(error)?).map_err(error)?
+        let graph = if activity.is_some_and(|a| a != Activity::Direct)
+            && let Some(path) = self.graph
+        {
+            let graph = Graph::load(&std::fs::read(path).map_err(error)?).map_err(error)?;
+            if graph.edge_count() == 0 {
+                return Err(error("Empty routing graph"));
+            }
+            graph
         } else {
             Graph::default()
         };
@@ -261,7 +304,21 @@ impl Args {
             Some(d) => d,
             None => &NoElevation,
         };
-        edit.message = calculate(&mut item, movement, profile.as_ref(), &graph, elevation)?;
+        edit.message = calculate(
+            &mut item,
+            movement,
+            profile.as_ref(),
+            &graph,
+            self.map.as_deref(),
+            elevation,
+        )?;
+        if edit.before.is_none()
+            && self.map.is_some()
+            && graph.edge_count() == 0
+            && activity != Some(Activity::Direct)
+        {
+            item.notes.clone_from(&edit.message);
+        }
         edit.after = Some(item);
         Ok(())
     }

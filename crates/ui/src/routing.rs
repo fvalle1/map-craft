@@ -7,7 +7,7 @@ use library::{Geometry, RoutePoint};
 use route::{Activity, Graph, Leg, Mode, NoElevation, Plan, PointKind, Profile, Stats, Status};
 use std::{
     io,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, mpsc},
 };
 
@@ -32,6 +32,7 @@ struct Preview {
     controls: Vec<(route::RoutePoint, Mode)>,
     legs: Vec<Arc<Leg>>,
     stats: Stats,
+    source: Option<String>,
     error: Option<&'static str>,
 }
 
@@ -52,6 +53,10 @@ impl Preview {
             Edit::Shape(Handle::Point(i), at) => plan.move_point(i, at),
             Edit::Shape(Handle::Leg(i), at) => plan.insert_shaping(i, at),
         };
+        Self::from_plan(plan, result.err(), None)
+    }
+
+    fn from_plan(plan: &Plan, error: Option<&'static str>, source: Option<String>) -> Self {
         // Keep control points exactly on the snapped path, including where an
         // explicitly straight leg meets a routed one.
         let points = plan
@@ -90,7 +95,8 @@ impl Preview {
                 .collect(),
             legs: plan.legs().to_vec(),
             stats: plan.stats(),
-            error: result.err(),
+            error,
+            source,
         }
     }
 
@@ -134,6 +140,7 @@ struct Worker {
 impl Worker {
     fn start(
         graph: Arc<Graph>,
+        map: Option<PathBuf>,
         profile: Profile,
         terrain: Option<Arc<dem::Dem>>,
     ) -> io::Result<Self> {
@@ -150,7 +157,31 @@ impl Worker {
                     return;
                 };
                 for edit in requests {
-                    if results.send(Preview::apply(&mut plan, edit)).is_err() {
+                    // For a map the control point list survives changes in
+                    // graph extent. Re-snap it on the worker, never in egui.
+                    let mut preview = Preview::apply(&mut plan, edit);
+                    if let Some(path) = &map
+                        && profile.activity != Activity::Direct
+                    {
+                        match engine::plan_route(
+                            &graph,
+                            Some(path),
+                            &preview.controls,
+                            &profile,
+                            elevation,
+                            |p, source| {
+                                Preview::from_plan(
+                                    p,
+                                    preview.error,
+                                    source.map(|s| s.description.clone()),
+                                )
+                            },
+                        ) {
+                            Ok(updated) => preview = updated,
+                            Err(e) => preview.source = Some(e.to_string()),
+                        }
+                    }
+                    if results.send(preview).is_err() {
                         break;
                     }
                 }
@@ -166,6 +197,7 @@ impl Worker {
 #[derive(Default)]
 pub(super) struct Routing {
     pub graph: Arc<Graph>,
+    map: Option<PathBuf>,
     pub profile: Profile,
     pub terrain: Option<Arc<dem::Dem>>,
     worker: Option<Worker>,
@@ -175,6 +207,22 @@ pub(super) struct Routing {
 }
 
 impl Routing {
+    pub fn source_note(&self) -> Option<&str> {
+        self.preview.source.as_deref()
+    }
+
+    pub fn set_map(&mut self, map: Option<&Path>) {
+        if self.map.as_deref() != map && !self.pending() {
+            self.map = map.map(Path::to_owned);
+            if self.edges() == 0 && self.profile.activity != Activity::Direct {
+                let controls = std::mem::take(&mut self.preview.controls);
+                self.clear();
+                if !controls.is_empty() {
+                    self.edit(Edit::Replan(controls));
+                }
+            }
+        }
+    }
     pub fn edges(&self) -> usize {
         self.graph.edge_count()
     }
@@ -215,6 +263,11 @@ impl Routing {
         if self.worker.is_none() {
             self.worker = Worker::start(
                 self.graph.clone(),
+                if self.edges() == 0 {
+                    self.map.clone()
+                } else {
+                    None
+                },
                 self.profile.clone(),
                 self.terrain.clone(),
             )
@@ -273,18 +326,23 @@ impl Routing {
         if let Some(error) = self.preview.error {
             return error.into();
         }
-        let missing = self.profile.activity != Activity::Direct && self.graph.edge_count() == 0;
+        let missing =
+            self.profile.activity != Activity::Direct && self.edges() == 0 && self.map.is_none();
+        let source = self
+            .source_note()
+            .map_or_else(String::new, |s| format!(" · {s}"));
         if let Some((i, reason)) = self.preview.failure() {
             let why = if missing {
                 "no graph loaded. File → Plan route or --graph"
             } else {
                 &reason
             };
-            return format!("Leg {} failed · {why}", i + 1);
+            return format!("Leg {} failed · {why}{source}", i + 1);
         }
         if self.preview.legs.is_empty() {
             return if missing {
-                "No graph loaded. Open File → Plan route or Alt-click for straight legs.".into()
+                "Choose a routable .gmap in Layers, a local OSM extract or Direct in Plan route."
+                    .into()
             } else {
                 format!("{activity} · Click or press A at centre · Alt for straight")
             };
@@ -296,7 +354,7 @@ impl Routing {
             String::new()
         };
         format!(
-            "{activity} · {} points{summary} · Drag the line to shape",
+            "{activity} · {} points{summary} · Drag the line to shape{source}",
             self.preview.points.len()
         )
     }
@@ -370,6 +428,7 @@ impl Desktop {
                 }
             }
         }
+        self.routing.set_map(self.loader.source().network_path());
         if std::mem::take(&mut self.routing.finish) {
             self.finish_route();
         }

@@ -77,6 +77,20 @@ pub struct Map {
     pub credit: String,
 }
 impl Map {
+    /// Path of the installed base map when it has network data. Only the
+    /// detailed line query can tell whether a given area is routable.
+    pub fn network_path(&self) -> Option<&Path> {
+        match &self.data {
+            Data::Product(map)
+                if map.path().extension()?.eq_ignore_ascii_case("gmap")
+                    && map.has_network_files() =>
+            {
+                Some(map.path())
+            }
+            _ => None,
+        }
+    }
+
     pub fn from_features(features: Vec<Feature>, credit: String) -> io::Result<Self> {
         let index = RTree::bulk_load(
             features

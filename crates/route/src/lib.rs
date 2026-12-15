@@ -6,6 +6,7 @@ mod graph;
 mod profile;
 pub use area::Area;
 pub use graph::Graph;
+pub use graph::map::MapReport;
 pub use profile::{Activity, Avoid, Optimize, Profile, Sac};
 mod plan;
 mod search;

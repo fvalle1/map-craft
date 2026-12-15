@@ -60,7 +60,7 @@ impl Activity {
     pub fn failure(self, reason: crate::Failure) -> &'static str {
         match reason {
             crate::Failure::NoPath if self.cycling() => {
-                "No cycling route. The extract has no bicycle-legal path between these points with these settings."
+                "No cycling route between these points with these settings."
             }
             _ => reason.message(),
         }
@@ -187,6 +187,7 @@ const SEASON: u16 = 64;
 const TRAFFIC: u16 = 128;
 const LEVEL: u16 = 256;
 const NO_WALK: u16 = 512;
+pub(crate) const UNKNOWN_MAP_TYPE: u16 = 1024;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Attributes {
@@ -358,6 +359,8 @@ impl Attributes {
     pub fn weight(self, p: &Profile) -> f64 {
         let base = if p.activity.cycling() {
             self.bike.weight(p)
+        } else if self.flags & UNKNOWN_MAP_TYPE != 0 {
+            3.
         } else {
             1.
         };
@@ -368,7 +371,7 @@ impl Attributes {
         }
     }
     pub fn valid(self) -> bool {
-        self.flags < NO_WALK * 2 && self.bike.valid()
+        self.flags < UNKNOWN_MAP_TYPE * 2 && self.bike.valid()
     }
 }
 

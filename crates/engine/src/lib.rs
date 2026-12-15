@@ -15,7 +15,7 @@ pub use inspector::{TrackStats, waypoint_links};
 pub use library::track_colors::PALETTE as TRACK_COLORS;
 mod registry;
 mod routing;
-pub use routing::recalculate_route;
+pub use routing::{MapSourceInfo, plan_route, recalculate_route};
 mod state;
 mod tasks;
 mod tracks;

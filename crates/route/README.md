@@ -1,5 +1,25 @@
 # Walking, cycling and Direct routes
 
+Select an installed routable `.gmap` in Layers, or supply a local bundle on the command line.
+
+```sh
+cargo run --release -p mapcraft-cli -- route plan --map region.gmap \
+    --profile hiking --via 45.01,7.02 --via 45.02,7.03 --json
+```
+
+The planner reads the most detailed NET-backed lines around the stops.
+It expands the margin from 2 km to 8 km once if a connection is missing.
+Graphs are cached under MapCraft's cache directory by map file metadata,
+area and format version. No download is needed. An explicit graph takes
+precedence over the selected map. Direct bypasses both sources.
+
+The map style determines the approximate road and trail classes. Walking
+penalises unknown types. Cycling only uses eligible roads, tracks and paths.
+Map access and one-way restrictions are unknown. Labels such as `(T4)`
+set the SAC grade. Unlabelled grades default to T1, or T2 on alpine paths.
+The source note reports how many grades and types were unknown across
+the area and how many border endpoints had no matching tile.
+
 Build one regional graph from an OSM snapshot and reuse it offline.
 
 ```sh
@@ -96,6 +116,7 @@ leg in a network profile. It remains labelled and respects avoid areas.
 
 The engine command `route.plan` accepts e.g.
 `{"profile":"cycling","graph":"region.graph","via":[[45.01,7.02],[45.02,7.03]]}`.
+Both route commands also accept `"map":"region.gmap"` as the graph source.
 For `route.recalculate`, supply `item` (route UUID) and optionally a zero-based
 `point` index and `location` pair. Omit `profile` to use a supported stored
 activity. For motor activities, explicitly choose `keep` with a moved via,

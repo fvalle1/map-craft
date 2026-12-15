@@ -1,9 +1,11 @@
 # 035 Route on the installed .gmap map
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: Astra (Codex)
+Branch: task/035-gmap-routing
 Depends on: 005, 030, 032 (done)
 Owns: a routable-line API in `crates/gmap` (no routing logic there), a graph builder from map lines in `crates/route` (new module; the OSM builder stays), graph-source selection in `crates/engine` routing commands, the planner's source messages in `crates/ui`, `mapcraft-cli route` options
+
+Part A is in PR #94. Part B remains separate research. Real-map and PBF comparisons require the opt-in environment variables.
 
 ## Goal
 Plan routes on the user's installed `.gmap` maps with no download and no extract (`docs/spec/ux.md` §7 "Where the routing graph comes from"; findings in `docs/spec/formats/img-format.md` §8). User decision, 2026-12-15: avoid downloads; the maps already on disk are the source.

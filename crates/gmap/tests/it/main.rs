@@ -228,3 +228,41 @@ fn query_limits_bound_what_is_kept() {
     let f = map.features(around(HALF), 22, limits).unwrap();
     assert!(f.items.len() <= 1 && f.truncated);
 }
+
+#[test]
+fn road_query_preserves_zero_net_offset_and_skips_decorations_and_distant_tiles() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = MapSource::open(&network(dir.path())).unwrap();
+    let view = Rect {
+        east: LON - 0.0001,
+        ..around(HALF)
+    };
+    let roads = map.network_lines(view, Limits::default()).unwrap();
+    assert_eq!(roads.tiles_read, 1);
+    assert_eq!(roads.subdivs_read, 1);
+    assert!(roads.items.iter().all(|f| f.net_offset.is_some()));
+    assert!(
+        roads
+            .items
+            .iter()
+            .any(|f| f.net_offset == Some(0) && f.label.as_deref() == Some("Elm"))
+    );
+    assert!(
+        roads
+            .items
+            .iter()
+            .any(|f| f.label.as_deref() == Some("Ridge (T4)"))
+    );
+    let all = map.features(view, 24, Limits::default()).unwrap();
+    assert_eq!(roads.items.len() + 1, all.items.len());
+    assert!(
+        map.network_lines(
+            view,
+            Limits {
+                max_vertices: 1,
+                ..Limits::default()
+            }
+        )
+        .is_err()
+    );
+}

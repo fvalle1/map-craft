@@ -80,17 +80,25 @@ pub struct Feature {
     pub kind: FeatureKind,
     /// The object type as stored in the map (extended types are 0x10000 and up).
     pub typ: u32,
+    /// The decoded label, including any grade annotations in the name.
     pub label: Option<String>,
+    /// Raw NET1 offset for road lines, even when the name cannot be decoded.
+    pub net_offset: Option<u32>,
+    /// Index into the source's tile list, for identifying tile boundaries.
+    pub tile: usize,
     /// Vertices in map units (2^24 per turn): (longitude, latitude).
     pub units: Vec<(i32, i32)>,
 }
 
 impl Feature {
+    /// Convert one integer vertex to longitude and latitude in degrees.
+    pub fn degrees((x, y): (i32, i32)) -> (f64, f64) {
+        (units_to_deg(x.into()), units_to_deg(y.into()))
+    }
+
     /// Vertices in degrees (longitude, latitude).
     pub fn lon_lat(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
-        self.units
-            .iter()
-            .map(|&(x, y)| (units_to_deg(x.into()), units_to_deg(y.into())))
+        self.units.iter().copied().map(Self::degrees)
     }
 }
 
@@ -158,6 +166,7 @@ const INDEX_CACHE: usize = 48;
 /// An opened map: its product info and tile index. Reading is lazy and read-only.
 pub struct MapSource {
     path: PathBuf,
+    network_files: bool,
     info: BundleInfo,
     tiles: Vec<Tile>,
     /// Tiles skipped at open, with the reason.
@@ -220,6 +229,9 @@ impl MapSource {
         }
         Ok(Self {
             path: path.to_path_buf(),
+            network_files: tiles
+                .iter()
+                .any(|t| !t.basemap && t.parts.contains_key("NET")),
             info,
             tiles,
             skipped,
@@ -263,6 +275,16 @@ impl MapSource {
 
     pub fn tile_count(&self) -> usize {
         self.tiles.iter().filter(|t| !t.basemap).count()
+    }
+
+    pub fn tile_bounds(&self, index: usize) -> Option<Rect> {
+        self.tiles.get(index).map(|t| t.header.bounds)
+    }
+
+    /// Only detail tiles can supply the network. The RGN flag on each line
+    /// determines actual coverage, even for products with a nearly empty NET.
+    pub fn has_network_files(&self) -> bool {
+        self.network_files
     }
 
     pub fn has_basemap(&self) -> bool {
@@ -359,9 +381,31 @@ impl MapSource {
             if out.truncated {
                 break;
             }
-            if let Err(e) = self.read_tile(i, level, view, limits, &mut out) {
+            if let Err(e) = self.read_tile(i, level, view, limits, &mut out, false) {
                 let name = self.tiles.get(i).map_or("?", |t| t.name.as_str());
                 out.errors.push(format!("{name}: {e}"));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Read only NET-backed lines in the finest non-inherited detail level.
+    /// An incomplete graph could be misleading, so fail on read errors or caps.
+    pub fn network_lines(&self, view: Rect, limits: Limits) -> Result<Features> {
+        let mut out = Features::default();
+        for (i, tile) in self.tiles.iter().enumerate() {
+            if tile.basemap || !tile.header.bounds.intersects(view) {
+                continue;
+            }
+            out.in_coverage = true;
+            if let Some(level) = tile.header.level_for(24) {
+                self.read_tile(i, level, view, limits, &mut out, true)?;
+            }
+            if out.truncated {
+                return Err(format("Too many map roads. Choose a smaller area."));
+            }
+            if let Some(message) = out.errors.first() {
+                return Err(format(message.clone()));
             }
         }
         Ok(out)
@@ -413,6 +457,7 @@ impl MapSource {
         view: Rect,
         limits: Limits,
         out: &mut Features,
+        network: bool,
     ) -> Result<()> {
         let tile = self.tiles.get(i).ok_or_else(|| format("no such tile"))?;
         let idx = self.tile_index(i)?;
@@ -435,9 +480,9 @@ impl MapSource {
         };
         out.tiles_read += 1;
         let want = Want {
-            points: true,
+            points: !network,
             lines: true,
-            polygons: true,
+            polygons: !network,
         };
         let mut raw = Vec::new();
         for s in idx
@@ -455,13 +500,18 @@ impl MapSource {
                 (s.lines2, Kind::Line),
                 (s.points2, Kind::Point),
             ] {
-                if sec.len() > 0 {
+                if sec.len() > 0 && (!network || kind == Kind::Line) {
                     let data = rgn.read(sec.start, sec.len())?;
                     rgn::decode_extended(s, &data, kind, &mut raw);
                 }
             }
             out.subdivs_read += 1;
             for obj in raw.drain(..) {
+                let net_offset = match (obj.kind, obj.label) {
+                    (Kind::Line, rgn::Label::Net(offset)) => Some(offset),
+                    _ if network => continue,
+                    _ => None,
+                };
                 if !Self::keep(&obj, view) {
                     continue;
                 }
@@ -481,6 +531,8 @@ impl MapSource {
                     },
                     typ: obj.typ,
                     label,
+                    net_offset,
+                    tile: i,
                     units: obj.coords,
                 });
             }

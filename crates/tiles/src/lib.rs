@@ -88,6 +88,12 @@ impl Source {
             location: Location::Vector(Arc::new(map)),
         })
     }
+    pub fn network_path(&self) -> Option<&std::path::Path> {
+        match &self.location {
+            Location::Vector(map) => map.network_path(),
+            _ => None,
+        }
+    }
     pub fn vector_center(&self) -> Option<(f64, f64)> {
         match &self.location {
             Location::Vector(map) => Some((map.center.lat(), map.center.lon())),

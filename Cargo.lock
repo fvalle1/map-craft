@@ -1027,7 +1027,9 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "dem",
+ "encoding_rs",
  "geo",
+ "gmap",
  "gpx",
  "legacy",
  "library",
@@ -2032,6 +2034,7 @@ name = "mapcraft-cli"
 version = "0.1.0"
 dependencies = [
  "dem",
+ "encoding_rs",
  "engine",
  "geo",
  "gmap",
@@ -2042,6 +2045,7 @@ dependencies = [
  "osm",
  "route",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2887,8 +2891,11 @@ name = "route"
 version = "0.1.0"
 dependencies = [
  "adler2",
+ "encoding_rs",
  "geo",
+ "gmap",
  "osm",
+ "tempfile",
 ]
 
 [[package]]

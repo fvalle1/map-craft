@@ -277,3 +277,60 @@ pub fn bundle(dir: &Path, name: &str, tile: &Tile) -> PathBuf {
     }
     root
 }
+
+/// Two detail tiles meeting at LON. The west tile has a north-south
+/// T4 trail through the middle of an east-west road, an easier bypass
+/// from the west end to the north, and a decorative diagonal.
+pub fn network(dir: &Path) -> PathBuf {
+    const NET: u32 = 0x80_0000;
+    let x = units(LON);
+    let mut root = PathBuf::new();
+    for (number, offset) in [(1, -200), (2, 200)] {
+        let mut tile = tile(false);
+        let mut lines = poly(0x06, NET, (-200, 0), &[(200, 0), (200, 0)]);
+        if number == 1 {
+            lines.extend(poly(0x16, NET + 3, (0, -200), &[(0, 200), (0, 200)]));
+            // Same geometry reversed, another type, no grade on the overlay.
+            lines.extend(poly(0x0a, NET, (0, 200), &[(0, -200), (0, -200)]));
+            lines.extend(poly(0x0a, NET, (-200, 0), &[(20, 130), (180, 70)]));
+            // A shorter, unknown-class alternative to the bypass.
+            lines.extend(poly(0x3e, NET, (-200, 0), &[(200, 200)]));
+            lines.extend(poly(0x16, 1, (0, -200), &[(200, 200)]));
+            lines.extend(poly(0x3e, NET, (0, 0), &[(-150, -150)]));
+        }
+        let fine = 0x74 + 8 + 16;
+        tile.tre[0x74 + 5] = 24;
+        tile.tre[0x18..0x1b].copy_from_slice(&u24(x + offset + 200));
+        tile.tre[0x1e..0x21].copy_from_slice(&u24(x + offset - 200));
+        tile.tre[fine + 3] = 0x40;
+        tile.tre[fine + 4..fine + 7].copy_from_slice(&u24(x + offset));
+        let data = 0x1d + usize::from(tile.tre[fine]);
+        tile.rgn.truncate(data);
+        tile.rgn.extend(lines);
+        let len = (tile.rgn.len() - 0x1d) as u32;
+        tile.rgn[0x19..0x1d].copy_from_slice(&len.to_le_bytes());
+        let names = b"\0Elm\0Ridge (T4)\0";
+        tile.lbl.truncate(0xac);
+        tile.lbl.extend(names);
+        tile.lbl[0x19..0x1d].copy_from_slice(&(names.len() as u32).to_le_bytes());
+        let mut net = header(0x20, "NET");
+        net[0x15..0x19].copy_from_slice(&0x20u32.to_le_bytes());
+        net[0x19..0x1d].copy_from_slice(&6u32.to_le_bytes());
+        net.extend(u24((NET + 1) as i32));
+        net.extend(u24((NET + 5) as i32));
+        if number == 1 {
+            root = bundle(dir, "Local Trails", &tile);
+        }
+        let place = root.join("Product1").join(format!("{number:08}"));
+        std::fs::create_dir_all(&place).unwrap();
+        for (ext, bytes) in [
+            ("TRE", tile.tre),
+            ("LBL", tile.lbl),
+            ("RGN", tile.rgn),
+            ("NET", net),
+        ] {
+            std::fs::write(place.join(format!("{number:08}.{ext}")), bytes).unwrap();
+        }
+    }
+    root
+}
