@@ -238,7 +238,7 @@ impl Desktop {
                     });
                 }
             }
-            ui.label("Photos, original symbols, activity profiles and track colours are not imported yet.");
+            ui.label("MapCraft matches known waypoint symbols, route activities and track colours. Photos, custom icons and routing settings stay in the source library.");
             ui.horizontal(|ui|{
                 if ui.button("Cancel").clicked(){ui.close()}
                 submit=ui.add_enabled(state.data.is_some() && state.browse.is_none(),egui::Button::new("Import library")).clicked();

@@ -1,19 +1,20 @@
-//! Confirmed codes from steps 7–9 of docs/spec/formats/legacy-library.md.
+//! Confirmed codes from steps 7–10 of docs/spec/formats/legacy-library.md.
 //! The item also keeps the raw value, since several codes share a MapCraft symbol.
 
 use crate::gdb::{Route, Waypoint};
 use crate::{Issue, Severity, Track};
+use library::track_colors;
 
 /// One-based DisplayColor values mapped to the track swatches from
 /// docs/design/visual-identity.md. Match by family so greys stay neutral.
 pub(crate) fn color(index: u32) -> Option<u32> {
     Some(match index {
-        1 | 8 | 9 | 16 => 0x374E5B, // Slate
-        2 | 10 => 0xAB2C42,         // Red
-        3 | 7 | 11 => 0x00695B,     // Pine
-        4 | 12 => 0x9D4214,         // Ochre
-        5 | 13 | 15 => 0x225898,    // Blue
-        6 | 14 => 0x733D96,         // Violet
+        1 | 8 | 9 | 16 => track_colors::SLATE,
+        2 | 10 => track_colors::RED,
+        3 | 7 | 11 => track_colors::PINE,
+        4 | 12 => track_colors::OCHRE,
+        5 | 13 | 15 => track_colors::BLUE,
+        6 | 14 => track_colors::VIOLET,
         _ => return None,
     })
 }
@@ -21,8 +22,19 @@ pub(crate) fn color(index: u32) -> Option<u32> {
 pub(crate) fn activity(code: u32) -> Option<&'static str> {
     Some(match code {
         1 => "Driving",
+        2 => "Motorcycling",
+        3 => "Walking",
+        4 => "Bicycle",
+        5 => "Lorry",
+        6 => "Direct",
         7 => "Hiking",
         8 => "Mountaineering",
+        9 => "Touring bicycle",
+        10 => "Mountain bike",
+        11 => "Quad bike",
+        12 => "Off-road motorcycle",
+        13 => "Motorhome",
+        14 => "Off-road vehicle",
         _ => return None,
     })
 }

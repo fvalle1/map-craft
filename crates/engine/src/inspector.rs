@@ -1,19 +1,9 @@
 //! Property edits run in the engine's transaction, including multi-selection.
-use crate::{Command, Error, Outcome};
+use crate::{Command, Error, Outcome, TRACK_COLORS};
 use geo::Coord;
 use library::{Geometry, Item, ItemId, Kind, Library};
 use serde::Deserialize;
 use std::collections::HashSet;
-
-/// High-contrast map colours in RGB, from the project's visual identity.
-pub const TRACK_COLORS: &[(&str, u32)] = &[
-    ("Pine", 0x00695B),
-    ("Blue", 0x225898),
-    ("Violet", 0x733D96),
-    ("Ochre", 0x9D4214),
-    ("Red", 0xAB2C42),
-    ("Slate", 0x374E5B),
-];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

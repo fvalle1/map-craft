@@ -9,6 +9,7 @@ mod model;
 mod rule;
 mod schema;
 mod store;
+pub mod track_colors;
 
 pub use model::{
     Folder, FolderId, Geometry, Item, ItemId, Kind, List, ListId, RoutePoint, Segment, Summary,

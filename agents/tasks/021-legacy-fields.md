@@ -1,9 +1,9 @@
 # 021 Verify legacy colours, waypoint symbols and route activities
 Status: review
 Owner: Codex
-Branch: task/021-legacy-fields (PR #74)
+Branch: task/021-import-details (follow-up to PR #74)
 Depends on: 015 (done)
-Owns: `crates/legacy` and its synthetic tests after 015 merges
+Owns: `crates/legacy` and its synthetic tests, the shared track palette in `crates/library` and `crates/engine`, and the import notice and accessibility test in `crates/ui`
 
 ## Goal
 Import known track colours, waypoint symbols and route activities without assigning guessed values.

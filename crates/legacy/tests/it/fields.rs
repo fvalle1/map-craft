@@ -1,6 +1,6 @@
 use super::{NOW, snapshot, synth};
 use legacy::{Severity, prepare, preview_library, read_library};
-use library::{Geometry, Library, View};
+use library::{Geometry, Library, View, track_colors};
 use synth::{T0, UUID_A};
 
 fn marker(name: &str, code: u16, proximity: bool) -> Vec<u8> {
@@ -62,10 +62,10 @@ fn example(symbol: u16, tail: &[u8], color: Option<u32>, optional: Option<f64>) 
 #[test]
 fn known_fields_survive_storage_with_lists_geometry_and_sparse_times() {
     for (index, rgb, code, name, optional) in [
-        (9, 0x374E5B, 7, "Hiking", None),
-        (10, 0xAB2C42, 1, "Driving", Some(0.0)),
-        (11, 0x00695B, 8, "Mountaineering", Some(2.5)),
-        (13, 0x225898, 7, "Hiking", None),
+        (9, track_colors::SLATE, 7, "Hiking", None),
+        (10, track_colors::RED, 1, "Driving", Some(0.0)),
+        (11, track_colors::PINE, 8, "Mountaineering", Some(2.5)),
+        (13, track_colors::BLUE, 7, "Hiking", None),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let mut source = example(10, &activity(code), Some(index), optional);
@@ -173,12 +173,11 @@ fn all_device_colours_keep_distinct_indices_even_when_swatches_are_shared() {
     ] {
         assert_eq!(colors[&a], colors[&b]);
     }
-    assert_eq!(
+    // Every imported colour can be selected again in the inspector.
+    assert!(
         colors
             .values()
-            .collect::<std::collections::BTreeSet<_>>()
-            .len(),
-        6
+            .all(|rgb| track_colors::PALETTE.iter().any(|(_, c)| c == rgb))
     );
 }
 
@@ -230,16 +229,83 @@ fn picker_codes_map_to_existing_artwork_and_keep_distinct_source_values() {
 }
 
 #[test]
+fn each_activity_keeps_its_own_stored_path_between_the_same_waypoints() {
+    let mut bytes = synth::header(b"MsRcf\0");
+    bytes.extend(marker("Alpha hut", 10, true));
+    bytes.extend(marker("Beta pass", 141, false));
+    let activities = [
+        "Driving",
+        "Motorcycling",
+        "Walking",
+        "Bicycle",
+        "Lorry",
+        "Direct",
+        "Hiking",
+        "Mountaineering",
+        "Touring bicycle",
+        "Mountain bike",
+        "Quad bike",
+        "Off-road motorcycle",
+        "Motorhome",
+        "Off-road vehicle",
+    ];
+    for (code, name) in (1_u32..).zip(activities) {
+        let mut path = vec![(46.1, 9.2)];
+        if name != "Direct" {
+            path.push((46.105, 9.2 + f64::from(code) / 1000.0));
+        }
+        path.push((46.11, 9.21));
+        bytes.extend(synth::route_with(
+            &format!("Variation {code}"),
+            &[("Alpha hut", 0, path), ("Beta pass", 0, vec![])],
+            &[],
+            &activity(code),
+        ));
+    }
+    bytes.extend(synth::end_record());
+    let mut source = synth::library();
+    source.data = bytes;
+    let dir = tempfile::tempdir().unwrap();
+    source.write(dir.path());
+    let data = read_library(dir.path()).unwrap();
+    assert!(
+        !data
+            .issues
+            .iter()
+            .any(|issue| issue.reason.contains("activity"))
+    );
+    let lib = Library::open_in_memory().unwrap();
+    let plan = prepare(&data, &lib, NOW).unwrap();
+    assert_eq!(plan.new.routes, activities.len());
+    lib.transaction(|l| plan.apply(l, NOW)).unwrap();
+    for (route, name) in data.routes.iter().zip(activities) {
+        let item = plan.items.iter().find(|i| i.name == route.name).unwrap();
+        let Geometry::Route { path, .. } = &item.geometry else {
+            panic!()
+        };
+        assert_eq!(*path, route.path);
+        assert_eq!(path.len(), if name == "Direct" { 2 } else { 3 });
+        let saved = lib.get_item(item.id).unwrap();
+        assert_eq!(saved.activity.as_deref(), Some(name));
+        let Geometry::Route { path: stored, .. } = saved.geometry else {
+            panic!()
+        };
+        assert_eq!(stored.len(), path.len());
+        assert!(stored.iter().zip(path).all(|(a, b)| a.distance(*b) < 0.01));
+    }
+}
+
+#[test]
 fn unknown_codes_stay_raw_and_are_reported_before_and_after_import() {
-    for (symbol, index) in [(150, 0), (266, 17), (u16::MAX, u32::MAX)] {
+    for (symbol, index, code) in [(150, 0, 0), (266, 17, 15), (u16::MAX, u32::MAX, u32::MAX)] {
         let dir = tempfile::tempdir().unwrap();
-        example(symbol, &activity(3), Some(index), None).write(dir.path());
+        example(symbol, &activity(code), Some(index), None).write(dir.path());
         let preview = preview_library(dir.path()).unwrap();
         let data = read_library(dir.path()).unwrap();
         assert_eq!(preview.issues, data.issues);
         for field in [
             format!("symbol code {symbol}"),
-            "activity code 3".into(),
+            format!("activity code {code}"),
             format!("colour code {index}"),
         ] {
             assert!(
@@ -262,7 +328,7 @@ fn unknown_codes_stay_raw_and_are_reported_before_and_after_import() {
                 }
                 Geometry::Route { .. } => {
                     assert!(saved.activity.is_none());
-                    assert_eq!(raw["activity_code"], 3);
+                    assert_eq!(raw["activity_code"], code);
                 }
                 Geometry::Track { .. } => {
                     assert!(saved.color.is_none());
