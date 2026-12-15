@@ -104,7 +104,7 @@ fn text(ui: &mut Ui, label: &str, value: &mut String) -> egui::Response {
 fn stop(ui: &mut Ui, label: &str, value: &mut String, choices: &[(String, Coord)], center: Coord) {
     ui.horizontal(|ui| {
         ui.label(label);
-        ui.menu_button("Use waypoint", |ui| {
+        let menu = ui.menu_button("Use waypoint", |ui| {
             if choices.is_empty() {
                 ui.label("No waypoints in this list");
             }
@@ -119,7 +119,20 @@ fn stop(ui: &mut Ui, label: &str, value: &mut String, choices: &[(String, Coord)
                     }
                 });
         });
-        if ui.button("Map centre").clicked() {
+        node(
+            ui,
+            menu.response.id,
+            Role::Button,
+            &format!("{label} from waypoint"),
+        );
+        let centre = ui.button("Map centre");
+        node(
+            ui,
+            centre.id,
+            Role::Button,
+            &format!("{label} at map centre"),
+        );
+        if centre.clicked() {
             *value = format!("{}, {}", center.lat(), center.lon())
         }
     });
@@ -186,13 +199,19 @@ impl Planner {
             ui.selectable_value(&mut profile.optimize, Optimize::Time, "Time");
             ui.selectable_value(&mut profile.optimize, Optimize::Distance, "Distance");
             ui.label("Max SAC");
-            egui::ComboBox::from_id_salt("SAC")
+            let grade = egui::ComboBox::from_id_salt("SAC")
                 .selected_text(format!("{:?}", profile.max_sac))
                 .show_ui(ui, |ui| {
                     for grade in [Sac::T1, Sac::T2, Sac::T3, Sac::T4, Sac::T5, Sac::T6] {
                         ui.selectable_value(&mut profile.max_sac, grade, format!("{grade:?}"));
                     }
                 });
+            node(
+                ui,
+                grade.response.id,
+                Role::ComboBox,
+                &format!("Maximum SAC grade {:?}", profile.max_sac),
+            );
         });
         ui.add(egui::Slider::new(&mut profile.pace, 0.2..=3.).text("Pace factor"));
         ui.collapsing("Terrain and avoidances", |ui| {
@@ -330,41 +349,80 @@ impl Desktop {
         let draft = self.routing.has_draft() || !self.draft.is_empty();
         let edges = self.routing.edges();
         let state = &mut self.planner;
-        let modal = egui::Modal::new(egui::Id::new("route-plan"));
+        let modal = egui::Modal::new(egui::Id::new("route-plan"))
+            .frame(egui::Frame::window(&ctx.style()).inner_margin(16));
         let response = modal.show(ctx, |ui| {
-            let t=Theme::new(ui.visuals().dark_mode);
-            ui.set_width(492.);
-            ui.style_mut().override_font_id=Some(t.body);
-            ui.visuals_mut().override_text_color=Some(t.text);
-            ui.spacing_mut().interact_size.y=t.control;
-            ui.heading("Plan route");
-            let scroll = egui::ScrollArea::vertical().max_height((ctx.screen_rect().height()-190.).max(200.));
+            let t = Theme::new(ui.visuals().dark_mode);
+            ui.set_width((ctx.screen_rect().width() - 60.).clamp(280., 492.));
+            ui.style_mut().override_font_id = Some(t.body);
+            ui.visuals_mut().override_text_color = Some(t.text);
+            ui.spacing_mut().interact_size.y = t.control;
+            let heading = ui.label(egui::RichText::new("Plan route").font(t.title));
+            node(ui, heading.id, Role::Heading, "Plan route");
+            let scroll = egui::ScrollArea::vertical()
+                .max_height((ctx.screen_rect().height() - 190.).max(200.));
             scroll.show(ui, |ui| {
                 ui.strong("Routing graph");
-                state.graph_controls(ui,edges);
+                state.graph_controls(ui, edges);
                 ui.separator();
                 ui.strong("Hiking");
                 state.options(ui);
                 ui.separator();
-                if draft{
-                    ui.label("Your draft is open. Apply changes to recalculate it, or finish it before starting a new route.");
-                }else{
-                    let choices:Vec<_>=self.browser.rows.iter().filter_map(|row|match row.item.geometry{
-                        library::Geometry::Waypoint{at,..}=>Some((row.item.name.clone(),at)),_=>None
-                    }).collect();
-                    let center=self.camera.center();
-                    ui.push_id("start",|ui|stop(ui,"Start",&mut state.start,&choices,center));
-                    ui.push_id("end",|ui|stop(ui,"Destination",&mut state.end,&choices,center));
-                    ui.checkbox(&mut state.back,"Return to start");
+                if draft {
+                    ui.label(
+                        "Apply changes to recalculate your draft. Finish it to start a new route.",
+                    );
+                } else {
+                    let choices: Vec<_> = self
+                        .browser
+                        .rows
+                        .iter()
+                        .filter_map(|row| {
+                            if let library::Geometry::Waypoint { at, .. } = row.item.geometry {
+                                Some((row.item.name.clone(), at))
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
+                    let center = self.camera.center();
+                    ui.push_id("start", |ui| {
+                        stop(ui, "Start", &mut state.start, &choices, center)
+                    });
+                    ui.push_id("end", |ui| {
+                        stop(ui, "Destination", &mut state.end, &choices, center)
+                    });
+                    ui.checkbox(&mut state.back, "Return to start");
                 }
             });
-            if let Some(e)=&state.error{ui.label(e);}
+            if let Some(e) = &state.error {
+                ui.label(e);
+            }
             ui.separator();
-            ui.horizontal(|ui|{
-                if ui.button("Close").clicked(){ui.close()}
-                let enabled=state.loading.is_none()&&!self.routing.pending();
-                if ui.add_enabled(enabled,egui::Button::new("Apply to map")).clicked(){submit=Some(false)}
-                if !draft && ui.add_enabled(enabled && (edges>0 || state.ready.is_some()),egui::Button::new("Preview route")).on_disabled_hover_text("Load a graph first.").clicked(){submit=Some(true)}
+            ui.horizontal(|ui| {
+                if ui.button("Close").clicked() {
+                    ui.close()
+                }
+                let enabled = state.loading.is_none() && !self.routing.pending();
+                if ui
+                    .add_enabled(enabled, egui::Button::new("Apply to map"))
+                    .clicked()
+                {
+                    submit = Some(false)
+                }
+                if !draft {
+                    let available = enabled && (edges > 0 || state.ready.is_some());
+                    let preview =
+                        egui::Button::new(egui::RichText::new("Preview route").color(t.surface))
+                            .fill(t.accent);
+                    let button = ui.add_enabled(available, preview);
+                    if button
+                        .on_disabled_hover_text("Load a graph first.")
+                        .clicked()
+                    {
+                        submit = Some(true)
+                    }
+                }
             });
         });
         if response.should_close() {

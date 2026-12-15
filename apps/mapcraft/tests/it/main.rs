@@ -241,6 +241,7 @@ fn offline_snapshot() -> Result<()> {
         let tree = fs::read_to_string(path.with_extension("accesskit.txt")).unwrap();
         if mode == "planner" {
             for label in [
+                "Maximum SAC grade",
                 "Graph or .osm.pbf path",
                 "Destination latitude, longitude",
                 "Preview route",
