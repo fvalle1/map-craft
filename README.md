@@ -15,6 +15,12 @@ MapCraft is an open-source hiking planner built in Rust for Apple Silicon Macs. 
 - **See where it gets steep.** Trace a climb on the elevation profile to find it on the map.
 - **Bring your maps and tracks.** Open supported `.gmap` and `.img` maps, import a Garmin BaseCamp library or exchange GPX files with a mounted GPS device.
 
+## Why MapCraft?
+
+We started MapCraft so [BaseCamp users on Mac](https://forums.garmin.com/apps-software/mac-windows-software/f/basecamp-mac/437690/base-camp-for-mac-support-ending?pifragment-1303=1) could plan new hikes without leaving years of routes and tracks behind.
+
+The Intel version of BaseCamp relies on Rosetta to run on Apple silicon. It won’t run on macOS 28, when [Apple limits Rosetta to certain older games](https://support.apple.com/en-us/102527). [Garmin says it has no further updates planned](https://forums.garmin.com/apps-software/mac-windows-software/f/basecamp-mac/444467/basecamp-upgrade-for-apple-silicon).
+
 ## Try MapCraft
 
 MapCraft is in early development. With stable Rust installed, run this from the repository root.
