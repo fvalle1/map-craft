@@ -66,7 +66,10 @@ A reader MUST skip record types it doesn't know by using `length`. It MUST stop 
 | (4 bytes) | zeros in every sample | seen |
 | latitude, longitude | `i32` LE each, semicircles: degrees = v × 180 / 2³¹ | ✅ |
 | comment | NUL-terminated UTF-8. It can contain `\n` | ✅ |
-| … | flags, symbol, display mode, elevation, depth, address strings | to do |
+| proximity | `01` + `f64` LE when set, a single `00` when not (step 7) | ✅ layout; unit unclear (see step 7) |
+| (4 bytes) | `u32` LE: 1 on waypoints the user made, 0 on waypoints made by routing (step 7) | seen |
+| symbol | `u16` LE symbol code (step 7) | ✅ position; code → name table partly known |
+| … | display mode, elevation, depth, address strings | to do |
 | two timestamps | `u32` LE Unix seconds (UTC), each preceded by a `01` "present" byte | ✅ encoding. In step 1 both equal the creation moment, and **a rename (step 2) changes neither**. So the second one is not a "last edited" time; it may be a display or "last used" time, still to find out |
 
 **Step 2 (rename) ✅:** only the name bytes and the record length changed. The length grew by exactly the added characters. Every other byte, times included, is identical. A rename doesn't rewrite the record's identity, because the record has no id field.
@@ -97,6 +100,43 @@ Step 3 made a 3-point route through the reference app's router, a track created 
   - **The file holds no coordinates.** Positions come from the `T` record, and the two are joined by index.
 
   This explains why the user's real segment files showed times and elevations but no positions.
+
+## Step 7: symbol, activity, route copy (2026-12-15) ✅
+
+Snapshot `legacy-snapshots/step7-colour-symbol-activity/`, compared with step 6. In the reference app the user made three new waypoints that differ only in symbol, renamed the route and changed its activity to driving, and made a copy of the route.
+
+**Waypoint symbol ✅ (position).** The three new waypoints ("greencube", "redcube", "house") are identical apart from the name, one `u16` and their time stamps. Walking each `W` payload as name, `u32`, latitude, longitude, comment, then proximity (`01` + `f64`, or a lone `00`), the next fields are a `u32` and then the `u16` symbol code. This reading parses all 13 distinct waypoints in steps 1–7 the same way.
+
+| Code | Waypoint (snapshot) | Symbol in the reference app |
+|---|---|---|
+| 10 | house (7) | a house, per the user's name; to confirm |
+| 18 | every waypoint the router made (3–7) | the default symbol for route points; to confirm |
+| 141 | test waypoint (1) | the default for a new waypoint; to confirm |
+| 146 | redcube (7) | a red block, per the user's name; to confirm |
+| 148 | greencube (7) | a green block, per the user's name; to confirm |
+| 258 | Elevation waypoint (6) | to confirm |
+
+The `u32` before the symbol is 1 on waypoints the user made and 0 on those the router made. It matches the class field after the name (0 for user waypoints, 8 or 12 for router-made ones), so it is probably a "user waypoint" flag.
+
+**Route activity ✅.** A `u32` LE that ends 10 bytes before the end of the `R` payload (it starts at `len − 14`, after a `01 00` pair) holds the activity:
+
+| Value | Activity | Seen in |
+|---|---|---|
+| 7 | the route's first activity, before step 5 (name to confirm with the user) | steps 3–4 |
+| 8 | mountaineering | steps 5–6, and the copy in step 7 |
+| 1 | driving | the renamed route in step 7 |
+
+Changing the activity recalculates the route, so the path, the bounding box and the turn instructions (now "drive" instead of "walk") change with it. Only that tail field identifies the activity. The header between the name and the first point did not change.
+
+**Route name flag.** The byte right after a route's name was `01` while the name was the automatic "A to B" form. After the user renamed the route to "driving" it became `00`. The copy, still named automatically, keeps `01` and its name follows the copied endpoints.
+
+**Check on the user's real library (read-only, counts only).** The same walk parses all 212 waypoints. They use 16 symbol codes: 1, 18 (102 waypoints), 38, 44, 45, 48, 59, 69, 70, 78, 80, 99, 117, 141 (82), 229 and 261. The 8 routes use activity 7 (seven routes) and 3 (one route). An importer needs names for at least these codes. Any other code is kept and reported as unknown, never mapped to a guess.
+
+**Copying a route** copies its endpoint and via waypoints too, with "1" added to their names ("Lighthouse1", …). Apart from the name, each copy is byte-identical to its original, times included. An importer re-running over a library MUST NOT treat these as the same waypoint: they are separate records.
+
+**Track colour: not observed.** Neither track record nor either segment file changed between steps 6 and 7. Either the colour change was not saved before the snapshot, or the colour is stored elsewhere. Still open.
+
+**`FolderData.gfi`** only changed in the membership lists, for the new and renamed items.
 
 ## `FolderData.gfi`
 
@@ -182,15 +222,16 @@ Building the reader confirmed the structure below. These facts hold on every rec
 |---|---|
 | Sizes of segment fields 2–4 and 8–16 | Record a track with a device that logs depth, power or other sensors, then diff |
 | Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Not reachable with Split, which makes two tracks. Import a GPX file whose track has two `trkseg`, then diff |
-| The route's activity | Change only a route's activity, then diff. (Via vs shaping is not needed: the user decided imported route points are all via points, 2026-12-14) |
-| Waypoint symbol | Change only a waypoint's symbol, then diff (elevation is settled, see above) |
+| Route activity names beyond driving (1) and mountaineering (8); the name of 7 | Set the same route to each activity in turn, one snapshot per activity |
+| Track colour | Change only one track's colour, quit the reference app so it saves, then snapshot |
+| Waypoint symbol names for codes 10, 18, 141, 146, 148, 258 | The user reads each waypoint's symbol name in the reference app. More codes: one waypoint per symbol |
 | List kinds 4 and 5 | Rename the "recently imported" list, then diff |
 
 Until these are settled, the importer reports the affected data as "not imported yet".
 
 ## Method (how to extend this doc)
 
-Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**, **4 (folder, smart list)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
+Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**, **4 (folder, smart list)**, **5 (shaping point, mountaineering)**, **6 (split track, waypoint with elevation and proximity)**, **7 (symbols, driving, route copy)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
 
 1. **Use the free before/after pair:** `AllData.gdb` and `.bak` are the same size in the current library and differ in a few bytes. `cmp -l` shows which fields change on an ordinary save.
 2. **Differential observation**, which the user does in the reference app on a throwaway library (Settings ▸ Library ▸ New Library):
