@@ -425,6 +425,11 @@ Results are limited to a radius from the screen centre (default 500 miles), can 
   - An MTP unit shows under *Devices* like a disk-mode unit, with one entry per storage (internal memory, SD card) and its free space. Receive and send work the same way.
   - Writes go to a temporary name first and are renamed when complete, so pulling the cable never leaves a half file on the unit. Long transfers show progress and can be cancelled; cancelling removes the partial file.
   - If another app holds the device (for example a photo importer or another MTP tool), MapCraft says so and how to close it. It never closes other apps itself.
+- **A unit is never put at risk** (user requirement, 2026-12-15).
+  - MapCraft reads the unit's own description (`Garmin/GarminDevice.xml`) and writes only to the folders and file types it declares as accepted.
+  - It never changes or removes files it did not write, nor the unit's own system and base-map files.
+  - Every write is shown first (path, size, free space after) and happens only after the user confirms.
+  - No macOS side files (`._*`) are left on the unit.
 - **Send a map to a device** (user request, 2026-12-15; task 038). The map used to plan a trip can go on the unit too.
   - Map ▸ *Send Map to Device…*, or *Send map for this route* in the send sheet. Area choices:
     - the tiles around the selected routes and tracks, with a margin (default 5 km);
@@ -434,7 +439,7 @@ Results are limited to a radius from the screen centre (default 500 miles), can 
   - MapCraft writes one map file on the unit (`Garmin/<map name> (MapCraft).img`). The map data is copied unchanged from the installed map, never re-drawn. The unit lists the map under its own name.
   - Older units read only one file, `gmapsupp.img`. That name is an option in the sheet. If the file exists, MapCraft says which map is in it and asks before replacing it. Other map files on the unit are never touched.
   - Locked maps are refused with a plain reason; MapCraft never tries to unlock a map.
-  - Until it has been checked on a real unit, the feature is labelled *preview*.
+  - The feature stays labelled *preview* until the user has chosen to confirm it on their own unit. Development and tests never write to a real unit.
 - **Course files:** sending a route or track as a FIT course is planned for devices that prefer courses to GPX.
 - **No proprietary device protocols** beyond MTP and USB mass storage.
 - **Testing:** any folder can be designated a stand-in device (`--device-folder DIR`), so transfer is testable without hardware.
