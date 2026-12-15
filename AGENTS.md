@@ -38,8 +38,8 @@ On `main`, all checks green, 94 tests:
 | `assets/` | Original icon set and app mark (not wired into the UI yet) |
 
 **In progress:**
-- **005, `.gmap` reader.** It ports from QMapShack (branch `task/005-gmap-reader`, `claim/005`), started by a Claude agent. If that branch has no PR, ask the user before taking it over.
-- **004, DEM.** Claimed by another agent; the branch has no code yet.
+- **030, shared map reader in the desktop app.** Claimed by Codex (`task/030-gmap-render`, PR #71).
+- **006, UX spec.** Owned by the app agent.
 
 ## Backlog, in priority order
 Pick one item, claim it (create a task file for it if none exists), and finish it before starting another. Items 1–8 of the first backlog are done (tasks 011–029).
