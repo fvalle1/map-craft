@@ -125,6 +125,14 @@ impl Desktop {
             if view == View::All {
                 self.drop_on(ui, t, &response, Target::Root);
             }
+            if view == View::Trash {
+                tree_context(&response, |ui, _| {
+                    if ui.button("Empty Trash…").clicked() {
+                        self.request_empty_trash();
+                        ui.close();
+                    }
+                });
+            }
             if response.clicked()
                 && let Err(error) = self.open_view(view)
             {
@@ -308,6 +316,16 @@ impl Desktop {
                 self.edit = Some((Edit::List(Some(folder), vec![]), String::new()));
             }
             return;
+        }
+        if self.browser.view == View::Trash && self.browser.folder.is_none() {
+            ui.horizontal_wrapped(|ui| {
+                let hint = "Items here can be restored until you empty the Trash.";
+                let label = ui.label(hint);
+                node(ui, label.id, Role::Label, hint);
+                if ui.button("Empty Trash…").clicked() {
+                    self.request_empty_trash();
+                }
+            });
         }
         ui.horizontal_wrapped(|ui| {
             for (sort, label, name) in [

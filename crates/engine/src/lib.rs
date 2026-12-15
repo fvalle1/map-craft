@@ -41,6 +41,11 @@ pub trait Command: Send {
     fn changed(&self) -> bool {
         true
     }
+    /// A command that cannot be undone (permanent deletion). Running it clears the
+    /// undo and redo history, because earlier steps may refer to what it removed.
+    fn irreversible(&self) -> bool {
+        false
+    }
     fn id(&self) -> &'static str;
     fn apply(&mut self, lib: &Library, now_ms: i64) -> Result<Outcome, Error>;
     fn undo(&mut self, lib: &Library) -> Result<(), Error>;

@@ -1,4 +1,4 @@
-use crate::{Desktop, Theme, browser::Browser, icons, node, sidebar::Edit};
+use crate::{Desktop, Theme, browser::Browser, icons, node, search::platform_key, sidebar::Edit};
 use eframe::egui::{
     self, Align2, Id, Key, Pos2, Rect, Response, Stroke, StrokeKind, Ui, accesskit::Role, vec2,
 };
@@ -114,12 +114,14 @@ pub(super) struct CollectionsUi {
     pub focus: Option<(Id, Collection)>,
     pending: Option<Picker>,
     confirm: Option<(Collection, usize)>,
+    /// Items waiting to be deleted for good, while the Empty Trash sheet is open.
+    empty_trash: Option<usize>,
     animation: Option<DropAnimation>,
 }
 
 impl CollectionsUi {
     pub fn modal(&self) -> bool {
-        self.pending.is_some() || self.confirm.is_some()
+        self.pending.is_some() || self.confirm.is_some() || self.empty_trash.is_some()
     }
 }
 
@@ -561,11 +563,58 @@ impl Desktop {
                 if let Some(collection) = self.selected_collection() {
                     self.collection_actions(ui, collection, false);
                 }
+                ui.separator();
+                let r =
+                    ui.add(egui::Button::new("Empty Trash…").shortcut_text(platform_key("⇧⌘⌫")));
+                node(ui, r.id, Role::MenuItem, "Empty Trash");
+                if r.clicked() {
+                    self.request_empty_trash();
+                    ui.close();
+                }
             });
         });
     }
 
+    /// Opens the Empty Trash confirmation, or says the Trash is already empty.
+    pub(super) fn request_empty_trash(&mut self) {
+        match self.engine.library().summaries(View::Trash) {
+            Ok(items) if items.is_empty() => self.notify("The Trash is empty.".into()),
+            Ok(items) => self.collection_ui.empty_trash = Some(items.len()),
+            Err(e) => self.notify(e.to_string()),
+        }
+    }
+
     pub(super) fn collection_dialogs(&mut self, ctx: &egui::Context) {
+        if let Some(count) = self.collection_ui.empty_trash.take() {
+            let mut confirm = false;
+            let mut cancel = false;
+            let modal = egui::Modal::new(Id::new("empty-trash")).show(ctx, |ui| {
+                ui.heading("Empty the Trash?");
+                let items = if count == 1 {
+                    "1 item".to_owned()
+                } else {
+                    format!("{count} items")
+                };
+                ui.label(format!(
+                    "This permanently deletes {items}. It can't be undone, and the undo history is cleared."
+                ));
+                ui.horizontal(|ui| {
+                    let keep = ui.button("Cancel");
+                    if keep.clicked() {
+                        cancel = true;
+                    }
+                    if ui.memory(|m| m.focused().is_none()) {
+                        keep.request_focus();
+                    }
+                    confirm = ui.button("Empty Trash").clicked();
+                });
+            });
+            if confirm {
+                self.run("library.empty_trash", serde_json::json!({}));
+            } else if !cancel && !modal.should_close() {
+                self.collection_ui.empty_trash = Some(count);
+            }
+        }
         if let Some((collection, count)) = self.collection_ui.confirm.take() {
             let mut confirm = false;
             let modal = egui::Modal::new(Id::new("delete-folder")).show(ctx, |ui| {

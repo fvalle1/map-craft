@@ -65,6 +65,7 @@ impl Default for Registry {
         builders.insert("library.rename_collection", build::<RenameCollection>);
         builders.insert("library.delete_collection", build::<DeleteCollection>);
         builders.insert("library.delete", build::<Delete>);
+        builders.insert("library.empty_trash", build::<EmptyTrash>);
         builders.insert("library.add_to_list", build::<AddToList>);
         builders.insert("library.remove_from_list", build::<RemoveFromList>);
         builders.insert("item.rename", build::<Rename>);

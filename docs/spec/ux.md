@@ -102,6 +102,7 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - **Delete:**
   - Removing from a list leaves the item in the library.
   - Deleting from the library moves it to *Trash*, where it can be recovered and stays until the user empties the Trash.
+  - **Empty Trash** (Edit ▸ *Empty Trash…*, ⇧⌘⌫, right-click on *Trash*, or the button above the Trash's items). A confirmation says how many items go, that this can't be undone, and that the undo history is cleared; Cancel has the focus. Emptying an already empty Trash only says so.
   - Both can be undone with ⌘Z.
 - **Folders hold lists; lists hold items** (user feedback, 2026-12-15: it was unclear how to put things in a folder). An item can be in several lists; a list is in at most one folder. The UI makes this visible:
   - Selecting a folder shows, in the items pane, a short line "Folders hold lists. Drag a list here, or create one" with a *New List in this folder* button, instead of an empty pane.

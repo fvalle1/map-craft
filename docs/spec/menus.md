@@ -51,6 +51,7 @@ User decision (2026-12-15): *New Smart List* and *Command Palette* live in File,
 | Delete List or Folder | ⌫ (in the tree) | `library.delete_collection` |
 | Remove from List | ⌫ | `library.remove_from_list` |
 | Move to Trash | ⌘⌫ | `library.delete` |
+| Empty Trash… | ⇧⌘⌫ | `library.empty_trash` |
 | Select All | ⌘A | `edit.select_all` |
 | Find | ⌘F | `search.focus` |
 | Find Along Route… | | `search.along_route` |
