@@ -352,6 +352,7 @@ fn shortcut(id: &str) -> (bool, &'static str) {
         "item.join" => (false, "⌘J"),
         "library.delete" => (false, "⌘Delete"),
         "library.empty_trash" => (true, "⇧⌘Delete"),
+        "item.route_to_track" => (true, ""),
         "library.remove_from_list" => (false, "Delete"),
         _ => (false, ""),
     }
@@ -584,6 +585,7 @@ impl Desktop {
                 }
             }
             "library.empty_trash" => self.request_empty_trash(),
+            "item.route_to_track" => self.route_to_track(self.engine.view.selection.clone()),
             "item.split" => self.start_split(),
             "track.trim" | "item.reverse" | "track.simplify" => self.open_track_tools(false),
             "item.join" => self.open_track_tools(true),

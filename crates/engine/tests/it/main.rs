@@ -559,3 +559,125 @@ fn emptying_the_trash_deletes_only_trashed_items_and_cannot_be_undone() {
     assert_eq!(snapshot(&e), before);
     assert!(e.can_undo());
 }
+
+fn route(name: &str, stops: &[(f64, f64)], path: &[(f64, f64)]) -> Item {
+    let at = |&(lat, lon): &(f64, f64)| Coord::new(lat, lon).unwrap();
+    let mut item = Item::new(
+        name,
+        Geometry::Route {
+            points: stops
+                .iter()
+                .map(|p| library::RoutePoint {
+                    at: at(p),
+                    shaping: false,
+                })
+                .collect(),
+            path: path.iter().map(at).collect(),
+        },
+        1,
+    );
+    item.activity = Some("hiking".into());
+    item
+}
+
+fn track_line(e: &Engine, id: &str) -> (Vec<Coord>, Vec<Option<f64>>) {
+    let id = ItemId(id.parse().unwrap());
+    match e.library().get_item(id).unwrap().geometry {
+        Geometry::Track { segments } => (segments[0].points.clone(), segments[0].elevation.clone()),
+        other => panic!("not a track: {other:?}"),
+    }
+}
+
+#[test]
+fn route_to_track_follows_the_calculated_line_keeps_the_route_and_undoes() {
+    let mut e = engine();
+    let calculated = route(
+        "Ridge",
+        &[(44.30, 7.50), (44.32, 7.52)],
+        &[(44.30, 7.50), (44.31, 7.505), (44.315, 7.51), (44.32, 7.52)],
+    );
+    let sketched = route(
+        "Sketch",
+        &[(44.30, 7.50), (44.31, 7.51), (44.32, 7.50)],
+        &[],
+    );
+    let not_a_route = wpt("Spring", 0);
+    let ids = [calculated.id, sketched.id, not_a_route.id];
+    e.execute(Box::new(PutItems {
+        items: vec![calculated.clone(), sketched.clone(), not_a_route],
+        list: None,
+        provenance: vec![],
+    }))
+    .unwrap();
+    let list = e
+        .run("library.new_list", json!({"name": "trip"}))
+        .unwrap()
+        .created[0]
+        .clone();
+    e.run(
+        "library.add_to_list",
+        json!({"list": list, "items": [ids[0]]}),
+    )
+    .unwrap();
+    let before = snapshot(&e);
+
+    let out = e.run("item.route_to_track", json!({"items": ids})).unwrap();
+    assert_eq!(out.created.len(), 2, "{}", out.message);
+    assert!(out.message.contains("straight"), "{}", out.message);
+    assert!(out.message.contains("skipped"), "{}", out.message);
+    // The calculated route's track follows its path, not its two stops.
+    let (line, elevation) = track_line(&e, &out.created[0]);
+    let Geometry::Route { path, .. } = &calculated.geometry else {
+        unreachable!()
+    };
+    assert_eq!(&line, path);
+    assert!(elevation.is_empty());
+    // An uncalculated route joins its stops.
+    let (line, _) = track_line(&e, &out.created[1]);
+    assert_eq!(line.len(), 3);
+    // Routes stay; the track joins the route's list.
+    assert!(e.library().get_item(ids[0]).is_ok());
+    let made = ItemId(out.created[0].parse().unwrap());
+    assert_eq!(e.library().memberships(made).unwrap().len(), 1);
+
+    e.run("edit.undo", json!(null)).unwrap();
+    assert_eq!(snapshot(&e), before);
+    e.run("edit.redo", json!(null)).unwrap();
+    assert!(
+        e.library().get_item(made).is_ok(),
+        "redo restores the same track"
+    );
+}
+
+#[test]
+fn route_to_track_takes_heights_from_elevation_data() {
+    let dir = tempfile::tempdir().unwrap();
+    // A flat 1000 m tile covering N44 E007.
+    std::fs::write(
+        dir.path().join("N44E007.hgt"),
+        1000i16.to_be_bytes().repeat(1201 * 1201),
+    )
+    .unwrap();
+    let mut e = engine();
+    let r = route("Ridge", &[(44.30, 7.50), (44.32, 7.52)], &[]);
+    let id = r.id;
+    e.execute(Box::new(PutItems {
+        items: vec![r],
+        list: None,
+        provenance: vec![],
+    }))
+    .unwrap();
+    let out = e
+        .run(
+            "item.route_to_track",
+            json!({"items": [id], "dem": dir.path()}),
+        )
+        .unwrap();
+    let (line, elevation) = track_line(&e, &out.created[0]);
+    assert_eq!(elevation.len(), line.len());
+    assert!(
+        elevation
+            .iter()
+            .all(|z| z.is_some_and(|z| (z - 1000.).abs() < 1.))
+    );
+}

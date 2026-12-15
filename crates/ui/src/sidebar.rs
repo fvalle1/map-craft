@@ -349,6 +349,7 @@ impl Desktop {
         let mut focus = None;
         let mut rename = None;
         let mut tools = None;
+        let mut convert: Option<Vec<ItemId>> = None;
         let mut remove = None;
         let mut add_to_list = None;
         let count = self.browser.rows.len();
@@ -476,6 +477,11 @@ impl Desktop {
                             tools = Some((id, selected));
                             ui.close();
                         }
+                        if row.item.kind() == Kind::Route && ui.button("Convert to Track").clicked()
+                        {
+                            convert = Some(ids.clone());
+                            ui.close();
+                        }
                         if ui.button("Rename").clicked() {
                             rename = Some((Edit::Rename(id), row.item.name.clone()));
                             ui.close();
@@ -508,6 +514,9 @@ impl Desktop {
             self.camera.pan(
                 -self.camera.offset(bounds.min()) * 0.5 - self.camera.offset(bounds.max()) * 0.5,
             );
+        }
+        if let Some(ids) = convert {
+            self.route_to_track(ids);
         }
         if let Some((id, selected)) = tools {
             if !selected {

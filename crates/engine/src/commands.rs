@@ -197,6 +197,139 @@ impl Command for Delete {
     }
 }
 
+// ---- item.route_to_track -----------------------------------------------------------------
+
+/// A track made from a route, with the lists it joins.
+type Made = Vec<(Item, Vec<ListId>)>;
+
+/// Makes a track from each selected route, following its calculated line, or
+/// straight lines between its stops when it has not been calculated. The route
+/// stays; the track joins the same lists. With `dem`, points get heights.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RouteToTrack {
+    pub items: Vec<ItemId>,
+    #[serde(default)]
+    pub dem: Option<std::path::PathBuf>,
+    /// What apply created, kept so redo restores the same tracks.
+    #[serde(skip)]
+    made: Made,
+    #[serde(skip)]
+    message: String,
+}
+
+impl RouteToTrack {
+    fn convert(&self, lib: &Library, now: i64) -> Result<(Made, String), Error> {
+        let terrain = match &self.dem {
+            Some(path) => Some(
+                dem::Dem::open(path)
+                    .map_err(|e| Error::Task(format!("Elevation data could not be opened: {e}")))?,
+            ),
+            None => None,
+        };
+        let (mut made, mut straight, mut skipped) = (Vec::new(), 0, 0);
+        for &id in &self.items {
+            let route = lib.get_item(id)?;
+            let library::Geometry::Route { points, path } = &route.geometry else {
+                skipped += 1;
+                continue;
+            };
+            let mut line: Vec<geo::Coord> = if path.len() >= 2 {
+                path.clone()
+            } else {
+                straight += 1;
+                points.iter().map(|p| p.at).collect()
+            };
+            line.dedup();
+            if line.len() < 2 {
+                skipped += 1;
+                continue;
+            }
+            let mut elevation: Vec<Option<f64>> = match &terrain {
+                Some(d) => line
+                    .iter()
+                    .map(|c| geo::ElevationSource::elevation_m(d, *c))
+                    .collect(),
+                None => Vec::new(),
+            };
+            if elevation.iter().all(Option::is_none) {
+                elevation.clear();
+            }
+            let mut track = Item::new(
+                route.name.clone(),
+                library::Geometry::Track {
+                    segments: vec![library::Segment {
+                        points: line,
+                        elevation,
+                        times: Vec::new(),
+                    }],
+                },
+                now,
+            );
+            track.notes = route.notes.clone();
+            track.color = route.color;
+            track.activity = route.activity.clone();
+            track.extra = serde_json::json!({"converted_from_route": id.0.to_string()});
+            let lists = lib.memberships(id)?.into_iter().map(|m| m.list).collect();
+            made.push((track, lists));
+        }
+        let mut message = format!("Made {} from routes", plural(made.len(), "track"));
+        if straight > 0 {
+            message.push_str(&format!(
+                " · {} not calculated, so the track joins its stops with straight lines",
+                plural(straight, "route")
+            ));
+        }
+        if terrain.is_some() && made.iter().any(|(t, _)| matches!(&t.geometry,
+            library::Geometry::Track { segments } if segments.iter().all(|s| s.elevation.is_empty())))
+        {
+            message.push_str(" · no elevation data for part of it");
+        }
+        if skipped > 0 {
+            message.push_str(&format!(
+                " · {} skipped (not a route, or fewer than two points)",
+                plural(skipped, "item")
+            ));
+        }
+        Ok((made, message))
+    }
+}
+
+impl Command for RouteToTrack {
+    fn id(&self) -> &'static str {
+        "item.route_to_track"
+    }
+    fn changed(&self) -> bool {
+        !self.made.is_empty()
+    }
+    fn apply(&mut self, lib: &Library, now: i64) -> Result<Outcome, Error> {
+        if self.made.is_empty() {
+            let (made, message) = self.convert(lib, now)?;
+            if made.is_empty() {
+                return Ok(outcome("Select one or more routes to make tracks from"));
+            }
+            self.made = made;
+            self.message = message;
+        }
+        for (track, lists) in &self.made {
+            lib.put_item(track)?;
+            for list in lists {
+                lib.add_to_list(*list, &[track.id])?;
+            }
+        }
+        Ok(Outcome {
+            message: self.message.clone(),
+            created: self.made.iter().map(|(t, _)| t.id.0.to_string()).collect(),
+        })
+    }
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        for (track, _) in &self.made {
+            lib.delete_item(track.id)?;
+        }
+        Ok(())
+    }
+}
+
 // ---- library.empty_trash (permanent) ----------------------------------------------------
 
 /// Permanently deletes everything in the Trash. Not undoable: it clears the undo history.
