@@ -1,5 +1,9 @@
 //! Cached viewport overlays sampled from the same local HGT tiles as the profile.
-use crate::{Camera, Desktop, Theme, overlay::clip};
+use crate::{
+    Camera, Desktop, Theme,
+    file_picker::{Choice, Picker, starting_directory},
+    overlay::clip,
+};
 use dem::Dem;
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Stroke, Ui, Vec2, pos2, vec2};
 use geo::Coord;
@@ -53,6 +57,8 @@ pub(super) struct Cache {
     texture: Option<egui::TextureHandle>,
     error: Option<String>,
     grade: Option<u8>,
+    path: String,
+    picker: Picker,
 }
 
 fn step(target: f64) -> f64 {
@@ -346,6 +352,42 @@ impl Cache {
 
 impl Desktop {
     pub(super) fn terrain_controls(&mut self, ui: &mut Ui) {
+        let picked = self.terrain.picker.poll(ui.ctx());
+        let field = ui.add(
+            egui::TextEdit::singleline(&mut self.terrain.path)
+                .hint_text("DEM folder path")
+                .desired_width(f32::INFINITY),
+        );
+        crate::node(
+            ui,
+            field.id,
+            egui::accesskit::Role::TextInput,
+            "DEM folder path",
+        );
+        self.vectors.typing |= field.has_focus();
+        let mut submit = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        ui.horizontal_wrapped(|ui| {
+            self.terrain.picker.button(
+                ui,
+                "Choose DEM Folder…",
+                Choice::Folder,
+                starting_directory(&self.terrain.path),
+            );
+            submit |= ui
+                .add_enabled(
+                    !self.terrain.path.trim().is_empty(),
+                    egui::Button::new("Open DEM"),
+                )
+                .clicked();
+        });
+        if let Some(path) =
+            picked.or_else(|| submit.then(|| std::path::PathBuf::from(self.terrain.path.trim())))
+        {
+            self.terrain.path = path.to_string_lossy().into_owned();
+            if let Err(error) = self.load_dem(&path) {
+                self.notify(format!("Could not open DEM folder. {error}"));
+            }
+        }
         let has_dem = self.dem().is_some();
         let options = &mut self.terrain_layers;
         ui.heading("Terrain and grid");
@@ -357,9 +399,7 @@ impl Desktop {
             ui.checkbox(&mut options.grid, "WGS84 grid");
         });
         if !has_dem {
-            ui.label(
-                "Use --dem with an HGT folder for terrain. Recorded track heights still work.",
-            );
+            ui.label("Choose a folder of HGT elevation tiles to enable hillshade and contours.");
         }
         let mut enabled = options.steep.is_some();
         ui.checkbox(&mut enabled, "Steep sections");

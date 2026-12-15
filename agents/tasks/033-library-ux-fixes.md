@@ -1,7 +1,7 @@
 # 033 Split on the map, system file dialogs, folders and lists (rename, delete, drag feel)
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: Sol (Codex)
+Branch: task/033-library-ux-fixes
 Depends on: 011, 014, 022, 025 (done)
 Owns: `crates/ui` (sidebar, track tools, file dialogs, map interaction for split mode), `apps/mapcraft`; in `crates/engine` and `crates/library` only the new `library.move_to_folder`, `library.rename_collection` and `library.delete_collection` commands and the store calls they need
 

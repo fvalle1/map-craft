@@ -1,6 +1,10 @@
 //! Offline graph selection and route planning. The draft stays intact while
 //! the user prepares a graph, validates stops or adjusts the cost profile.
-use super::{Desktop, Theme, node};
+use super::{
+    Desktop, Theme,
+    file_picker::{Choice, Picker, starting_directory},
+    node,
+};
 use eframe::egui::{self, Key, Ui, accesskit::Role};
 use geo::Coord;
 use route::{Activity, Area, Graph, Optimize, Profile, Sac};
@@ -85,6 +89,9 @@ pub(super) struct Planner {
     source: String,
     save: String,
     terrain: String,
+    graph_picker: Picker,
+    save_picker: Picker,
+    terrain_picker: Picker,
     polygon: String,
     saved_polygon: String,
     profile: Profile,
@@ -154,6 +161,12 @@ impl Planner {
             }
         }
         let busy = self.loading.is_some();
+        if let Some(path) = self.graph_picker.poll(ui.ctx()) {
+            self.source = path.to_string_lossy().into_owned();
+        }
+        if let Some(path) = self.save_picker.poll(ui.ctx()) {
+            self.save = path.to_string_lossy().into_owned();
+        }
         ui.add_enabled_ui(!busy, |ui| {
             if let Some(path) =
                 ui.input(|s| s.raw.dropped_files.first().and_then(|f| f.path.clone()))
@@ -161,9 +174,21 @@ impl Planner {
                 self.source = path.to_string_lossy().into_owned();
             }
             text(ui, "Graph or .osm.pbf path", &mut self.source);
+            self.graph_picker.button(
+                ui,
+                "Choose Routing File…",
+                Choice::File("Routing graph or OSM PBF", &["graph", "pbf"]),
+                starting_directory(&self.source),
+            );
             let pbf = self.source.trim().to_ascii_lowercase().ends_with(".pbf");
             if pbf {
                 text(ui, "Optional new graph file to save", &mut self.save);
+                self.save_picker.button(
+                    ui,
+                    "Choose Graph Output…",
+                    Choice::Save("Routing graph", &["graph"], "network.graph"),
+                    starting_directory(&self.save),
+                );
             }
             ui.horizontal(|ui| {
                 if ui
@@ -257,8 +282,17 @@ impl Planner {
             );
         });
         ui.add(egui::Slider::new(&mut profile.pace, 0.2..=3.).text("Pace factor"));
+        if let Some(path) = self.terrain_picker.poll(ui.ctx()) {
+            self.terrain = path.to_string_lossy().into_owned();
+        }
         ui.collapsing("Terrain and avoidances", |ui| {
             text(ui, "Optional HGT directory", &mut self.terrain);
+            self.terrain_picker.button(
+                ui,
+                "Choose DEM Folder…",
+                Choice::Folder,
+                starting_directory(&self.terrain),
+            );
             ui.checkbox(&mut profile.minimize_ascent, "Minimise ascent with terrain");
             let a = &mut profile.avoid;
             ui.horizontal_wrapped(|ui| {

@@ -1,6 +1,7 @@
 //! Command ids to constructors. The catalogue of ids comes from `docs/spec/menus.md`, so the
 //! spec, the palette and `mapcraft-cli command list` can never disagree about what exists.
 
+use crate::collections::{DeleteCollection, MoveToFolder, RenameCollection};
 use crate::commands::*;
 use crate::{Command, Error};
 use serde::Serialize;
@@ -60,6 +61,9 @@ impl Default for Registry {
         builders.insert("library.new_list", build::<NewList>);
         builders.insert("library.new_smart_list", build::<NewSmartList>);
         builders.insert("library.new_folder", build::<NewFolder>);
+        builders.insert("library.move_to_folder", build::<MoveToFolder>);
+        builders.insert("library.rename_collection", build::<RenameCollection>);
+        builders.insert("library.delete_collection", build::<DeleteCollection>);
         builders.insert("library.delete", build::<Delete>);
         builders.insert("library.add_to_list", build::<AddToList>);
         builders.insert("library.remove_from_list", build::<RemoveFromList>);

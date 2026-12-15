@@ -93,11 +93,17 @@ impl Trace {
                 if path.is_empty() {
                     return Err("Route has no calculated path".into());
                 }
-                let dem =
-                    dem.ok_or("For route elevations, open MapCraft with --dem and an HGT folder")?;
-                trace.terrain = true;
-                for sample in dem::sample_profile(dem, path, 25., &[]).map_err(|e| e.to_string())? {
-                    trace.push(0, sample.point, sample.elevation_m, None);
+                if let Some(dem) = dem {
+                    trace.terrain = true;
+                    for sample in
+                        dem::sample_profile(dem, path, 25., &[]).map_err(|e| e.to_string())?
+                    {
+                        trace.push(0, sample.point, sample.elevation_m, None);
+                    }
+                } else {
+                    for &at in path {
+                        trace.push(0, at, None, None);
+                    }
                 }
             }
             Geometry::Waypoint { .. } => return Err("Select a track or route".into()),
@@ -752,7 +758,40 @@ impl Desktop {
             rect: plot,
         };
         let response = chart.input(ui, controls);
+        let id = row.item.id;
+        let track = matches!(row.item.geometry, Geometry::Track { .. });
+        if let Some((index, at)) = self.split.marker(id) {
+            let index = if track {
+                Some(index)
+            } else {
+                trace
+                    .points
+                    .iter()
+                    .enumerate()
+                    .min_by(|(_, a), (_, b)| a.at.distance(at).total_cmp(&b.at.distance(at)))
+                    .map(|(i, _)| i)
+            };
+            if let Some(index) = index {
+                controls.replay_ms = None;
+                controls.anchor = None;
+                controls.cursor = Cursor::at(index);
+            }
+        }
         chart.draw(ui, controls, &response);
+        let at = controls.cursor.point(trace);
+        let index = controls.cursor.nearest();
+        let split_enabled = crate::split::count(&row.item.geometry) >= 3 && at.is_some();
+        let mut split =
+            split_enabled && control("Split here", "Split Here at Profile Cursor", false).clicked();
+        response.context_menu(|ui| {
+            if ui
+                .add_enabled(split_enabled, egui::Button::new("Split Here"))
+                .clicked()
+            {
+                split = true;
+                ui.close();
+            }
+        });
         let (start, end) = controls
             .range()
             .unwrap_or((0, trace.points.len().saturating_sub(1)));
@@ -808,7 +847,9 @@ impl Desktop {
                 t.muted,
             );
         }
-        if copy && let Some(points) = trace.points.get(start..=end) {
+        if split && let Some(at) = at {
+            self.split_at_profile(id, index, at.at);
+        } else if copy && let Some(points) = trace.points.get(start..=end) {
             if matches!(row.item.geometry, Geometry::Track { .. }) {
                 let args =
                     serde_json::json!({"item":row.item.id,"start":start,"end":end,"copy":true});
@@ -936,7 +977,16 @@ mod tests {
             path: vec![a, b],
             points: vec![],
         };
-        assert!(Trace::build(&line, None).is_err());
+        let distance_only = Trace::build(&line, None)?;
+        assert_eq!(
+            distance_only
+                .points
+                .iter()
+                .map(|point| point.at)
+                .collect::<Vec<_>>(),
+            vec![a, b]
+        );
+        assert!(distance_only.heights.is_none() && !distance_only.terrain);
         let trace = Trace::build(&line, Some(&dem))?;
         assert!(trace.points.len() > 2 && trace.terrain);
         assert!(

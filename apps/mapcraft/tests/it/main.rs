@@ -306,7 +306,7 @@ fn offline_snapshot() -> Result<()> {
                 "First point",
                 "Last point",
                 "Split point",
-                "Split track",
+                "Split Track on Map",
                 "Trim to range",
                 "New track from range",
                 "Maximum points",
@@ -321,6 +321,7 @@ fn offline_snapshot() -> Result<()> {
         if mode == "profile" {
             for label in [
                 "New track from profile range",
+                "Split Here at Profile Cursor",
                 "Range",
                 "Play or pause track",
                 "Switch profile between distance and time",

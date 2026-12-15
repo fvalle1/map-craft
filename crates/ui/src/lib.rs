@@ -2,7 +2,9 @@
 //! Shared immediate-mode map shell for native and headless rendering.
 mod browser;
 mod camera;
+mod collections_ui;
 mod devices;
+mod file_picker;
 mod files;
 mod icons;
 mod inspector;
@@ -18,12 +20,14 @@ mod profile;
 mod routing;
 mod search;
 mod sidebar;
+mod split;
 mod terrain;
 mod tools;
 mod track_tools;
 use engine::{Engine, Tool};
 use library::Library;
 mod layout;
+mod library_files;
 mod map;
 mod theme;
 mod vectors;
@@ -63,10 +67,14 @@ pub struct Desktop {
     error: Option<String>,
     engine: Engine,
     browser: browser::Browser,
+    collection_ui: collections_ui::CollectionsUi,
     files: files::Files,
+    native_file_dialogs: bool,
+    library_files: library_files::LibraryFiles,
     find: Option<search::Find>,
     device: devices::Device,
     track_tools: Option<track_tools::Dialog>,
+    split: split::SplitUi,
     edit: Option<(sidebar::Edit, String)>,
     inspector: inspector::Inspector,
     layers: bool,
@@ -134,10 +142,14 @@ impl Desktop {
             error: None,
             engine,
             browser,
+            collection_ui: Default::default(),
             files: Default::default(),
+            native_file_dialogs: false,
+            library_files: Default::default(),
             find: None,
             device: Default::default(),
             track_tools: None,
+            split: Default::default(),
             edit: None,
             inspector: Default::default(),
             layers: false,
@@ -183,7 +195,8 @@ impl Desktop {
         if !self.dialog_active() {
             self.file_keys(ctx);
         }
-        if !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
+        let split_key = !self.dialog_active() && self.split_keys(ctx);
+        if !split_key && !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
             self.shortcuts(ctx);
         }
         for (_, outcome) in self.engine.poll() {
@@ -306,7 +319,10 @@ impl Desktop {
                 );
             });
         self.dialogs(ctx, map_area);
+        self.collection_dialogs(ctx);
+        self.paint_drag(ctx, &t);
         self.file_dialog(ctx);
+        self.library_file_dialog(ctx, &t);
         self.planner_sheet(ctx);
         self.device_dialog(ctx, &t);
         self.track_dialog(ctx, &t);
@@ -363,8 +379,11 @@ impl Desktop {
         } else {
             146.
         };
-        let reserved = 2. * t.gap + 2. * 48. + source_width + 42. + 3. * small + 14. * 4.;
-        let needed = reserved + layers_width + tools.iter().map(|tool| tool.3).sum::<f32>();
+        let reserved = 2. * t.gap + 3. * 48. + source_width + 42. + 3. * small + 14. * 4.;
+        let split_kind = self.split_candidate().map(|item| item.kind());
+        let split_width = if split_kind.is_some() { 46. } else { 0. };
+        let needed =
+            reserved + split_width + layers_width + tools.iter().map(|tool| tool.3).sum::<f32>();
         let compact = full.width() < needed;
         let brand_width = if full.width() >= needed + 118. {
             118.
@@ -393,12 +412,15 @@ impl Desktop {
             x += w + 4.;
             r
         };
-        self.file_menu(ui, rect(48.), t);
-        self.find_menu(ui, rect(48.), t);
+        let menu_width = if compact { 44. } else { 48. };
+        let tool_size = t.control - 2.;
+        self.file_menu(ui, rect(menu_width), t);
+        self.edit_menu(ui, rect(menu_width), t);
+        self.find_menu(ui, rect(menu_width), t);
         let tool_buttons = tools.map(|(key, tool, name, width)| {
             let letter = key.name();
             let label = if compact { "" } else { name };
-            let w = if compact { small } else { width };
+            let w = if compact { tool_size } else { width };
             let response = icon_button(
                 ui,
                 t,
@@ -421,7 +443,7 @@ impl Desktop {
         let layers = icon_button(
             ui,
             t,
-            rect(if compact { small } else { layers_width }),
+            rect(if compact { tool_size } else { layers_width }),
             Some(icons::LAYERS),
             if compact { "" } else { "Layers" },
             "Data layers",
@@ -474,6 +496,16 @@ impl Desktop {
                     }
                     Err(_) => self.error = Some("Could not switch maps".into()),
                 }
+            }
+        }
+        if let Some(kind) = split_kind {
+            let name = if kind == library::Kind::Route {
+                "Split Route"
+            } else {
+                "Split Track"
+            };
+            if button(ui, t, rect(42.), "✂", name, self.split.active).clicked() {
+                self.start_split();
             }
         }
         let scroll = button(
@@ -550,6 +582,7 @@ impl eframe::App for Desktop {
         }
     }
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.native_file_dialogs = true;
         self.show(ctx)
     }
 }

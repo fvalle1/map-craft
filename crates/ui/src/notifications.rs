@@ -119,12 +119,17 @@ impl Desktop {
                     egui::ScrollArea::vertical()
                         .max_height((ctx.screen_rect().height() * 0.5 - 140.).max(60.))
                         .show(ui, |ui| {
-                            for message in history.iter() {
+                            for (index, message) in history.iter().enumerate() {
                                 ui.separator();
                                 ui.add_space(t.gap / 3.);
                                 let r = ui.label(message);
                                 ctx.accesskit_node_builder(r.id, |n| {
-                                    n.set_role(egui::accesskit::Role::Label);
+                                    if index == 0 {
+                                        n.set_role(egui::accesskit::Role::Status);
+                                        n.set_live(egui::accesskit::Live::Polite);
+                                    } else {
+                                        n.set_role(egui::accesskit::Role::Label);
+                                    }
                                     n.set_label(message.as_str());
                                 });
                                 ui.add_space(t.gap / 3.);

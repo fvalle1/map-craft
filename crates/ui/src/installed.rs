@@ -1,6 +1,10 @@
 //! A single worker owns the folder settings, directory cache and product probes.
 //! Selecting a product opens an independent source, even if its folder is later removed.
-use crate::{Camera, Desktop, egui, node};
+use crate::{
+    Camera, Desktop, egui,
+    file_picker::{Choice, Picker, starting_directory},
+    node,
+};
 use egui::{Ui, accesskit::Role};
 use gmap::{Catalog, InstalledMap};
 use std::fs;
@@ -117,6 +121,7 @@ pub(super) struct Discovery {
     pending: usize,
     was_open: bool,
     folder: Option<String>,
+    picker: Picker,
     focus: bool,
 }
 
@@ -296,7 +301,7 @@ impl Desktop {
         if self.settings.is_none() {
             ui.small("Map folders are available for this session only.");
         }
-        let mut request = None;
+        let mut request = discovery.picker.poll(ui.ctx()).map(Request::Add);
         ui.add_enabled_ui(discovery.pending == 0, |ui| {
             for path in &discovery.listing.custom {
                 ui.push_id(path, |ui| {
@@ -327,7 +332,13 @@ impl Desktop {
                 }
                 self.vectors.typing |= input.has_focus();
                 let mut cancel = false;
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
+                    discovery.picker.button(
+                        ui,
+                        "Browse…",
+                        Choice::Folder,
+                        starting_directory(folder),
+                    );
                     if ui.button("Add folder").clicked()
                         || (input.lost_focus() && ui.input(|s| s.key_pressed(egui::Key::Enter)))
                     {
@@ -346,6 +357,13 @@ impl Desktop {
                         .unwrap_or_default(),
                 );
                 discovery.focus = true;
+                if self.native_file_dialogs {
+                    discovery.picker.open(
+                        "Add Map Folder",
+                        Choice::Folder,
+                        starting_directory(&self.vectors.path),
+                    );
+                }
             }
         });
         if let Some(action) = request {

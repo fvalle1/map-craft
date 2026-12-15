@@ -1,6 +1,10 @@
 //! File menu for the desktop and headless renderer. Keep the scope explicit so
 //! a missing selection can never turn into an export of the entire library.
-use crate::{Desktop, Theme, node};
+use crate::{
+    Desktop, Theme,
+    file_picker::{Choice, Picker, starting_directory},
+    node,
+};
 use eframe::egui::{self, Key, Rect, Ui, accesskit::Role};
 use engine::{ImportGpx, TaskId, TaskState};
 use library::View;
@@ -29,94 +33,23 @@ pub(super) struct Dialog {
     action: Action,
     path: String,
     first_frame: bool,
-    browse: Option<Folder>,
+    picker: Picker,
     error: Option<String>,
 }
 
-pub(super) struct Folder {
-    pub path: PathBuf,
-    pub entries: Vec<(String, bool)>,
-}
-impl Folder {
-    pub fn read(path: PathBuf) -> std::io::Result<Self> {
-        let mut entries = Vec::new();
-        for entry in path.read_dir()? {
-            let entry = entry?;
-            let Ok(name) = entry.file_name().into_string() else {
-                continue;
-            };
-            if name.starts_with('.') {
-                continue;
-            }
-            let dir = entry.file_type()?.is_dir();
-            if dir || name.to_ascii_lowercase().ends_with(".gpx") {
-                entries.push((name, dir));
-            }
-        }
-        entries.sort_by(|(a, ad), (b, bd)| bd.cmp(ad).then(a.cmp(b)));
-        Ok(Self { path, entries })
-    }
-}
-
 impl Dialog {
-    fn browse_to(&mut self, dir: PathBuf) {
-        match Folder::read(dir) {
-            Ok(folder) => {
-                self.browse = Some(folder);
-                self.error = None;
-            }
-            Err(e) => self.error = Some(e.to_string()),
-        }
-    }
-
-    fn picker(&mut self, ui: &mut Ui) {
-        let Some(folder) = &self.browse else {
-            return;
+    fn browse(&mut self) {
+        let choice = if self.action == Action::Import {
+            Choice::File("GPX tracks, routes and waypoints", &["gpx"])
+        } else {
+            let filename = std::path::Path::new(&self.path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("MapCraft.gpx");
+            Choice::Save("GPX tracks, routes and waypoints", &["gpx"], filename)
         };
-        let mut next = None;
-        ui.horizontal(|ui| {
-            if let Some(parent) = folder.path.parent()
-                && ui.button("Up").clicked()
-            {
-                next = Some(parent.to_owned());
-            }
-            ui.add(egui::Label::new(folder.path.to_string_lossy()).truncate());
-        });
-        let mut choice = None;
-        egui::ScrollArea::vertical()
-            .max_height(160.)
-            .show(ui, |ui| {
-                for (name, dir) in &folder.entries {
-                    let label = if *dir {
-                        format!("{name}/")
-                    } else {
-                        name.clone()
-                    };
-                    if ui
-                        .add(egui::Button::new(label).frame(false).truncate())
-                        .clicked()
-                    {
-                        if *dir {
-                            next = Some(folder.path.join(name));
-                        } else {
-                            choice = Some(folder.path.join(name));
-                        }
-                    }
-                }
-            });
-        if self.action != Action::Import
-            && ui.button("Save in this folder").clicked()
-            && let Some(file) = std::path::Path::new(&self.path).file_name()
-        {
-            choice = Some(folder.path.join(file));
-        }
-        if let Some(p) = next {
-            self.browse_to(p);
-        }
-        if let Some(p) = choice {
-            self.path = p.to_string_lossy().into_owned();
-            self.browse = None;
-        }
+        self.picker
+            .open(self.action.title(), choice, starting_directory(&self.path));
     }
 }
 
@@ -170,13 +103,17 @@ impl Desktop {
         let path = name
             .map(|n| format!("{}.gpx", n.replace(['/', '\\', ':'], "-")))
             .unwrap_or_default();
-        self.files.dialog = Some(Dialog {
+        let mut dialog = Dialog {
             action,
             path,
             first_frame: true,
-            browse: None,
+            picker: Picker::default(),
             error: None,
-        });
+        };
+        if self.native_file_dialogs {
+            dialog.browse();
+        }
+        self.files.dialog = Some(dialog);
     }
 
     pub(super) fn file_menu(&mut self, ui: &mut Ui, area: Rect, t: &Theme) {
@@ -238,6 +175,8 @@ impl Desktop {
                         self.open_device(false, vec![]);
                         ui.close();
                     }
+                    ui.separator();
+                    self.library_file_menu(ui);
                 })
                 .response;
             node(ui, response.id, Role::Button, "File");
@@ -317,6 +256,7 @@ impl Desktop {
             return;
         };
         let importing = dialog.action == Action::Import;
+        let selected = dialog.picker.poll(ctx);
         let mut submit = false;
         let response = egui::Modal::new(egui::Id::new("gpx-file")).show(ctx, |ui| {
             let t = Theme::new(ui.visuals().dark_mode);
@@ -351,7 +291,6 @@ impl Desktop {
                     .hint_text("GPX file path"),
             );
             node(ui, r.id, Role::TextInput, "GPX file path");
-            dialog.picker(ui);
             if dialog.first_frame {
                 r.request_focus();
                 dialog.first_frame = false;
@@ -363,11 +302,11 @@ impl Desktop {
                 ui.label(message);
             }
             ui.horizontal(|ui| {
-                if ui.button("Browse…").clicked() {
-                    let home = std::env::var_os("HOME")
-                        .or_else(|| std::env::var_os("USERPROFILE"))
-                        .map(PathBuf::from);
-                    dialog.browse_to(home.unwrap_or_else(|| PathBuf::from(".")));
+                if ui
+                    .add_enabled(!dialog.picker.pending(), egui::Button::new("Browse…"))
+                    .clicked()
+                {
+                    dialog.browse();
                 }
                 if ui.button("Cancel").clicked() {
                     ui.close();
@@ -387,8 +326,9 @@ impl Desktop {
         if response.should_close() {
             return;
         }
-        if submit {
-            match self.exchange_file(dialog.action, PathBuf::from(&dialog.path)) {
+        if let Some(path) = selected.or_else(|| submit.then(|| PathBuf::from(&dialog.path))) {
+            dialog.path = path.to_string_lossy().into_owned();
+            match self.exchange_file(dialog.action, path) {
                 Ok(()) => return,
                 Err(e) => dialog.error = Some(e),
             }

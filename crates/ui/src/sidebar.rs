@@ -1,4 +1,9 @@
-use crate::{Desktop, Theme, browser::Sort, node, pane};
+use crate::{
+    Desktop, Theme,
+    browser::Sort,
+    collections_ui::{Collection, DragCard, Target, tree_context},
+    node, pane,
+};
 use chrono::{DateTime, Days, Utc};
 use eframe::egui::{self, Key, Rect, Ui, UiBuilder, accesskit::Role, vec2};
 use library::{FolderId, ItemId, Kind, View};
@@ -8,14 +13,17 @@ use std::collections::HashSet;
 pub(super) enum Edit {
     Rename(ItemId),
     Folder(Option<FolderId>),
-    List(Option<FolderId>),
+    List(Option<FolderId>, Vec<ItemId>),
+    RenameCollection(Collection),
 }
 impl Edit {
     fn title(&self) -> &'static str {
         match self {
             Self::Rename(_) => "Rename item",
             Self::Folder(_) => "New folder",
-            Self::List(_) => "New list",
+            Self::List(..) => "New list",
+            Self::RenameCollection(Collection::Folder(_)) => "Rename folder",
+            Self::RenameCollection(Collection::List(_)) => "Rename list",
         }
     }
 }
@@ -39,8 +47,14 @@ fn tree_button(
     label: &str,
     depth: usize,
     selected: bool,
+    draggable: bool,
 ) -> egui::Response {
-    let (area, r) = ui.allocate_exact_size(vec2(ui.available_width(), 27.), egui::Sense::click());
+    let sense = if draggable {
+        egui::Sense::click_and_drag()
+    } else {
+        egui::Sense::click()
+    };
+    let (area, r) = ui.allocate_exact_size(vec2(ui.available_width(), 27.), sense);
     r.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label)
     });
@@ -92,39 +106,31 @@ impl Desktop {
     }
 
     fn collections(&mut self, ui: &mut Ui, t: &Theme) {
-        let mut next = None;
-        let mut edit = None;
-        let mut add = None;
         let since = Utc::now()
             .checked_sub_days(Days::new(7))
             .map_or(0, |d| d.timestamp_millis());
-        let mut row = |ui: &mut Ui, label: &str, view: View, depth: usize, plain: bool| {
-            let selected = self.browser.view == view
-                || matches!(
-                    (view, self.browser.view),
-                    (View::ImportedSince(_), View::ImportedSince(_))
-                );
-            let response = tree_button(ui, t, label, depth, selected);
-            if response.clicked() {
-                next = Some(view);
+        for (label, view, depth) in [
+            ("Library", View::All, 0),
+            ("Recently imported · 7 days", View::ImportedSince(since), 1),
+            ("Unlisted", View::Unlisted, 1),
+            ("Trash", View::Trash, 1),
+        ] {
+            let selected = self.browser.folder.is_none()
+                && (self.browser.view == view
+                    || matches!(
+                        (view, self.browser.view),
+                        (View::ImportedSince(_), View::ImportedSince(_))
+                    ));
+            let response = tree_button(ui, t, label, depth, selected, false);
+            if view == View::All {
+                self.drop_on(ui, t, &response, Target::Root);
             }
-            if plain
-                && let View::List(list) = view
-                && let Some(ids) = response.dnd_release_payload::<Vec<ItemId>>()
+            if response.clicked()
+                && let Err(error) = self.open_view(view)
             {
-                add = Some((list, ids));
+                self.notify(error.to_string());
             }
-        };
-        row(ui, "Library", View::All, 0, false);
-        row(
-            ui,
-            "Recently imported · 7 days",
-            View::ImportedSince(since),
-            1,
-            false,
-        );
-        row(ui, "Unlisted", View::Unlisted, 1, false);
-        row(ui, "Trash", View::Trash, 1, false);
+        }
         ui.separator();
         let mut stack = vec![(None, 0_usize)];
         let mut seen = HashSet::new();
@@ -137,38 +143,84 @@ impl Desktop {
                     continue;
                 };
                 let open = !self.browser.collapsed.contains(&id);
-                let name = format!("{}  {}", if open { "▾" } else { "▸" }, folder.name);
-                let response = tree_button(ui, t, &name, depth.saturating_sub(1), false);
-                ui.ctx()
-                    .accesskit_node_builder(response.id, |n| n.set_expanded(open));
-                response.context_menu(|ui| {
-                    if ui.button("New list here").clicked() {
-                        edit = Some(Edit::List(parent));
-                        ui.close();
-                    }
-                    if ui.button("New subfolder").clicked() {
-                        edit = Some(Edit::Folder(parent));
-                        ui.close();
+                let name = folder.name.clone();
+                let label = format!("{}  {name}", if open { "▾" } else { "▸" });
+                let selected = self.browser.folder == Some(id);
+                ui.push_id(id.0, |ui| {
+                    let response =
+                        tree_button(ui, t, &label, depth.saturating_sub(1), selected, true);
+                    ui.ctx().accesskit_node_builder(response.id, |n| {
+                        n.set_label(name);
+                        n.set_expanded(open);
+                    });
+                    self.collection_row(ui, t, &response, Collection::Folder(id));
+                    if response.clicked() {
+                        self.select_folder(id);
+                        let disclosure = response.interact_pointer_pos().is_some_and(|p| {
+                            p.x < response.rect.left()
+                                + t.gap * (2. + depth.saturating_sub(1).min(6) as f32)
+                        });
+                        if response.double_clicked() || disclosure {
+                            if open {
+                                self.browser.collapsed.insert(id);
+                            } else {
+                                self.browser.collapsed.remove(&id);
+                            }
+                        }
                     }
                 });
-                if response.clicked() {
-                    if open {
-                        self.browser.collapsed.insert(id);
-                    } else {
-                        self.browser.collapsed.remove(&id);
-                    }
-                }
                 if self.browser.collapsed.contains(&id) {
                     continue;
                 }
             }
-            for list in self.browser.lists.iter().filter(|l| l.folder == parent) {
-                let label = if list.rule.is_some() {
-                    format!("Smart · {}", list.name)
+            let lists: Vec<_> = self
+                .browser
+                .lists
+                .iter()
+                .filter(|l| l.folder == parent)
+                .map(|list| (list.id, list.rule.is_some(), list.name.clone()))
+                .collect();
+            for (id, smart, name) in lists {
+                let label = if smart {
+                    format!("Smart · {name}")
                 } else {
-                    list.name.clone()
+                    name
                 };
-                row(ui, &label, View::List(list.id), depth, list.rule.is_none());
+                let view = View::List(id);
+                ui.push_id(id.0, |ui| {
+                    let selected = self.browser.folder.is_none() && self.browser.view == view;
+                    let response = tree_button(ui, t, &label, depth, selected, true);
+                    if !smart {
+                        let amount = self.browser.list_counts.get(&id).copied().unwrap_or(0);
+                        let rect = response.rect;
+                        let painter = ui.painter_at(rect);
+                        let badge = egui::Rect::from_center_size(
+                            rect.right_center() - vec2(t.control * 0.47, 0.),
+                            vec2(t.control * 0.75, t.glyph),
+                        );
+                        painter.rect_filled(
+                            badge,
+                            t.corner,
+                            if selected { t.tint } else { t.panel },
+                        );
+                        painter.text(
+                            badge.center(),
+                            egui::Align2::CENTER_CENTER,
+                            amount,
+                            t.small.clone(),
+                            t.muted,
+                        );
+                        ui.ctx().accesskit_node_builder(response.id, |node| {
+                            node.set_description(format!("{amount} items"))
+                        });
+                    }
+                    self.collection_row(ui, t, &response, Collection::List(id));
+                    if response.clicked()
+                        && let Err(error) = self.open_view(view)
+                    {
+                        self.notify(error.to_string());
+                    }
+                });
             }
             stack.extend(
                 self.browser
@@ -181,38 +233,68 @@ impl Desktop {
         }
         ui.horizontal_wrapped(|ui| {
             if ui.button("+ List").clicked() {
-                edit = Some(Edit::List(None));
+                self.edit = Some((Edit::List(self.browser.folder, vec![]), String::new()));
             }
             if ui.button("+ Folder").clicked() {
-                edit = Some(Edit::Folder(None));
+                self.edit = Some((Edit::Folder(self.browser.folder), String::new()));
             }
         });
         if let Some(name) = self.device.name() {
             ui.separator();
-            let response = tree_button(ui, t, &format!("Devices · {name}"), 0, false);
-            if let Some(ids) = response.dnd_release_payload::<Vec<ItemId>>() {
-                self.open_device(true, ids.as_ref().clone());
-            } else if response.clicked() {
+            let response = tree_button(ui, t, &format!("Devices · {name}"), 0, false, false);
+            self.drop_on(ui, t, &response, Target::Device);
+            if response.clicked() {
                 self.open_device(false, vec![]);
             }
         }
-        if let Some(edit) = edit {
-            self.edit = Some((edit, String::new()));
+    }
+
+    fn collection_row(
+        &mut self,
+        ui: &mut Ui,
+        t: &Theme,
+        response: &egui::Response,
+        collection: Collection,
+    ) {
+        if response.has_focus() {
+            self.collection_ui.focus = Some((response.id, collection));
+            if matches!(collection, Collection::Folder(_)) {
+                ui.memory_mut(|m| {
+                    m.set_focus_lock_filter(
+                        response.id,
+                        egui::EventFilter {
+                            horizontal_arrows: true,
+                            ..Default::default()
+                        },
+                    )
+                });
+            }
         }
-        if let Some(view) = next
-            && let Err(e) = self.open_view(view)
+        if response.drag_started()
+            && let Some(name) = collection.name(&self.browser)
         {
-            self.notify(e.to_string());
+            response.dnd_set_drag_payload(DragCard::collection(collection, name, response.rect));
         }
-        if let Some((list, ids)) = add {
-            self.run(
-                "library.add_to_list",
-                json!({"list":list,"items":ids.as_ref()}),
-            );
-        }
+        let target = match collection {
+            Collection::Folder(id) => Target::Folder(id),
+            Collection::List(id) => Target::List(id),
+        };
+        self.drop_on(ui, t, response, target);
+        tree_context(response, |ui, keyboard| {
+            self.collection_actions(ui, collection, keyboard);
+        });
     }
 
     fn items(&mut self, ui: &mut Ui, t: &Theme) {
+        if let Some(folder) = self.browser.folder {
+            let hint = "Folders hold lists. Drag a list here, or create one.";
+            let label = ui.label(hint);
+            node(ui, label.id, Role::Label, hint);
+            if ui.button("New List in this folder").clicked() {
+                self.edit = Some((Edit::List(Some(folder), vec![]), String::new()));
+            }
+            return;
+        }
         ui.horizontal_wrapped(|ui| {
             for (sort, label, name) in [
                 (Sort::Name, "Name", "Sort by name"),
@@ -236,6 +318,7 @@ impl Desktop {
         let mut rename = None;
         let mut tools = None;
         let mut remove = None;
+        let mut add_to_list = None;
         let count = self.browser.rows.len();
         if count == 0 {
             ui.label("No items");
@@ -335,12 +418,21 @@ impl Desktop {
                     self.browser.focused_row = Some(r.id);
                 }
                 if self.browser.view != View::Trash {
-                    r.dnd_set_drag_payload(if selected {
+                    let ids = if selected {
                         self.engine.view.selection.clone()
                     } else {
                         vec![id]
-                    });
+                    };
+                    if r.drag_started() {
+                        let first = ids
+                            .first()
+                            .and_then(|id| self.browser.row(*id))
+                            .unwrap_or(row);
+                        r.dnd_set_drag_payload(DragCard::items(ids.clone(), &first.item, r.rect));
+                    }
                     r.context_menu(|ui| {
+                        let choices = &self.browser.lists;
+                        crate::collections_ui::add_menu(ui, choices, &ids, &mut add_to_list);
                         if ui
                             .add_enabled(
                                 row.item.kind() == Kind::Track,
@@ -373,6 +465,9 @@ impl Desktop {
                 r.on_hover_text(label);
             }
         });
+        if let Some(action) = add_to_list {
+            self.add_list_action(action);
+        }
         if let Some(id) = selection {
             let m = ui.input(|s| s.modifiers);
             self.select(id, m.command, m.shift);
@@ -397,15 +492,26 @@ impl Desktop {
     }
 
     pub(super) fn dialogs(&mut self, ctx: &egui::Context, map_area: Rect) {
+        let modal_id = egui::Id::new("edit-name");
+        let focus_id = modal_id.with("initial-focus");
         if let Some((edit, mut name)) = self.edit.take() {
+            let first_frame = ctx.data(|d| d.get_temp::<bool>(focus_id)).is_none();
+            ctx.data_mut(|d| d.insert_temp(focus_id, true));
             let mut ok = false;
             let mut cancel = false;
-            egui::Modal::new(egui::Id::new("edit-name")).show(ctx, |ui| {
+            egui::Modal::new(modal_id).show(ctx, |ui| {
                 ui.heading(edit.title());
-                let r = ui.text_edit_singleline(&mut name);
+                let mut field = egui::TextEdit::singleline(&mut name).show(ui);
+                let r = field.response;
                 node(ui, r.id, Role::TextInput, "Name");
-                if !r.has_focus() && !r.lost_focus() && !ctx.input(|i| i.key_pressed(Key::Tab)) {
+                if first_frame {
                     r.request_focus();
+                    let range = egui::text::CCursorRange::two(
+                        egui::text::CCursor::new(0),
+                        egui::text::CCursor::new(name.chars().count()),
+                    );
+                    field.state.cursor.set_char_range(Some(range));
+                    field.state.store(ctx, r.id);
                 }
                 ok = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                 ui.horizontal(|ui| {
@@ -414,14 +520,25 @@ impl Desktop {
                         ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape));
                 });
             });
+            if ok || cancel {
+                ctx.data_mut(|d| d.remove::<bool>(focus_id));
+            }
             if ok {
                 match edit {
                     Edit::Rename(item) => self.run("item.rename", json!({"item":item,"name":name})),
-                    Edit::List(folder) => {
-                        self.run("library.new_list", json!({"folder":folder,"name":name}))
+                    Edit::List(folder, items) => {
+                        self.create_list(folder, &name, &items);
                     }
                     Edit::Folder(parent) => {
-                        self.run("library.new_folder", json!({"parent":parent,"name":name}))
+                        self.run("library.new_folder", json!({"parent":parent,"name":name}));
+                        if let Some(parent) = parent {
+                            self.browser.collapsed.remove(&parent);
+                        }
+                    }
+                    Edit::RenameCollection(collection) => {
+                        let mut args = collection.args();
+                        args.insert("name".into(), json!(name));
+                        self.run("library.rename_collection", args.into());
                     }
                 }
             } else if !cancel {
