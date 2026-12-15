@@ -6,10 +6,17 @@ on:
       - .github/workflows/dmg.yml
       - packaging/macos/**
       - assets/brand/MapCraft.icns
+  schedule:
+    # Weekly preview build and GitHub pre-release: Mondays 06:00 UTC.
+    - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       distribution:
         description: Sign with Developer ID and notarize for distribution (main only)
+        type: boolean
+        default: false
+      release:
+        description: Publish this build as a preview pre-release (main only)
         type: boolean
         default: false
 
@@ -17,9 +24,39 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Anything new since the last preview?
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Scheduled runs skip the build when main has not moved since the last preview.
+          if [[ "$EVENT" != schedule ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName \
+            --jq '[.[] | select(.tagName | startswith("preview-"))][0].tagName // ""')
+          last=""
+          if [[ -n "$tag" ]]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+          fi
+          if [[ "$last" == "$GITHUB_SHA" ]]; then
+            echo "No commits since $tag; skipping this week's preview."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   dmg:
     name: Apple Silicon DMG
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: macos-15
+    outputs:
+      name: ${{ steps.build.outputs.name }}
     timeout-minutes: 60
     defaults:
       run:
@@ -32,6 +69,7 @@ jobs:
           persist-credentials: false
 
       - name: Build the desktop app
+        id: build
         env:
           DISTRIBUTION: ${{ inputs.distribution }}
         run: |
@@ -48,6 +86,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "NAME=MapCraft-$version-macOS-arm64$suffix" >> "$GITHUB_ENV"
+          echo "name=MapCraft-$version-macOS-arm64$suffix" >> "$GITHUB_OUTPUT"
           cargo +stable build --locked --release -p mapcraft --target aarch64-apple-darwin
 
       - name: Assemble MapCraft.app
@@ -139,3 +178,41 @@ jobs:
           path: dist/
           compression-level: 0
           if-no-files-found: error
+
+  release:
+    name: Publish weekly preview
+    needs: dmg
+    # Scheduled runs, or a manual run with "release" ticked; main only. Never for pull requests.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.release))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ${{ needs.dmg.outputs.name }}
+          path: dist
+
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.dmg.outputs.name }}
+        run: |
+          date=$(date -u +%Y-%m-%d)
+          tag="preview-$date"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            tag="$tag-$GITHUB_RUN_NUMBER"
+          fi
+          (cd dist && shasum -a 256 -c "$NAME.dmg.sha256")
+          cat > notes.md <<NOTES
+          Automatic weekly preview of MapCraft for Apple silicon Macs, built from \`${GITHUB_SHA:0:7}\`.
+
+          **Unsigned preview.** It has no Developer ID signature or Apple notarization, so macOS may block it the first time: right-click MapCraft in Applications and choose Open. Unfinished features are labelled in the app.
+
+          Verify the download: \`shasum -a 256 -c $NAME.dmg.sha256\`
+          NOTES
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "MapCraft preview $date" --notes-file notes.md --generate-notes \
+            "dist/$NAME.dmg" "dist/$NAME.dmg.sha256"

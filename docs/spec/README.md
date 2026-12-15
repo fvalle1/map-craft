@@ -45,6 +45,10 @@ All consulted read-only; nothing was copied into the repo.
 - **The reference app's resource files**: English `.strings` tables (feature inventory, messages), `CategoryDictionary.json`, and the GPX extension `.xsd` schemas (namespaces and element names only). We did not disassemble or decompile any executables or frameworks.
 - **The user's own library files** (`~/Library/Application Support/Garmin/BaseCamp/Database/4.8/`): file magics and headers observed with `xxd` for `formats/legacy-library.md`.
 - **`.img` format** (`formats/img-format.md`): QMapShack's Garmin map reader (GPL-3.0-or-later, ported in `crates/gmap`, see `assets/ATTRIBUTION.md`); the public [IMG format overview](https://imgforge.garmin.allfabox.fr/en/reference/garmin-img-format/) and observations of a Freizeitkarte download, used for `crates/render`'s first reader (task 020).
+  - **Routing records** (§8, task 035 part B, PR #113), documentation only:
+    - the OpenStreetMap wiki NOD and NET pages (CC BY-SA 2.0);
+    - Willink's *Exploring Garmin's IMG Format* (pinns.co.uk, 2015) and the Pinns NET notes;
+    - Herbert Oppmann's *Garmin Image (IMG) Subfiles File Format* (2019).
 - **FIT** (`formats/fit.md`, 2026-12-15): the protocol owner's public FIT SDK documentation, for message meanings only; the `fitparser` crate's README (MIT).
 - **Devices and maps on devices** (§9, tasks 037–038, 2026-12-15):
   - the [`mtp-rs`](https://crates.io/crates/mtp-rs) crate page (MIT OR Apache-2.0, pure Rust on `nusb`);
