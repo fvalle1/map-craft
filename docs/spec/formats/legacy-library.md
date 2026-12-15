@@ -163,11 +163,19 @@ The descriptions below are ours. They say what each icon shows and are not the r
 
 **Route activity ✅.** A `u32` LE that ends 10 bytes before the end of the `R` payload (it starts at `len − 14`, after a `01 00` pair) holds the activity:
 
-| Value | Activity | Seen in |
-|---|---|---|
-| 7 | hiking ✅ (the user's default; set again in step 9) | steps 3–4, step 9 |
-| 8 | mountaineering | steps 5–6, and the copy in step 7 |
-| 1 | driving (car icon in the list) ✅ | the renamed route in step 7 |
+All 14 codes ✅ (step 10, 2026-12-15, `legacy-snapshots/step10-activities/`). The user made one route per activity, named after it. The codes do not follow the order of the reference app's activity menu, so no code may be derived from menu position.
+
+| Value | Activity | | Value | Activity |
+|---|---|---|---|---|
+| 1 | driving | | 8 | mountaineering |
+| 2 | motorcycling | | 9 | touring bicycle |
+| 3 | walking | | 10 | mountain bike |
+| 4 | bicycle | | 11 | quad bike (ATV) |
+| 5 | lorry | | 12 | off-road motorcycle |
+| 6 | direct (straight lines, no routing) | | 13 | motorhome |
+| 7 | hiking (the user's default) | | 14 | off-road vehicle |
+
+Codes 0 and above 14 are unknown: keep them and report them. In the user's real library, 7 routes are hiking (7) and 1 is walking (3).
 
 Changing the activity recalculates the route, so the path, the bounding box and the turn instructions (now "drive" instead of "walk") change with it. Only that tail field identifies the activity. The header between the name and the first point did not change.
 
@@ -288,16 +296,14 @@ Building the reader confirmed the structure below. These facts hold on every rec
 |---|---|
 | Sizes of segment fields 2–4 and 8–16 | Record a track with a device that logs depth, power or other sensors, then diff |
 | Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Not reachable with Split, which makes two tracks. Import a GPX file whose track has two `trkseg`, then diff |
-| Route activity codes other than 1 driving, 7 hiking, 8 mountaineering | Set the same route to each activity in turn, one snapshot per activity |
 | Track colours other than grey, red and green | Set one track to blue (13), then snapshot |
-| Route activity 3 (one route in the real library; the user recalls a driving route, but test driving is 1) | Open that route in the reference app and read its activity |
 | List kinds 4 and 5 | Rename the "recently imported" list, then diff |
 
 Until these are settled, the importer reports the affected data as "not imported yet".
 
 ## Method (how to extend this doc)
 
-Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**, **4 (folder, smart list)**, **5 (shaping point, mountaineering)**, **6 (split track, waypoint with elevation and proximity)**, **7 (symbols, driving, route copy)**, **8 (track colour)**, **9 (green track, route back to hiking)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
+Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**, **4 (folder, smart list)**, **5 (shaping point, mountaineering)**, **6 (split track, waypoint with elevation and proximity)**, **7 (symbols, driving, route copy)**, **8 (track colour)**, **9 (green track, route back to hiking)**, **10 (one route per activity)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
 
 1. **Use the free before/after pair:** `AllData.gdb` and `.bak` are the same size in the current library and differ in a few bytes. `cmp -l` shows which fields change on an ordinary save.
 2. **Differential observation**, which the user does in the reference app on a throwaway library (Settings ▸ Library ▸ New Library):
