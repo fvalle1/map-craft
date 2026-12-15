@@ -6,15 +6,8 @@ on:
       - .github/workflows/dmg.yml
       - packaging/macos/**
       - assets/brand/MapCraft.icns
-  push:
-    # Every merge to main that changes the app publishes a preview release.
-    branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "agents/**"
-      - "**/*.md"
   schedule:
-    # Weekly safety net: Mondays 06:00 UTC, skipped when main has not moved.
+    # Weekly preview build and GitHub pre-release: Mondays 06:00 UTC.
     - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
@@ -29,11 +22,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  # On main, a newer merge replaces a build still running for an older one.
-  group: dmg-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   changes:
@@ -194,11 +182,10 @@ jobs:
   release:
     name: Publish weekly preview
     needs: dmg
-    # Merges to main, the weekly schedule, or a manual run with "release" ticked. Never for pull requests.
+    # Scheduled runs, or a manual run with "release" ticked; main only. Never for pull requests.
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.release))
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.release))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -220,7 +207,7 @@ jobs:
           fi
           (cd dist && shasum -a 256 -c "$NAME.dmg.sha256")
           cat > notes.md <<NOTES
-          Automatic preview of MapCraft for Apple silicon Macs, built from \`${GITHUB_SHA:0:7}\`.
+          Automatic weekly preview of MapCraft for Apple silicon Macs, built from \`${GITHUB_SHA:0:7}\`.
 
           **Unsigned preview.** It has no Developer ID signature or Apple notarization, so macOS may block it the first time: right-click MapCraft in Applications and choose Open. Unfinished features are labelled in the app.
 
