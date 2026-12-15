@@ -63,6 +63,13 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - Panel layout survives a restart.
 - The status bar summary for a selected track shows distance, moving time, elapsed time, ascent and descent.
 
+- **System file dialogs** (user feedback, 2026-12-15). Wherever the user picks a file or folder, MapCraft opens the operating system's own open/save panel (on macOS the standard Finder panel, with its sidebar, recent places and search), filtered to the relevant types:
+  - Import (GPX; later KML, FIT, TCX, CSV) and Export (save panel with a proposed file name);
+  - Import from the reference app: a folder panel starting at its default library folder; a `.bclibrary` package is accepted as a library;
+  - opening a map (`.gmap` bundle or `.img` file), choosing a device folder, the library location, backups and restore, routing extracts (`.osm.pbf`) and DEM folders.
+
+  Typing or pasting a path and dropping a file on the window stay available as alternatives. On Linux the panel goes through the desktop portal, with the path field as fallback when no portal is available. Cancelling the panel changes nothing.
+
 ---
 
 ## §2 Sidebar and library
@@ -96,6 +103,14 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
   - Removing from a list leaves the item in the library.
   - Deleting from the library moves it to *Trash*, where it can be recovered and stays until the user empties the Trash.
   - Both can be undone with ⌘Z.
+- **Folders hold lists; lists hold items** (user feedback, 2026-12-15: it was unclear how to put things in a folder). An item can be in several lists; a list is in at most one folder. The UI makes this visible:
+  - Selecting a folder shows, in the items pane, a short line "Folders hold lists. Drag a list here, or create one" with a *New List in this folder* button, instead of an empty pane.
+  - **Items → list:** drag onto a list in the tree; or *Add to List ▸* in the item's context menu and the Edit menu (submenu of all lists plus *New List…*); or ⌘L, which opens a searchable list picker. Several selected items move together.
+  - **Items → folder:** dropping items on a folder creates a new list inside it holding them, with its name field focused for typing. One undoable step.
+  - **Lists and folders → folder:** drag a list or folder onto a folder, or onto *Library* to take it out of any folder; or *Move to Folder ▸* in its context menu. Folders nest; a folder cannot move into itself or its descendants.
+  - **New List** and **New Folder** are created inside the selected folder, if one is selected.
+  - **Drop feedback:** while dragging, valid targets highlight and a label says what will happen ("Add 3 items to Weekend walks", "Move list into Alps"). Invalid targets show no highlight.
+  - Every action has a keyboard path (context menu key / ⇧F10, the palette), and its result is announced to assistive technology.
 - **Drag and drop:**
   - Dragging items onto a list adds them. ⌥-drag copies.
   - Dropping a GPX/KML/FIT/TCX file on a list imports into that list.
@@ -219,12 +234,18 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - **Clean elevations:** bridges and tunnels are levelled, so a DEM sampled under a bridge doesn't show a false dip.
 - **Grade shading:** optional colour bands by slope, with the bands also labelled so colour isn't the only signal.
 - **Range actions:** split here, trim to range, and "new track from range".
+- **Split on the map** (user feedback, 2026-12-15). *Split track* is chosen on the map, not by typing a point number:
+  - Choosing *Split track* (toolbar, inspector, context menu or palette) enters a split mode on the selected track or route. The pointer snaps to the nearest point of the line; a marker and the profile cursor follow it, and a label shows the distance from the start and the two parts' lengths.
+  - Clicking splits there. Esc leaves the mode. The split is one undoable step, and the two new items are selected.
+  - Right-clicking a line on the map offers *Split here* directly. The profile's *Split here* does the same at the profile cursor.
+  - Keyboard: in split mode, ←/→ move the marker point by point (⇧ for 10), ↩ splits. The point-number field stays in the inspector as the accessible fallback, labelled with the distance at that point.
 - **Replay:** a play button animates a marker along a timed track at 1× to 100×.
 
 **Accept:**
 
 - A range selection's ascent plus the ascent outside it equals the track's total ascent, within rounding.
 - Split at a profile point produces two tracks whose distances add up to the original.
+- Splitting by clicking on the map splits at the line point nearest the click. The two parts' distances add up to the original and the split point is shared by both.
 
 ---
 
