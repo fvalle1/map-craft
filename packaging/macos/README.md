@@ -5,6 +5,12 @@ Open [Build Mac DMG](https://github.com/fvalle1/map-craft/actions/workflows/dmg.
 - **Preview** is the default. It needs no secrets. The app has an ad hoc signature and macOS may block it on another Mac. Pull requests that change the packaging or app icon also build a preview.
 - **Distribution** requires the secrets below. Check **Sign with Developer ID and notarize for distribution** to sign the app and disk image, submit the DMG to Apple and staple the ticket. This option only runs on `main`. A signing or notarization failure stops the build.
 
+## Refresh the preview link
+
+GitHub [expires workflow artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts). Before the linked preview expires, run a new preview build on `main`. Check that the mounted app verification passed and that the artifact name ends in `-preview`.
+
+Copy the **Artifact download URL** from the upload step into [Try MapCraft](../../README.md#try-mapcraft). Use the GitHub Actions URL, which includes the run and artifact IDs. The redirected storage URL is temporary. Test the download while signed in and verify the checksum [below](#download-and-verify).
+
 ## Set up distribution
 
 Export one **Developer ID Application** certificate with its private key from Keychain Access as a password-protected `.p12` file. In **Settings → Secrets and variables → Actions**, add these repository secrets.

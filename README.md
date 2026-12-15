@@ -41,16 +41,14 @@ MapCraft works fully offline, on the Garmin maps you already have, and is free a
 
 ## Try MapCraft
 
-MapCraft is an early preview. [Build a Mac DMG](packaging/macos/README.md) or run from the project root with stable Rust.
+**[Download the Mac preview](https://github.com/fvalle1/map-craft/actions/runs/49496917503/artifacts/16857323905)** · Apple silicon · [GitHub sign-in required](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 
-```sh
-cargo run --locked --release -p mapcraft
-```
+Unzip the download, open the DMG and drag **MapCraft** to **Applications**. This preview has no Developer ID signature or Apple notarization, so macOS may block it.
 
 Find [installed maps](apps/mapcraft/README.md#offline-vector-maps) in **Layers**, or try **File → Plan route… → Direct** with two stops.
 
 ---
 
-[Contribute](CLAUDE.md) · [Specification](docs/spec/) · [Task board](agents/README.md) · [GPL-3.0-or-later](LICENSE) · [Credits](assets/ATTRIBUTION.md)
+[Build & contribute](contributing.md) · [Specification](docs/spec/) · [Task board](agents/README.md) · [GPL-3.0-or-later](LICENSE) · [Credits](assets/ATTRIBUTION.md)
 
 © 2026 MapCraft contributors. MapCraft is independent of Garmin. Garmin and BaseCamp are trademarks of Garmin Ltd. or its subsidiaries.
