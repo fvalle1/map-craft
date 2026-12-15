@@ -107,14 +107,16 @@ Snapshot `legacy-snapshots/step7-colour-symbol-activity/`, compared with step 6.
 
 **Waypoint symbol ✅ (position).** The three new waypoints ("greencube", "redcube", "house") are identical apart from the name, one `u16` and their time stamps. Walking each `W` payload as name, `u32`, latitude, longitude, comment, then proximity (`01` + `f64`, or a lone `00`), the next fields are a `u32` and then the `u16` symbol code. This reading parses all 13 distinct waypoints in steps 1–7 the same way.
 
+Symbols were confirmed from the user's screenshot of the list (`screens/legacy-step7-symbols.png`, 2026-12-15). The descriptions are ours and say what the icon shows; they are not the reference app's symbol names. MapCraft maps each code to its own symbol set (`assets/icons/symbols/symbols.json`).
+
 | Code | Waypoint (snapshot) | Symbol in the reference app |
 |---|---|---|
-| 10 | house (7) | a house, per the user's name; to confirm |
+| 10 | house (7) | house ✅ |
 | 18 | every waypoint the router made (3–7) | the default symbol for route points; to confirm |
-| 141 | test waypoint (1) | the default for a new waypoint; to confirm |
-| 146 | redcube (7) | a red block, per the user's name; to confirm |
-| 148 | greencube (7) | a green block, per the user's name; to confirm |
-| 258 | Elevation waypoint (6) | to confirm |
+| 141 | test waypoint (1), its copy (7) | blue flag, the default for a new waypoint ✅ |
+| 146 | redcube (7) | red block ✅ |
+| 148 | greencube (7) | green block ✅ |
+| 258 | Elevation waypoint (6) | red heart ✅ |
 
 The `u32` before the symbol is 1 on waypoints the user made and 0 on those the router made. It matches the class field after the name (0 for user waypoints, 8 or 12 for router-made ones), so it is probably a "user waypoint" flag.
 
@@ -124,7 +126,7 @@ The `u32` before the symbol is 1 on waypoints the user made and 0 on those the r
 |---|---|---|
 | 7 | the route's first activity, before step 5 (name to confirm with the user) | steps 3–4 |
 | 8 | mountaineering | steps 5–6, and the copy in step 7 |
-| 1 | driving | the renamed route in step 7 |
+| 1 | driving (car icon in the list) ✅ | the renamed route in step 7 |
 
 Changing the activity recalculates the route, so the path, the bounding box and the turn instructions (now "drive" instead of "walk") change with it. Only that tail field identifies the activity. The header between the name and the first point did not change.
 
@@ -224,7 +226,7 @@ Building the reader confirmed the structure below. These facts hold on every rec
 | Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Not reachable with Split, which makes two tracks. Import a GPX file whose track has two `trkseg`, then diff |
 | Route activity names beyond driving (1) and mountaineering (8); the name of 7 | Set the same route to each activity in turn, one snapshot per activity |
 | Track colour | Change only one track's colour, quit the reference app so it saves, then snapshot |
-| Waypoint symbol names for codes 10, 18, 141, 146, 148, 258 | The user reads each waypoint's symbol name in the reference app. More codes: one waypoint per symbol |
+| Waypoint symbols for code 18 and the real library's other codes (1, 38, 44, 45, 48, 59, 69, 70, 78, 80, 99, 117, 229, 261) | One test waypoint per symbol, with a screenshot of the list |
 | List kinds 4 and 5 | Rename the "recently imported" list, then diff |
 
 Until these are settled, the importer reports the affected data as "not imported yet".
