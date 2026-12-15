@@ -46,7 +46,7 @@ impl Graph {
             .ways
             .iter()
             .filter_map(|way| {
-                let attrs = Attributes::from_tags(&way.tags)?;
+                let attrs = Attributes::from_tags(&way.tags, data.cycle_routes.contains(&way.id))?;
                 for &id in &way.nodes {
                     if !seen.insert(id) || data.node_tags.contains_key(&id) {
                         junctions.insert(id);
@@ -135,6 +135,9 @@ impl Graph {
     }
 
     pub fn snap(&self, p: Coord, profile: &Profile) -> Option<Coord> {
+        if profile.activity == crate::Activity::Direct {
+            return Some(p);
+        }
         self.nearest(p, profile, true).map(|s| s.point)
     }
     pub(crate) fn nearest(&self, p: Coord, profile: &Profile, areas: bool) -> Option<Snap> {

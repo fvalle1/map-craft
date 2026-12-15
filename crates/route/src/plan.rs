@@ -62,6 +62,12 @@ impl<'a> Plan<'a> {
     pub fn legs(&self) -> &[Arc<Leg>] {
         &self.legs
     }
+    pub fn modes(&self) -> &[Mode] {
+        &self.modes
+    }
+    pub fn profile(&self) -> &Profile {
+        self.profile
+    }
     pub fn points(&self) -> &[RoutePoint] {
         &self.points
     }
@@ -178,7 +184,13 @@ impl<'a> Plan<'a> {
         {
             return Err("consecutive duplicate route points");
         }
-        self.points.insert(leg + 1, RoutePoint::shaping(p));
+        // Bending a Direct segment creates a via so recalculation keeps the bend.
+        let point = if self.profile.activity == crate::Activity::Direct {
+            RoutePoint::via(p)
+        } else {
+            RoutePoint::shaping(p)
+        };
+        self.points.insert(leg + 1, point);
         self.modes.insert(leg + 1, mode);
         self.update(leg);
         if let Some(new) = self.compute(leg + 1) {

@@ -77,6 +77,8 @@ impl Default for Registry {
             builders.insert(id, crate::tracks::build);
         }
         builders.insert("device.receive", build::<crate::devices::Receive>);
+        builders.insert("route.plan", crate::routing::build);
+        builders.insert("route.recalculate", crate::routing::build);
         Self { builders }
     }
 }

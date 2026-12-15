@@ -193,7 +193,7 @@ impl Desktop {
     pub(super) fn add_geometry(&mut self, name: &str, geometry: Geometry) {
         let mut item = Item::new(name, geometry, SystemClock.now_ms());
         if matches!(item.geometry, Geometry::Route { .. }) {
-            item.activity = Some("Hiking".into());
+            item.activity = Some(self.routing.profile.activity.label().into());
             item.notes = self
                 .routing
                 .straight_legs()
