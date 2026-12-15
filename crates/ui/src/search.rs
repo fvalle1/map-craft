@@ -357,6 +357,21 @@ fn shortcut(id: &str) -> (bool, &'static str) {
 }
 
 impl Desktop {
+    /// The File menu's *New smart list* and *Command palette* entries.
+    pub(super) fn find_file_menu(&mut self, ui: &mut Ui) {
+        for (title, key, palette, smart) in [
+            ("New smart list", "⌥⌘N", false, true),
+            ("Command palette", "⌘K", true, false),
+        ] {
+            let r = ui.add(egui::Button::new(format!("{title}…")).shortcut_text(platform_key(key)));
+            node(ui, r.id, Role::MenuItem, title);
+            if r.clicked() {
+                self.start_find(palette, smart);
+                ui.close();
+            }
+        }
+    }
+
     fn start_find(&mut self, palette: bool, smart: bool) {
         let mut find = Find {
             focus: true,
@@ -407,23 +422,14 @@ impl Desktop {
         ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
             ui.spacing_mut().interact_size.y = t.control;
             ui.style_mut().override_font_id = Some(t.body.clone());
+            // Find only searches. New smart list and the command palette live in File
+            // (docs/spec/menus.md).
             let response = ui
-                .menu_button("Find", |ui| {
-                    for (title, key, palette, smart) in [
-                        ("Library or coordinates", "⌘F", false, false),
-                        ("New smart list", "⌥⌘N", false, true),
-                        ("Command palette", "⌘K", true, false),
-                    ] {
-                        if ui
-                            .button(format!("{title}   {}", platform_key(key)))
-                            .clicked()
-                        {
-                            self.start_find(palette, smart);
-                            ui.close();
-                        }
-                    }
-                })
-                .response;
+                .button("Find")
+                .on_hover_text(format!("Library or coordinates   {}", platform_key("⌘F")));
+            if response.clicked() {
+                self.start_find(false, false);
+            }
             node(ui, response.id, Role::Button, "Find");
         });
     }

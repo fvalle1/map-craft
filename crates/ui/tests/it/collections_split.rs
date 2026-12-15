@@ -293,3 +293,37 @@ fn typed_library_backup_and_restore_share_the_path_actions() {
         2
     );
 }
+
+#[test]
+fn file_menu_opens_smart_lists_and_the_palette_and_find_only_searches() {
+    let mut harness = harness(app(make_engine()));
+    let open_from_file = |harness: &mut Harness<'_, Desktop>, entry: &str| {
+        harness.get_by_label("File").click();
+        harness.step();
+        harness.get_by_label(entry).click();
+        harness.step();
+    };
+    let shown = |harness: &Harness<'_, Desktop>, label: &str| {
+        harness.query_all_by_label(label).next().is_some()
+    };
+
+    open_from_file(&mut harness, "Command palette");
+    assert!(shown(&harness, "Command palette"), "{harness:#?}");
+    harness.key_press(Key::Escape);
+    harness.step();
+
+    open_from_file(&mut harness, "New smart list");
+    assert!(shown(&harness, "Smart list name"), "{harness:#?}");
+    harness.key_press(Key::Escape);
+    harness.step();
+
+    // Find is one action now, not a menu holding the other two.
+    harness.get_by_label("Find").click();
+    harness.step();
+    assert!(!shown(&harness, "Smart list name"));
+    assert!(!shown(&harness, "Command palette"));
+    assert!(
+        shown(&harness, "Library or coordinates") || harness.query_all_by_label("Find").count() > 1,
+        "{harness:#?}"
+    );
+}
