@@ -1,69 +1,36 @@
 # MapCraft
 
-MapCraft is an open-source, pure-Rust trip planner for hikers, built to run natively on Apple Silicon macOS (macOS 28 is the target).
+**Pick a trail. Check the climb. Take it offline.**
+
+MapCraft is an open-source hiking planner built in Rust for Apple Silicon Macs. Your waypoints, routes and tracks live in a local library.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/mapcraft/tests/snapshots/map-dark.png">
-  <img src="apps/mapcraft/tests/snapshots/map-light.png" alt="MapCraft’s library beside a contour map showing two waypoints, the dashed Ridge traverse route and the solid Valley walk track.">
+  <img src="apps/mapcraft/tests/snapshots/map-light.png" alt="MapCraft’s library beside a contour map with two waypoints, a dashed ridge route and a valley track.">
 </picture>
 
-*Desktop preview with synthetic terrain and sample hiking data. [Try the desktop app](apps/mapcraft/README.md).*
+*Desktop preview with sample trails and synthetic terrain.*
 
-## Why it exists
+- **Plan a hike.** Follow trails from local OpenStreetMap data, limit difficulty and mark areas to avoid.
+- **See where it gets steep.** Trace a climb on the elevation profile to find it on the map.
+- **Bring your maps and tracks.** Open supported `.gmap` and `.img` maps, import a Garmin BaseCamp library or exchange GPX files with a mounted GPS device.
 
-Garmin BaseCamp, a popular desktop app for planning trips with GPS data, has been discontinued. Its Intel-only Mac version stops running once Rosetta is withdrawn, which leaves Apple Silicon users without a supported planner.
+## Try MapCraft
 
-MapCraft is a clean-room successor focused on hiking. It does not reuse BaseCamp's code, assets or wording. It is built from our own specification of the behaviour that matters to hikers.
-
-*MapCraft is not affiliated with or endorsed by Garmin. Garmin and BaseCamp are trademarks of Garmin Ltd. or its subsidiaries.*
-
-## Planned features
-
-- A library of waypoints, routes and tracks
-- Lossless GPX import and export
-- Import from a BaseCamp library
-- Offline maps, including existing `.gmap` maps
-- Elevation profiles
-- Offline hiking routing with SAC-grade limits
-- Support for GPS devices
-
-The full list, with priorities, is in [`CLAUDE.md`](CLAUDE.md) and [`ROADMAP.md`](ROADMAP.md).
-
-## Status
-
-MapCraft is in early development. The desktop app lets you browse your library and view waypoints, routes and tracks on the map. Hiking route calculation is available through `mapcraft-cli`.
-
-Milestone-by-milestone progress is tracked in [`ROADMAP.md`](ROADMAP.md).
-
-## Building
+MapCraft is in early development. With stable Rust installed, run this from the repository root.
 
 ```sh
-cargo build --workspace
-cargo test --workspace
-cargo run -p mapcraft-cli -- --help
-cargo run --release -p mapcraft
+cargo run --locked --release -p mapcraft
 ```
 
-## Project layout and docs
+Open **File → Plan route…** and load a local `.osm.pbf` file to start routing offline.
 
-- [`CLAUDE.md`](CLAUDE.md): project purpose, rules, features and coding conventions
-- [`ROADMAP.md`](ROADMAP.md): milestones and their status
-- [`docs/spec/`](docs/spec/): the behaviour specification (UX, menus, file formats)
-- [`agents/`](agents/): the task board and protocol for parallel work
+[Desktop guide](apps/mapcraft/README.md) · [Build a Mac DMG](packaging/macos/README.md) · [Roadmap](ROADMAP.md)
 
-## Contributing
+## Contribute
 
-MapCraft is developed clean-room. Please follow these rules:
+Start with the [clean-room rules](CLAUDE.md), [specification](docs/spec/) and [task board](agents/README.md).
 
-- Do not copy code, icons, images, fonts, map data or wording from the reference app.
-- Code from other open-source projects may be reused only if its licence is compatible with GPL-3.0-or-later (not GPL-2.0-only), with its copyright notice kept and its source credited in `assets/ATTRIBUTION.md`.
-- Dependencies must have GPL-3.0-compatible licences; pure-Rust crates are preferred.
-- Build behaviour from [`docs/spec/`](docs/spec/). If the spec is missing something, raise it in your pull request.
+© 2026 MapCraft contributors · [GPL-3.0-or-later](LICENSE) · [Credits](assets/ATTRIBUTION.md)
 
-Work on a branch and open a pull request. Do not merge your own pull request. See [`agents/README.md`](agents/README.md) for how parallel work is divided.
-
-## License
-
-MapCraft is free software, licensed under the GNU General Public License v3.0 or later. See [`LICENSE`](LICENSE).
-
-Copyright (C) 2026 MapCraft contributors
+*MapCraft is independent of Garmin. Garmin and BaseCamp are trademarks of Garmin Ltd. or its subsidiaries.*
