@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#try-mapcraft">Try MapCraft</a> ·
+  <a href="docs/wiki/Home.md">Wiki</a> ·
   <a href="apps/mapcraft/README.md">Desktop guide</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
@@ -23,13 +24,13 @@
 
 ## Remember that trailhead you saved?
 
-<img src="assets/icons/symbols/start.svg" width="21" align="middle" alt=""> **Start there.** Import your waypoints, routes, tracks and lists. Your BaseCamp library stays untouched.
+<img src="assets/icons/symbols/start.svg" width="21" align="middle" alt=""> **[Start there.](docs/wiki/BaseCamp-Import.md)** Import your waypoints, routes, tracks and lists. Your BaseCamp library stays untouched.
 
-<img src="assets/icons/symbols/junction.svg" width="21" align="middle" alt=""> **[Pick a route.](apps/mapcraft/README.md#planning-a-route)** Choose a hiking or cycling profile and mark areas to avoid.
+<img src="assets/icons/symbols/junction.svg" width="21" align="middle" alt=""> **[Pick a route.](docs/wiki/Offline-Routing.md)** Choose a hiking or cycling profile and mark areas to avoid.
 
-<img src="assets/icons/symbols/summit.svg" width="21" align="middle" alt=""> **[Check the climb.](apps/mapcraft/README.md#elevation-and-replay)** Trace the elevation profile to find the steepest stretch on the map.
+<img src="assets/icons/symbols/summit.svg" width="21" align="middle" alt=""> **[Check the climb.](docs/wiki/Tracks-and-GPS.md#where-does-it-get-steep)** Trace the elevation profile to find the steepest stretch on the map.
 
-<img src="assets/icons/symbols/end.svg" width="21" align="middle" alt=""> **[Send it to your GPS.](apps/mapcraft/README.md#mounted-usb-storage)** Copy the route as GPX to a mounted device or SD card.
+<img src="assets/icons/symbols/end.svg" width="21" align="middle" alt=""> **[Send it to your GPS.](docs/wiki/Tracks-and-GPS.md#take-the-trip-with-you)** Copy the route as GPX to a mounted device or SD card.
 
 ## Why MapCraft?
 
@@ -41,7 +42,7 @@ MapCraft works fully offline, on the Garmin maps you already have, and is free a
 
 ## Try MapCraft
 
-**[Download the Mac preview](https://github.com/fvalle1/map-craft/actions/runs/49496917503/artifacts/16857323905)** · Apple silicon · [GitHub sign-in required](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+**[Download the Mac preview](https://github.com/fvalle1/map-craft/actions/runs/49512916271/artifacts/16866530100)** · Apple silicon · [GitHub sign-in required](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 
 Unzip the download, open the DMG and drag **MapCraft** to **Applications**. This preview has no Developer ID signature or Apple notarization, so macOS may block it.
 
