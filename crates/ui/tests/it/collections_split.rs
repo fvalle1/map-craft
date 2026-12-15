@@ -532,3 +532,53 @@ fn window_close_buttons_sit_left_of_the_title_and_close_it() {
     harness.step();
     assert!(harness.query_all_by_label("Close Maps").next().is_none());
 }
+
+#[path = "../../../fit/tests/it/fixture.rs"]
+mod fit_fixture;
+
+#[test]
+fn dropping_multiple_files_preserves_the_list_and_continues_after_an_unsupported_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut engine = make_engine();
+    let (_, list) = collections(&mut engine);
+    let mut h = harness(app(engine));
+    let to = h
+        .get(
+            egui_kittest::kittest::By::new()
+                .role(egui::accesskit::Role::Button)
+                .label("Weekend"),
+        )
+        .rect()
+        .center();
+    pointer(&mut h, to, None);
+    for (name, kind) in [("walk.fit", 4), ("settings.fit", 2), ("tour.FIT", 6)] {
+        let path = dir.path().join(name);
+        std::fs::write(&path, fit_fixture::file(kind)).unwrap();
+        h.input_mut().dropped_files.push(egui::DroppedFile {
+            path: Some(path),
+            ..Default::default()
+        });
+    }
+    let start = std::time::Instant::now();
+    loop {
+        h.step();
+        let lib = h.state().engine().library();
+        if lib.list_members(list).unwrap().len() == 3 {
+            break;
+        }
+        assert!(start.elapsed().as_secs() < 5, "imports did not finish");
+        std::thread::yield_now();
+    }
+    assert_eq!(h.state().engine().tasks().len(), 3);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    h.step();
+    assert_eq!(
+        h.state()
+            .engine()
+            .library()
+            .list_members(list)
+            .unwrap()
+            .len(),
+        1
+    );
+}

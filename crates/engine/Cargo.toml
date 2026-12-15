@@ -12,6 +12,7 @@ workspace = true
 dem.workspace = true
 route.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["std"] }
+fit.workspace = true
 geo.workspace = true
 gmap.workspace = true
 gpx.workspace = true

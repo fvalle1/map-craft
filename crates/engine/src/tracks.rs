@@ -224,6 +224,7 @@ impl TrackEdit {
             item.modified_at = now;
             let converted = convert::track_item(track, now, &CancelToken::default(), keep_xml)?;
             item.geometry = converted.geometry;
+            item.sensors = converted.sensors;
             let fields = item
                 .extra
                 .as_object_mut()

@@ -58,8 +58,11 @@ impl fmt::Display for Duplicate {
 }
 
 pub(crate) enum Destination {
-    File,
-    Device,
+    Exchange {
+        device: bool,
+        course: Option<String>,
+        report: String,
+    },
     Legacy {
         tree: Box<legacy::Prepared>,
         incomplete: usize,
@@ -69,8 +72,8 @@ pub(crate) enum Destination {
 impl Destination {
     fn id(&self) -> &'static str {
         match self {
-            Self::File => "library.import",
-            Self::Device => "device.receive",
+            Self::Exchange { device: false, .. } => "library.import",
+            Self::Exchange { device: true, .. } => "device.receive",
             Self::Legacy { .. } => "library.import_legacy",
         }
     }
@@ -290,7 +293,7 @@ impl ImportPlan {
             inserted,
             replaced,
             target,
-            device_list: None,
+            created_list: None,
             skipped,
             copied,
         })
@@ -345,7 +348,7 @@ pub(crate) struct Changes {
     inserted: PutItems,
     replaced: Vec<Replacement>,
     target: Destination,
-    device_list: Option<List>,
+    created_list: Option<List>,
     skipped: usize,
     copied: usize,
 }
@@ -355,24 +358,29 @@ impl Changes {
     }
 
     pub fn apply(&mut self, lib: &Library, now: i64) -> Result<Outcome, Error> {
-        if matches!(self.target, Destination::Device) && !self.inserted.items.is_empty() {
-            if let Some(list) = &self.device_list {
+        if let Destination::Exchange { device, course, .. } = &self.target
+            && !self.inserted.items.is_empty()
+            && (*device || course.is_some())
+        {
+            if let Some(list) = &self.created_list {
                 lib.put_list(list)?;
             } else if self.inserted.list.is_none() {
-                let name = "From device";
-                let id = if let Some(list) = lib
-                    .lists()?
-                    .into_iter()
-                    .find(|l| l.name == name && l.folder.is_none() && l.rule.is_none())
-                {
+                let name = course.as_deref().unwrap_or("From device");
+                let previous = if course.is_none() {
+                    lib.lists()?
+                        .into_iter()
+                        .find(|l| l.name == name && l.folder.is_none() && l.rule.is_none())
+                } else {
+                    None
+                };
+                self.inserted.list = Some(if let Some(list) = previous {
                     list.id
                 } else {
                     let list = lib.new_list(name, None, None)?;
                     let id = list.id;
-                    self.device_list = Some(list);
+                    self.created_list = Some(list);
                     id
-                };
-                self.inserted.list = Some(id);
+                });
             }
         }
         let mut out = self.inserted.apply(lib, now)?;
@@ -397,8 +405,18 @@ impl Changes {
                 );
             }
         }
-        if matches!(self.target, Destination::Device) && !out.created.is_empty() {
-            out.message.push_str(". Added to From device.");
+        if let Destination::Exchange {
+            device,
+            course,
+            report,
+        } = &self.target
+        {
+            if *device && course.is_none() && !out.created.is_empty() {
+                out.message.push_str(". Added to From device.");
+            }
+            if !report.is_empty() {
+                out.message = format!("{report} {}", out.message);
+            }
         }
         Ok(out)
     }
@@ -411,7 +429,7 @@ impl Changes {
             lib.put_item(&r.old)?;
             lib.record_import(&r.source, &r.key, r.old.id, r.imported_at)?;
         }
-        if let Some(list) = &self.device_list {
+        if let Some(list) = &self.created_list {
             lib.delete_list(list.id)?;
         }
         Ok(())

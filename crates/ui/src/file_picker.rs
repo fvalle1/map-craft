@@ -11,11 +11,16 @@ use std::{
 
 pub(super) enum Choice<'a> {
     File(&'a str, &'a [&'a str]),
+    Imports,
     Folder,
     Save(&'a str, &'a [&'a str], &'a str),
 }
 
-type FileChoice = Pin<Box<dyn Future<Output = Option<FileHandle>>>>;
+type FileChoice = Pin<Box<dyn Future<Output = Option<Vec<FileHandle>>>>>;
+
+fn single(file: impl Future<Output = Option<FileHandle>> + 'static) -> FileChoice {
+    Box::pin(async move { file.await.map(|f| vec![f]) })
+}
 
 #[derive(Default)]
 pub(super) struct Picker(Option<FileChoice>);
@@ -42,11 +47,18 @@ impl Picker {
             dialog = dialog.set_directory(directory);
         }
         self.0 = Some(match choice {
+            Choice::Imports => Box::pin(
+                dialog
+                    .add_filter("GPX and FIT", &["gpx", "fit"])
+                    .add_filter("FIT activities and courses", &["fit"])
+                    .add_filter("GPX tracks, routes and waypoints", &["gpx"])
+                    .pick_files(),
+            ),
             Choice::File(name, extensions) => {
-                Box::pin(dialog.add_filter(name, extensions).pick_file())
+                single(dialog.add_filter(name, extensions).pick_file())
             }
-            Choice::Folder => Box::pin(dialog.pick_folder()),
-            Choice::Save(name, extensions, filename) => Box::pin(
+            Choice::Folder => single(dialog.pick_folder()),
+            Choice::Save(name, extensions, filename) => single(
                 dialog
                     .add_filter(name, extensions)
                     .set_file_name(filename)
@@ -72,6 +84,10 @@ impl Picker {
 
     /// The caller's typed field stays available if the portal cannot present a panel.
     pub fn poll(&mut self, ctx: &egui::Context) -> Option<PathBuf> {
+        self.poll_files(ctx)?.into_iter().next()
+    }
+
+    pub fn poll_files(&mut self, ctx: &egui::Context) -> Option<Vec<PathBuf>> {
         let waker = Waker::from(Arc::new(Repaint(ctx.clone())));
         match self
             .0
@@ -81,7 +97,12 @@ impl Picker {
         {
             Poll::Ready(selected) => {
                 self.0 = None;
-                selected.map(|file| file.path().to_owned())
+                selected.map(|files| {
+                    files
+                        .into_iter()
+                        .map(|file| file.path().to_owned())
+                        .collect()
+                })
             }
             Poll::Pending => None,
         }

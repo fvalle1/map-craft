@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 mod command;
+mod import;
 mod import_legacy;
 mod map;
 mod route_gpx;
@@ -24,7 +25,8 @@ fn main() -> ExitCode {
 /// Usage for every subcommand.
 fn help() -> String {
     format!(
-        "{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}",
+        import::USAGE,
         routing::USAGE,
         command::USAGE,
         import_legacy::USAGE,
@@ -40,6 +42,7 @@ fn run() -> Result<()> {
     match args.as_slice() {
         [cmd, rest @ ..] if cmd == "route" => routing::main(rest),
         [cmd, rest @ ..] if cmd == "command" => command::main(rest),
+        [cmd, rest @ ..] if cmd == "import" => import::main(rest),
         [cmd, rest @ ..] if cmd == "import-legacy" => import_legacy::main(rest),
         [cmd, rest @ ..] if cmd == "map" => map::main(rest),
         [flag] if flag == "--help" || flag == "-h" => {

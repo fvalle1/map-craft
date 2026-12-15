@@ -69,9 +69,9 @@ impl Sheet {
     }
 
     fn receive_controls(&mut self, ui: &mut Ui, t: &Theme) {
-        ui.label("Choose a GPX file to copy into From device.");
+        ui.label("Choose a GPX file, FIT activity or FIT course to import.");
         if self.files.is_empty() && self.error.is_none() {
-            ui.label("No GPX files found.");
+            ui.label("No GPX or FIT files found.");
         }
         egui::ScrollArea::vertical()
             .max_height(t.dock)
@@ -234,7 +234,7 @@ impl Desktop {
                 }
                 ui.separator();
                 let limits =
-                    "GPX only. MTP and FIT are unsupported. Eject using your operating system.";
+                    "Receive GPX and FIT. Send GPX only. MTP is unsupported. Eject using your operating system.";
                 let note = ui.label(RichText::new(limits).color(t.muted));
                 node(ui, note.id, Role::Label, limits);
                 ui.horizontal(|ui| {
@@ -246,7 +246,7 @@ impl Desktop {
                     } else {
                         sheet.selected.is_some()
                     };
-                    let label = if sheet.send { "Send GPX" } else { "Import GPX" };
+                    let label = if sheet.send { "Send GPX" } else if sheet.selected.as_deref().is_some_and(|p|p.contains('/')) { "Import FIT" } else { "Import GPX" };
                     submit = ui
                         .add_enabled(
                             !sheet.editing && !refresh && ready,

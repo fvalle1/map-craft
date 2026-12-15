@@ -6,7 +6,7 @@ use crate::{
     node,
 };
 use eframe::egui::{self, Key, Rect, Ui, accesskit::Role};
-use engine::{ImportGpx, TaskId, TaskState};
+use engine::{ImportFile, TaskId, TaskState};
 use library::View;
 use serde_json::json;
 use std::path::PathBuf;
@@ -21,7 +21,7 @@ pub(super) enum Action {
 impl Action {
     fn title(self) -> &'static str {
         match self {
-            Self::Import => "Import GPX",
+            Self::Import => "Import GPX or FIT",
             Self::Selection => "Export Selection",
             Self::List => "Export List",
             Self::All => "Export Library",
@@ -33,6 +33,7 @@ pub(super) struct Dialog {
     action: Action,
     path: String,
     first_frame: bool,
+    additional: Vec<PathBuf>,
     picker: Picker,
     error: Option<String>,
 }
@@ -40,7 +41,7 @@ pub(super) struct Dialog {
 impl Dialog {
     fn browse(&mut self) {
         let choice = if self.action == Action::Import {
-            Choice::File("GPX tracks, routes and waypoints", &["gpx"])
+            Choice::Imports
         } else {
             let filename = std::path::Path::new(&self.path)
                 .file_name()
@@ -57,6 +58,7 @@ impl Dialog {
 pub(super) struct Files {
     dialog: Option<Dialog>,
     pending: Option<TaskId>,
+    queue: std::collections::VecDeque<(PathBuf, Option<library::ListId>)>,
 }
 
 impl Files {
@@ -120,6 +122,7 @@ impl Desktop {
             action,
             path,
             first_frame: true,
+            additional: Vec::new(),
             picker: Picker::default(),
             error: None,
         };
@@ -146,7 +149,7 @@ impl Desktop {
                         if ui
                             .add_enabled(
                                 self.file_available(Action::Import),
-                                egui::Button::new("GPX…"),
+                                egui::Button::new("GPX or FIT…"),
                             )
                             .clicked()
                         {
@@ -226,15 +229,25 @@ impl Desktop {
         }
     }
 
-    pub(super) fn start_gpx_import(
+    pub(super) fn start_imports(
         &mut self,
-        path: PathBuf,
+        paths: Vec<PathBuf>,
         list: Option<library::ListId>,
     ) -> Result<(), String> {
-        if self.files.pending.is_some() {
+        if self.files.pending.is_some() || !self.files.queue.is_empty() {
             return Err("An import is already running".into());
         }
-        let import = ImportGpx::new(path, list);
+        self.files
+            .queue
+            .extend(paths.into_iter().map(|p| (p, list)));
+        self.next_file()
+    }
+
+    fn next_file(&mut self) -> Result<(), String> {
+        let Some((path, list)) = self.files.queue.pop_front() else {
+            return Ok(());
+        };
+        let import = ImportFile::new(path, list);
         self.files.pending = Some(
             self.engine
                 .spawn(Box::new(import))
@@ -243,12 +256,13 @@ impl Desktop {
         Ok(())
     }
 
-    fn exchange_file(&mut self, action: Action, path: PathBuf) -> Result<(), String> {
+    fn exchange_files(&mut self, action: Action, paths: Vec<PathBuf>) -> Result<(), String> {
+        let path = paths.first().ok_or("Choose a file")?;
         if path.as_os_str().is_empty() {
             return Err("Enter a GPX file path".into());
         }
         let (id, args) = match action {
-            Action::Import => return self.start_gpx_import(path, self.browser.plain()),
+            Action::Import => return self.start_imports(paths, self.browser.plain()),
             Action::Selection => ("library.export_selection", json!({"path":path})),
             Action::List => {
                 let View::List(list) = self.browser.view else {
@@ -273,11 +287,19 @@ impl Desktop {
         {
             self.files.pending = None;
         }
+        // Parse one file at a time. Review completes before the next import checks for duplicates.
+        if self.files.pending.is_none()
+            && self.reviews.is_empty()
+            && !self.files.queue.is_empty()
+            && let Err(error) = self.next_file()
+        {
+            self.notify(error);
+        }
         let Some(mut dialog) = self.files.dialog.take() else {
             return;
         };
         let importing = dialog.action == Action::Import;
-        let selected = dialog.picker.poll(ctx);
+        let selected = dialog.picker.poll_files(ctx);
         let mut submit = false;
         let response = egui::Modal::new(egui::Id::new("gpx-file")).show(ctx, |ui| {
             let t = Theme::new(ui.visuals().dark_mode);
@@ -297,11 +319,20 @@ impl Desktop {
                 } else {
                     ui.label("Add to Library");
                 }
-                ui.label("Enter a path or drop a GPX file here.");
-                if let Some(path) =
-                    ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone()))
-                {
-                    dialog.path = path.to_string_lossy().into_owned();
+                ui.label("Enter a path or drop GPX or FIT files here.");
+                let paths = ctx.input(|i| {
+                    i.raw
+                        .dropped_files
+                        .iter()
+                        .filter_map(|f| f.path.clone())
+                        .collect::<Vec<_>>()
+                });
+                if let Some((first, others)) = paths.split_first() {
+                    dialog.path = first.to_string_lossy().into_owned();
+                    dialog.additional = others.to_vec();
+                }
+                if !dialog.additional.is_empty() {
+                    ui.label(format!("{} files selected", dialog.additional.len() + 1));
                 }
             } else {
                 ui.label("Save a new GPX 1.1 file. Existing files are kept.");
@@ -309,9 +340,34 @@ impl Desktop {
             let r = ui.add(
                 egui::TextEdit::singleline(&mut dialog.path)
                     .desired_width(f32::INFINITY)
-                    .hint_text("GPX file path"),
+                    .hint_text(if importing {
+                        "GPX or FIT file path"
+                    } else {
+                        "GPX file path"
+                    }),
             );
-            node(ui, r.id, Role::TextInput, "GPX file path");
+            let fit_path = importing
+                && std::path::Path::new(&dialog.path)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("fit"));
+            node(
+                ui,
+                r.id,
+                Role::TextInput,
+                if fit_path {
+                    "FIT file path"
+                } else {
+                    "GPX file path"
+                },
+            );
+            if importing {
+                ui.ctx().accesskit_node_builder(r.id, |node| {
+                    node.set_description("Accepts GPX and FIT files")
+                });
+            }
+            if r.changed() {
+                dialog.additional.clear();
+            }
             if dialog.first_frame {
                 r.request_focus();
                 dialog.first_frame = false;
@@ -347,9 +403,17 @@ impl Desktop {
         if response.should_close() {
             return;
         }
-        if let Some(path) = selected.or_else(|| submit.then(|| PathBuf::from(&dialog.path))) {
-            dialog.path = path.to_string_lossy().into_owned();
-            match self.exchange_file(dialog.action, path) {
+        if let Some(paths) = selected.or_else(|| {
+            submit.then(|| {
+                let mut paths = vec![PathBuf::from(&dialog.path)];
+                paths.append(&mut dialog.additional);
+                paths
+            })
+        }) {
+            if let Some(path) = paths.first() {
+                dialog.path = path.to_string_lossy().into_owned();
+            }
+            match self.exchange_files(dialog.action, paths) {
                 Ok(()) => return,
                 Err(e) => dialog.error = Some(e),
             }

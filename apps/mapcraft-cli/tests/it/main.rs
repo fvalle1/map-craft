@@ -548,3 +548,53 @@ fn duplicate_imports_require_an_explicit_cli_choice_before_writing() {
         "Spring (2)"
     );
 }
+
+#[path = "../../../../crates/fit/tests/it/fixture.rs"]
+mod fit_fixture;
+
+#[test]
+fn import_reports_each_fit_file_and_requires_a_duplicate_choice() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let activity = root.join("trip.fit");
+    let other = root.join("settings.fit");
+    let course = root.join("course.FIT");
+    fs::write(&activity, fit_fixture::file(4)).unwrap();
+    fs::write(&other, fit_fixture::file(2)).unwrap();
+    fs::write(&course, fit_fixture::file(6)).unwrap();
+    let out = isolated_cli(root)
+        .arg("import")
+        .args([&activity, &other, &course])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("trip.fit") && stdout.contains("course.FIT"),
+        "{out:?}"
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("settings.fit") && stderr.contains("not a track or course"),
+        "{out:?}"
+    );
+    let file = data_folder(root).join("library.mapcraft");
+    let before = fs::read(&file).unwrap();
+    let again = isolated_cli(root)
+        .arg("import")
+        .arg(&activity)
+        .output()
+        .unwrap();
+    assert!(!again.status.success());
+    assert!(String::from_utf8_lossy(&again.stderr).contains("--on-duplicate"));
+    assert_eq!(before, fs::read(file).unwrap());
+    assert!(
+        isolated_cli(root)
+            .args(["import", "--on-duplicate", "skip"])
+            .arg(activity)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+}
