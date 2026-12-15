@@ -1,8 +1,8 @@
 # 021 Verify legacy colours, waypoint symbols and route activities
-Status: open
-Owner: —
-Branch: —
-Depends on: 015 (review)
+Status: claimed
+Owner: Codex
+Branch: task/021-legacy-fields
+Depends on: 015 (done)
 Owns: `crates/legacy` and its synthetic tests after 015 merges
 
 ## Goal
