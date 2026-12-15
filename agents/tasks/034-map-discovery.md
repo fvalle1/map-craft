@@ -1,5 +1,5 @@
 # 034 Propose installed .gmap maps in the Layers menu
-Status: claimed
+Status: review
 Owner: Codex
 Branch: task/034-map-discovery
 Depends on: 005, 030 (done)
