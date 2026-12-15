@@ -382,14 +382,14 @@ fn offline_snapshot() -> Result<()> {
         if let Some(source) = source {
             assert!(tree.contains(&format!("Map, {}.", source.name)), "{tree}");
             assert!(
-                tree.contains("Label  © OpenStreetMap contributors"),
+                tree.contains("Button  © OpenStreetMap contributors"),
                 "{tree}"
             );
             assert_eq!(tree.contains("OpenTopoMap (CC-BY-SA)"), mode == "topo");
             assert!(tree.contains("Map loaded"), "{tree}");
         } else {
             assert!(
-                tree.contains("Label  MapCraft · Synthetic terrain"),
+                tree.contains("Button  MapCraft · Synthetic terrain"),
                 "{tree}"
             );
         }

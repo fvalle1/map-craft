@@ -100,7 +100,7 @@ These items act on the selection. The same actions appear in the context menu.
 
 | Item | Shortcut | Command |
 |---|---|---|
-| Layers… | ⌘⌥L | `map.layers` |
+| Maps… | ⌘⌥L | `map.layers` |
 | Base Map ▸ (installed maps) | | `map.set_base` |
 | Hillshade / Contours / Grid / Coverage / Steep Sections | | `map.toggle_overlay` |
 | Labels | | `map.toggle_labels` |

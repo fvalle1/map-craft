@@ -969,7 +969,7 @@ fn hiding_tracks_removes_their_grade_overlay() -> Result<(), Box<dyn std::error:
             .ok_or_else(|| format!("{name} unavailable"))?;
         Ok(pos2((b.x0 + b.x1) as f32 * 0.5, (b.y0 + b.y1) as f32 * 0.5))
     };
-    let layers = control(&mut app, "Data layers")?;
+    let layers = control(&mut app, "Maps")?;
     click(&mut app, &ctx, layers, Modifiers::NONE);
     frame(&mut app, &ctx, 1100., None);
     for name in ["Hillshade", "Contours", "WGS84 grid", "Steep sections"] {

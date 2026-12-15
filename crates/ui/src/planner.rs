@@ -151,7 +151,7 @@ impl Planner {
         if edges == 0 && has_map {
             ui.label("Using the selected .gmap where it has routable lines. Trail grades come from labels. One-way and access rules are unknown.");
         } else if edges == 0 {
-            ui.label("Choose a .gmap with network data in Layers, load a local graph or OSM extract, or use Direct.");
+            ui.label("Choose a .gmap with network data in Maps, load a local graph or OSM extract, or use Direct.");
         } else {
             ui.label(format!(
                 "{edges} routing edges · © OpenStreetMap contributors"

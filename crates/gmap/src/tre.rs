@@ -93,13 +93,14 @@ pub(crate) fn read_header(tre: &mut PartReader) -> Result<TreHeader> {
     // product credit displayed by the desktop. It is optional.
     let notice_len = t1_off.saturating_sub(len as u32).min(1024);
     let notice = tre.read_clamped(len as u32, notice_len)?;
-    let credit = String::from_utf8_lossy(&notice)
-        .split('\0')
-        .next()
-        .unwrap_or_default()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let notice = notice.split(|&b| b == 0).next().unwrap_or_default();
+    // Map builders write the notice in the map's 8-bit code page, usually
+    // Windows-1252 ("©" is 0xA9). Keep UTF-8 when the bytes are valid UTF-8.
+    let notice = match std::str::from_utf8(notice) {
+        Ok(text) => text.to_owned(),
+        Err(_) => encoding_rs::WINDOWS_1252.decode(notice).0.into_owned(),
+    };
+    let credit = notice.split_whitespace().collect::<Vec<_>>().join(" ");
     let tre2 = (u32h(0x29), u32h(0x2D));
     let tre7 = (len >= 0x9A && head.len() >= 0x86)
         .then(|| (u32h(0x7C), u32h(0x80), u16_at(&head, 0x84).unwrap_or(0)))

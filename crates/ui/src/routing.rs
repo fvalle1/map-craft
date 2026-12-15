@@ -341,7 +341,7 @@ impl Routing {
         }
         if self.preview.legs.is_empty() {
             return if missing {
-                "Choose a routable .gmap in Layers, a local OSM extract or Direct in Plan route."
+                "Choose a routable .gmap in Maps, a local OSM extract or Direct in Plan route."
                     .into()
             } else {
                 format!("{activity} · Click or press A at centre · Alt for straight")

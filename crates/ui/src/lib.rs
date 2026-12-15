@@ -78,6 +78,8 @@ pub struct Desktop {
     edit: Option<(sidebar::Edit, String)>,
     inspector: inspector::Inspector,
     layers: bool,
+    credit_open: bool,
+    credit_hover: bool,
     vectors: vectors::VectorMaps,
     previous: Option<Tool>,
     draft: Vec<geo::Coord>,
@@ -153,6 +155,8 @@ impl Desktop {
             edit: None,
             inspector: Default::default(),
             layers: false,
+            credit_open: false,
+            credit_hover: false,
             vectors: Default::default(),
             previous: None,
             draft: Vec::new(),
@@ -373,7 +377,7 @@ impl Desktop {
                 + 20.
         };
         let tools = tools::TOOLS.map(|(key, tool, name)| (key, tool, name, tool_width(name)));
-        let layers_width = tool_width("Layers");
+        let layers_width = tool_width("Maps");
         let source_width = if self.loader.source().offline() {
             110.
         } else {
@@ -445,8 +449,8 @@ impl Desktop {
             t,
             rect(if compact { tool_size } else { layers_width }),
             Some(icons::LAYERS),
-            if compact { "" } else { "Layers" },
-            "Data layers",
+            if compact { "" } else { "Maps" },
+            "Maps",
             self.layers,
         );
         if layers.clicked() {

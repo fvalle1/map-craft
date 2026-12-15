@@ -213,20 +213,48 @@ impl Desktop {
             credit.push('\n');
             credit.push_str(&text);
         }
-        let galley = painter.layout(
+        // Map credits can run to a paragraph. Show one line until the pointer
+        // rests on it; a click (or Enter/Space when focused) keeps it open.
+        let expanded = self.credit_open || self.credit_hover;
+        let mut job = egui::text::LayoutJob::simple(
             credit.clone(),
             t.small.clone(),
             t.text,
             (area.width() - bar.width() - 3. * t.gap - 16.).max(100.),
         );
+        if !expanded {
+            job.wrap.max_rows = 1;
+            job.wrap.overflow_character = Some('…');
+        }
+        let galley = painter.layout_job(job);
         let rect = Rect::from_min_size(
             area.right_bottom() - galley.size() - vec2(t.gap + 16., t.gap + 10.),
             galley.size() + vec2(16., 10.),
         );
+        let credit_id = r.id.with("credit");
+        let credit_r = ui.interact(rect, credit_id, egui::Sense::click());
+        if credit_r.clicked() {
+            self.credit_open = !self.credit_open;
+        }
+        let hover = credit_r.hovered();
+        if hover != self.credit_hover {
+            self.credit_hover = hover;
+            ui.ctx().request_repaint();
+        }
         painter.rect_filled(rect, t.corner, t.surface);
+        if credit_r.has_focus() {
+            painter.rect_stroke(
+                rect,
+                t.corner,
+                Stroke::new(t.icon, t.accent),
+                StrokeKind::Outside,
+            );
+        }
         painter.galley(rect.min + vec2(8., 5.), galley, t.text);
         node(ui, r.id.with("scale"), Role::Label, &scale);
-        node(ui, r.id.with("credit"), Role::Label, &credit);
+        node(ui, credit_id, Role::Button, &credit);
+        ui.ctx()
+            .accesskit_node_builder(credit_id, |n| n.set_expanded(self.credit_open));
         if self.tiles_settled() && !self.has_map() {
             painter.text(
                 area.center(),

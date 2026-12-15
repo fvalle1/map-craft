@@ -1,4 +1,5 @@
   Button  File
+  Button  Edit
   Button  Find
   Button  Select (V) [selected=true]
   Button  Pan (H) [selected=false]
@@ -7,7 +8,7 @@
   Button  Route (R) [selected=false]
   Button  Track (T) [selected=false]
   Button  Measure (M) [selected=false]
-  Button  Data layers [expanded=false]
+  Button  Maps [expanded=false]
   Button  Switch base map
   Button  Reverse scroll direction [toggled=False]
   Button  Hide sidebar [toggled=True]
@@ -18,7 +19,7 @@
   Button  Recently imported · 7 days [selected=false] [toggled=False]
   Button  Unlisted [selected=false] [toggled=False]
   Button  Trash [selected=false] [toggled=False]
-  Button  ▾  Weekend walks [selected=false] [toggled=False] [expanded=true]
+  Button  Weekend walks [selected=false] [toggled=False] [expanded=true]
   Button  North valley [selected=false] [toggled=False]
   Button  + List
   Button  + Folder
@@ -36,8 +37,8 @@
   Button  Reset north up
   Button  Zoom in
   Button  Zoom out
+  Button  © OpenStreetMap contributors [expanded=false]
   Label  1 km
-  Label  © OpenStreetMap contributors
   Button  Collapse Elevation profile [expanded=true]
   Label  No elevation data
   Button  Collapse Inspector [expanded=true]

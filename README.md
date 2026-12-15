@@ -47,7 +47,7 @@ MapCraft is an early preview. [Build a Mac DMG](packaging/macos/README.md) or ru
 cargo run --locked --release -p mapcraft
 ```
 
-Find [installed maps](apps/mapcraft/README.md#offline-vector-maps) in **Layers**, or try **File → Plan route… → Direct** with two stops.
+Find [installed maps](apps/mapcraft/README.md#offline-vector-maps) in **Maps**, or try **File → Plan route… → Direct** with two stops.
 
 ---
 

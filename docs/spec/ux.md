@@ -39,7 +39,7 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 **MapCraft:**
 
 ```
-┌ toolbar: [Import] [Send▾] │ [Activity▾] │ tools H Z V M │ W R T │ [Layers▾] │ search… ┐
+┌ toolbar: [Import] [Send▾] │ [Activity▾] │ tools H Z V M │ W R T │ [Maps▾] │ search… ┐
 ├────────────┬────────────────────────────────────────────┬──────────────┤
 │ Library    │                                            │  Inspector   │
 │  tree      │                 Map                        │  (collapsible│
@@ -168,14 +168,15 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
   - With a mouse, the wheel zooms by default; that and inversion are settings.
   - Arrow keys pan and +/− zoom.
   - Double-click zooms in; ⌥-double-click zooms out.
-- **Layers** replace the single map picker. The Layers popover has:
+- **Map credits stay small** (user request, 2026-12-15). The credit of the base map and overlays sits in the map's bottom-right corner as a single line ending in "…" when it is longer. Resting the pointer on it shows the whole text; a click, or Enter/Space when focused, keeps it open until clicked again. Assistive technology always gets the full text. Credits are decoded in the map's own code page, so "©" shows correctly.
+- **Maps** (the toolbar button and its popover, named *Maps* at the user's request on 2026-12-15; the command id stays `map.layers`) replace the single map picker. The Maps popover has:
   - **Base map** (exactly one): the user's installed `.gmap` maps, an OSM-rendered vector map from a PBF extract, or an online/offline tile source.
   - **Several `.gmap` maps at once**: the user can stack them (e.g. a topo map over a regional map), with an order and an opacity for each.
   - **Online tile sources** as base maps, configurable (e.g. OpenTopoMap, national mapping agencies' open WMTS), with a disk cache for offline use.
   - **Overlays** (any number): hillshade (from the DEM, or from the heights stored in a `.gmap` map when no DEM is installed); *steep sections* (route and track stretches above a chosen grade, marked on the line);, contour lines (from the DEM), coordinate grid (WGS84, UTM, MGRS, national grids as they are added), map coverage outlines, user data, avoid-areas.
   - **Data layers:** show or hide waypoints, routes, tracks and labels.
   - A *Maps…* sheet lists each installed map with its coverage, licence/attribution, source path and version.
-  - **Installed maps are found automatically** (user request, 2026-12-15). The *Base map* menu in Layers lists every `.gmap` map found in the map folders, by product name, without the user choosing files:
+  - **Installed maps are found automatically** (user request, 2026-12-15). The *Base map* menu in Maps lists every `.gmap` map found in the map folders, by product name, without the user choosing files:
     - **Map folders:** the reference app's default map folder (macOS `~/Library/Application Support/Garmin/Maps`; Windows `%APPDATA%\Garmin\Maps`), MapCraft's own `Maps/` folder beside the library, and any folders the user adds in Settings ▸ Maps (§10). Maps inside application bundles (the reference app's own basemap) are never listed.
     - **Read in place, read-only:** discovery opens only each bundle's product description (as `mapcraft-cli map list` does), in the background at launch and when the menu opens, so a slow disk never blocks the UI. Tiles are read only after the user picks the map.
     - **In the menu:** each entry shows the map name and its coverage region; maps that do not cover the current view are listed but marked "not here", with *Go to map* to jump to it. Maps that cannot be opened (NT format, locked, damaged) are listed greyed out with the reason, never hidden silently.
