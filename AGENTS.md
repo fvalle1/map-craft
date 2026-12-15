@@ -48,9 +48,10 @@ Pick one item, claim it (create a task file for it if none exists), and finish i
 3. **Send a map to a device** (task 038): cut an installed `.gmap` to an `.img` on the unit. Requested by the user. **Never write to a real device in tests.**
 4. **Import FIT files** (task 039): activities and courses as tracks and waypoints, with sensor data. Requested by the user.
 5. **MTP devices** (task 037): recent units over MTP with `mtp-rs`. Requested by the user.
-6. **Settings window** (`docs/spec/ux.md` §10).
-7. **Find along route** (§8).
-8. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
-9. **Export FIT courses.**
+6. **BirdsEye imagery** (task 040): show the user's `.jnx` coverage and, opt-in, the imagery; read only, **never to a device**. Requested by the user.
+7. **Settings window** (`docs/spec/ux.md` §10).
+8. **Find along route** (§8).
+9. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
+10. **Export FIT courses.**
 
 Open questions for the user live in `docs/spec/formats/legacy-library.md` ("Still open").

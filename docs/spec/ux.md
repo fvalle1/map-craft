@@ -178,6 +178,7 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
   - With a mouse, the wheel zooms by default; that and inversion are settings.
   - Arrow keys pan and +/− zoom.
   - Double-click zooms in; ⌥-double-click zooms out.
+- **BirdsEye imagery** (user request, 2026-12-15; `formats/jnx.md`): the user's `.jnx` files are listed in Maps and outlined on the map. Their imagery can be shown as an opt-in layer after a licence note. MapCraft only reads these files: it never changes, exports or sends them to a device.
 - **Map credits stay small** (user request, 2026-12-15). The credit of the base map and overlays sits in the map's bottom-right corner as a single line ending in "…" when it is longer. Resting the pointer on it shows the whole text; a click, or Enter/Space when focused, keeps it open until clicked again. Assistive technology always gets the full text. Credits are decoded in the map's own code page, so "©" shows correctly.
 - **Maps** (the toolbar button and its popover, named *Maps* at the user's request on 2026-12-15; the command id stays `map.layers`) replace the single map picker. The Maps popover has:
   - **Base map** (exactly one): the user's installed `.gmap` maps, an OSM-rendered vector map from a PBF extract, or an online/offline tile source.
