@@ -2,8 +2,10 @@ use super::{Camera, Desktop, Loader, Source, egui};
 use std::{io, path::PathBuf, sync::mpsc, time::Duration};
 #[derive(Default)]
 pub(super) struct VectorMaps {
-    path: String,
-    reading: Option<mpsc::Receiver<io::Result<Source>>>,
+    pub path: String,
+    pub discovery: super::installed::Discovery,
+    pub reading: Option<mpsc::Receiver<io::Result<Source>>>,
+    jump: bool,
     previous: Option<Source>,
     pub typing: bool,
 }
@@ -20,6 +22,43 @@ impl Desktop {
             .zoom_at(0., egui::Vec2::ZERO, self.loader.source().max_zoom);
         Ok(())
     }
+    pub(super) fn open_vector(
+        &mut self,
+        ctx: &egui::Context,
+        path: PathBuf,
+        name: Option<String>,
+        jump: bool,
+    ) {
+        let (tx, rx) = mpsc::channel();
+        match std::thread::Builder::new()
+            .name("map-index".into())
+            .spawn(move || {
+                let result = Source::vector(&path).map(|mut source| {
+                    if let Some(name) = name {
+                        source.name = name;
+                    }
+                    source
+                });
+                let _ = tx.send(result);
+            }) {
+            Ok(_) => {
+                self.vectors.reading = Some(rx);
+                self.vectors.jump = jump;
+                ctx.request_repaint();
+            }
+            Err(e) => self.notify(e.to_string()),
+        }
+    }
+
+    fn show_coverage(&mut self) {
+        if let Some((lat, lon)) = self.loader.source().vector_center()
+            && let Some(center) = geo::Coord::new(lat, lon)
+            && let Some(camera) = Camera::new(center, 13.)
+        {
+            self.camera = camera;
+        }
+    }
+
     pub(super) fn poll_vectors(&mut self, ctx: &egui::Context) {
         let Some(rx) = &self.vectors.reading else {
             return;
@@ -35,18 +74,25 @@ impl Desktop {
         self.vectors.reading = None;
         match result {
             Err(e) => self.notify(format!("Could not open map. {e}")),
+            Ok(()) if self.vectors.jump => {
+                self.show_coverage();
+                self.notify(format!("Showing {}", self.loader.source().name));
+            }
             Ok(()) => {
                 self.notify("Local map loaded. Use Layers → Show coverage to centre it.".into())
             }
         }
     }
-    pub(super) fn vector_controls(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn vector_controls(&mut self, ui: &mut egui::Ui, map_area: egui::Rect) {
         ui.set_width(338.);
         ui.heading("Base map");
+        self.installed_maps(ui, map_area);
+        ui.separator();
         ui.label("Choose a .gmap folder, .img map or .osm.pbf walking network.");
         ui.label("Maps use built-in styles and markers. Custom TYP styles, NT maps and locked maps are unsupported.");
         if let Some(path) = ui.input(|s| s.raw.dropped_files.first().and_then(|f| f.path.clone())) {
-            self.vectors.path = path.to_string_lossy().into_owned();
+            *self.vectors.discovery.drop_target(&mut self.vectors.path) =
+                path.to_string_lossy().into_owned();
         }
         let input = ui.add(
             egui::TextEdit::singleline(&mut self.vectors.path)
@@ -71,26 +117,17 @@ impl Desktop {
                 .clicked()
                 || (enabled && input.lost_focus() && ui.input(|s| s.key_pressed(egui::Key::Enter)))
             {
-                let (tx, rx) = mpsc::channel();
-                let path = PathBuf::from(self.vectors.path.trim());
-                match std::thread::Builder::new()
-                    .name("map-index".into())
-                    .spawn(move || {
-                        let _ = tx.send(Source::vector(&path));
-                    }) {
-                    Ok(_) => {
-                        self.vectors.reading = Some(rx);
-                        ui.ctx().request_repaint();
-                    }
-                    Err(e) => self.notify(e.to_string()),
-                }
+                self.open_vector(
+                    ui.ctx(),
+                    PathBuf::from(self.vectors.path.trim()),
+                    None,
+                    false,
+                );
             }
-            if let Some((lat, lon)) = self.loader.source().vector_center()
+            if self.loader.source().vector_center().is_some()
                 && ui.button("Show coverage").clicked()
-                && let Some(center) = geo::Coord::new(lat, lon)
-                && let Some(camera) = Camera::new(center, 13.)
             {
-                self.camera = camera;
+                self.show_coverage();
             }
             if let Some(source) = self.vectors.previous.clone()
                 && ui
@@ -101,5 +138,6 @@ impl Desktop {
                 self.notify(e.to_string())
             }
         });
+        self.map_folders(ui);
     }
 }

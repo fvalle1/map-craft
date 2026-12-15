@@ -396,7 +396,7 @@ impl Desktop {
         }
     }
 
-    pub(super) fn dialogs(&mut self, ctx: &egui::Context) {
+    pub(super) fn dialogs(&mut self, ctx: &egui::Context, map_area: Rect) {
         if let Some((edit, mut name)) = self.edit.take() {
             let mut ok = false;
             let mut cancel = false;
@@ -428,14 +428,17 @@ impl Desktop {
                 self.edit = Some((edit, name));
             }
         }
+        self.update_map_discovery(ctx);
         if self.layers {
             let mut open = self.layers;
             egui::Window::new("Data layers")
+                .vscroll(true)
+                .max_height(ctx.screen_rect().height() * 0.8)
                 .open(&mut open)
                 .resizable(false)
                 .collapsible(false)
                 .show(ctx, |ui| {
-                    self.vector_controls(ui);
+                    self.vector_controls(ui, map_area);
                     ui.separator();
                     let overlay = &mut self.browser.overlay;
                     ui.checkbox(&mut overlay.waypoints, "Waypoints");
