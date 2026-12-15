@@ -102,6 +102,11 @@ impl Engine {
         if !cmd.changed() {
             return Ok(outcome);
         }
+        if cmd.irreversible() {
+            self.undo.clear();
+            self.redo.clear();
+            return Ok(outcome);
+        }
         self.undo.push(cmd);
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);

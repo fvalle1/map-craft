@@ -197,6 +197,40 @@ impl Command for Delete {
     }
 }
 
+// ---- library.empty_trash (permanent) ----------------------------------------------------
+
+/// Permanently deletes everything in the Trash. Not undoable: it clears the undo history.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct EmptyTrash {
+    #[serde(skip)]
+    deleted: usize,
+}
+
+impl Command for EmptyTrash {
+    fn id(&self) -> &'static str {
+        "library.empty_trash"
+    }
+    fn changed(&self) -> bool {
+        self.deleted > 0
+    }
+    fn irreversible(&self) -> bool {
+        true
+    }
+    fn apply(&mut self, lib: &Library, _now: i64) -> Result<Outcome, Error> {
+        self.deleted = lib.empty_trash()?;
+        Ok(outcome(if self.deleted == 0 {
+            "The Trash was already empty".into()
+        } else {
+            format!("Permanently deleted {}", plural(self.deleted, "item"))
+        }))
+    }
+    fn undo(&mut self, _lib: &Library) -> Result<(), Error> {
+        // Never reached: irreversible commands are not kept on the undo stack.
+        Ok(())
+    }
+}
+
 // ---- library.add_to_list / library.remove_from_list --------------------------------------
 
 #[derive(Deserialize)]

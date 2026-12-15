@@ -533,3 +533,29 @@ fn legacy_review_replaces_only_changed_records_and_undo_restores_the_import_date
 }
 
 mod fit_exchange;
+
+#[test]
+fn emptying_the_trash_deletes_only_trashed_items_and_cannot_be_undone() {
+    let mut e = engine();
+    let ids = seed(&mut e, 3);
+    e.run("library.delete", json!({"items": [ids[0], ids[1]]}))
+        .unwrap();
+    assert!(e.can_undo());
+
+    let out = e.run("library.empty_trash", json!({})).unwrap();
+    assert!(out.message.contains('2'), "{}", out.message);
+    assert!(e.library().summaries(View::Trash).unwrap().is_empty());
+    assert!(e.library().get_item(ids[0]).is_err());
+    assert!(e.library().get_item(ids[1]).is_err());
+    assert!(e.library().get_item(ids[2]).is_ok());
+    // Earlier steps refer to deleted items, so the history is gone rather than broken.
+    assert!(!e.can_undo() && !e.can_redo());
+
+    // An empty Trash changes nothing and keeps the history.
+    e.run("item.rename", json!({"item": ids[2], "name": "kept"}))
+        .unwrap();
+    let before = snapshot(&e);
+    e.run("library.empty_trash", json!({})).unwrap();
+    assert_eq!(snapshot(&e), before);
+    assert!(e.can_undo());
+}

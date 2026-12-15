@@ -173,7 +173,9 @@ impl Desktop {
                 return;
             }
         }
-        if delete {
+        if delete && m.command && m.shift {
+            self.request_empty_trash();
+        } else if delete {
             self.delete_selection(m.command);
         }
         if m.command && !m.alt && ctx.input(|i| i.key_pressed(Key::Z)) {

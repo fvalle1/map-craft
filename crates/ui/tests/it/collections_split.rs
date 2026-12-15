@@ -582,3 +582,46 @@ fn dropping_multiple_files_preserves_the_list_and_continues_after_an_unsupported
         1
     );
 }
+
+#[test]
+fn empty_trash_asks_first_and_deletes_only_trashed_items() {
+    let mut engine = make_engine();
+    let gone = make_track(&mut engine, "Old ridge");
+    let kept = make_track(&mut engine, "River walk");
+    engine
+        .run("library.delete", json!({"items": [gone]}))
+        .unwrap();
+    let mut harness = harness(app(engine));
+    let in_trash = |h: &Harness<'_, Desktop>| {
+        h.state()
+            .engine()
+            .library()
+            .summaries(View::Trash)
+            .unwrap()
+            .len()
+    };
+
+    // Edit ▸ Empty Trash… asks; Cancel keeps everything.
+    harness.get_by_label("Edit").click();
+    harness.step();
+    harness.get_by_label("Empty Trash").click();
+    harness.step();
+    harness.get_by_label("Empty the Trash?");
+    assert!(harness.get_by_label("Cancel").is_focused());
+    harness.get_by_label("Cancel").click();
+    harness.step();
+    harness.step();
+    assert_eq!(in_trash(&harness), 1);
+
+    // ⇧⌘⌫ asks too; confirming deletes only what was in the Trash.
+    harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Backspace);
+    harness.step();
+    harness.get_by_label("Empty Trash").click();
+    harness.step();
+    harness.step();
+    assert_eq!(in_trash(&harness), 0);
+    let library = harness.state().engine().library();
+    assert!(library.get_item(gone).is_err());
+    assert!(library.get_item(kept).is_ok());
+    assert!(!harness.state().engine().can_undo());
+}
