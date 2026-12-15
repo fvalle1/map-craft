@@ -21,6 +21,8 @@ We started MapCraft so [BaseCamp users on Mac](https://forums.garmin.com/apps-so
 
 The Intel version of BaseCamp relies on Rosetta to run on Apple silicon. It won’t run on macOS 28, when [Apple limits Rosetta to certain older games](https://support.apple.com/en-us/102527). [Garmin says it has no further updates planned](https://forums.garmin.com/apps-software/mac-windows-software/f/basecamp-mac/444467/basecamp-upgrade-for-apple-silicon).
 
+MapCraft works fully offline, on the Garmin maps you already have, and is free and open source. To see how it compares with BaseCamp, [TrailShelf](https://trailshelf.com/) and [QMapShack](https://github.com/Maproom/qmapshack), read [Where MapCraft fits](docs/positioning.md).
+
 ## Try MapCraft
 
 MapCraft is in early development. With stable Rust installed, run this from the repository root.

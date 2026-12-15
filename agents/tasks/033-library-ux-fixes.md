@@ -22,6 +22,8 @@ Fix three problems the user hit while using the desktop app (2026-12-15). Behavi
    - **drag feel** (`ux.md` §2): a drag card with icon, name, count and shadow; target highlight; shrink-into-row on drop, slide-back on reject; no movement under Reduce motion.
    Add the engine commands `library.move_to_folder`, `library.rename_collection` and `library.delete_collection`, all undoable; `library.move_to_folder` takes `{"list"|"folder": id, "folder": id|null}`. All are registered from `menus.md`, and available in `mapcraft-cli command run`.
 
+4. **Menus** (`menus.md`, user decision 2026-12-15): move *New smart list* (⌥⌘N) and *Command palette* (⌘K) from the toolbar's Find menu to the File menu. Find keeps *Library or coordinates* only. Shortcuts unchanged.
+
 ## Acceptance
 - Engine tests: deleting a list keeps its items in the library and in their other lists, and undo restores the list with its members in order; deleting a folder removes its lists and subfolders and undo restores them all; renaming is undoable; moving a list into a folder and back is undoable; moving a folder into its own descendant is refused with an error; dropping items on a folder creates exactly one list containing them, undone in one step.
 - UI tests (egui_kittest, like the existing snapshot tests): split mode splits at the point nearest a simulated click, and the two parts' distances add up to the original; the folder hint appears for an empty folder; keyboard-only paths exist for Add to List, Move to Folder and Split (Tab/arrow navigation and AccessKit names).

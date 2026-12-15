@@ -1,5 +1,5 @@
 # 035 Route on the installed .gmap map
-Status: review
+Status: part A done (#94); part B open
 Owner: Astra (Codex)
 Branch: task/035-gmap-routing
 Depends on: 005, 030, 032 (done)
