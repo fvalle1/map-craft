@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod fields;
 mod synth;
 
 use legacy::{ItemType, LegacyData, Severity, gdb, gfi, prepare, read_library, segments};

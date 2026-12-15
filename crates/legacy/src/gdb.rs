@@ -21,9 +21,7 @@ pub struct Waypoint {
     /// The `u32` after the name: 0 for waypoints the user placed; other values were seen
     /// on waypoints made by the router. Kept for reference only.
     pub class: u32,
-    /// Two raw words immediately after the optional proximity. Their meanings
-    /// are unconfirmed, so neither is used to choose a waypoint symbol.
-    pub after_proximity: Option<[u32; 2]>,
+    pub after_proximity: Option<WaypointDetails>,
     pub at: Coord,
     pub comment: String,
     /// Creation time, Unix seconds, when it could be decoded.
@@ -32,6 +30,14 @@ pub struct Waypoint {
     pub elevation: Option<f64>,
     /// Stable identity of the source record, for re-imports.
     pub key: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaypointDetails {
+    /// Picker position, including codes with no known meaning.
+    pub symbol_code: u16,
+    /// Two raw words retained for compatibility when both are complete.
+    pub words: Option<[u32; 2]>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +49,7 @@ pub struct RoutePoint {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Route {
     pub name: String,
+    pub activity_code: Option<u32>,
     pub points: Vec<RoutePoint>,
     /// The path the reference app computed between the points.
     pub path: Vec<Coord>,
@@ -52,6 +59,7 @@ pub struct Route {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TrackHeader {
     pub name: String,
+    pub color_index: Option<u32>,
     pub created: Option<i64>,
     /// One entry per segment: its positions and the name of its `TrackSegments` file.
     pub segments: Vec<(Vec<Coord>, Option<String>)>,
@@ -183,25 +191,38 @@ fn waypoint(p: &[u8]) -> Result<Waypoint, String> {
     );
     let at = semicircles(lat, lon).ok_or("the position is out of range")?;
     let comment = r.cstr(MAX_TEXT).ok_or("the comment is unreadable")?;
+    let created = waypoint_time(p);
+    // A short optional field must not borrow bytes from the timestamp pair.
+    let end = if created.is_some() {
+        p.len().saturating_sub(35)
+    } else {
+        p.len()
+    };
     Ok(Waypoint {
         name,
         class,
-        after_proximity: after_proximity(r),
+        after_proximity: p.get(r.pos()..end).and_then(waypoint_details),
         at,
         comment,
-        created: waypoint_time(p),
+        created,
         elevation: waypoint_elevation(p),
         key: String::new(),
     })
 }
 
-fn after_proximity(mut r: Reader<'_>) -> Option<[u32; 2]> {
+fn waypoint_details(bytes: &[u8]) -> Option<WaypointDetails> {
+    let mut r = Reader::new(bytes);
     match r.u8()? {
         0 => (),
         1 => r.skip(8)?,
         _ => return None,
     }
-    Some([r.u32()?, r.u32()?])
+    let flag = r.u32()?;
+    // Only the low two bytes of the second word belong to the symbol.
+    Some(WaypointDetails {
+        symbol_code: u16::from_le_bytes(r.clone().take(2)?.try_into().ok()?),
+        words: r.u32().map(|word| [flag, word]),
+    })
 }
 
 /// Elevation: `01` + `f64` metres, then six zero bytes, then the two time stamps (see
@@ -395,6 +416,12 @@ fn track(p: &[u8]) -> Result<TrackHeader, String> {
     }
     let (start, (points, file, mut end)) =
         found.ok_or("the track's point blocks are not in a layout we recognise")?;
+    // The optional field following the bounds changes the header length.
+    // Read the colour from the front, independently of the segment search.
+    let color_index = start
+        .checked_sub(9) // reserve the time and segment count
+        .and_then(|end| p.get(r.pos()..end))
+        .and_then(track_color);
     let mut segments = vec![(coords(&points)?, file)];
     // The `u32` before the first group was 1 for the single-segment track observed.
     // Treat larger values as a segment count only if every further group checks out.
@@ -420,13 +447,31 @@ fn track(p: &[u8]) -> Result<TrackHeader, String> {
         .and_then(plausible_time);
     Ok(TrackHeader {
         name,
+        color_index,
         created,
         segments,
         key: String::new(),
     })
 }
 
+fn track_color(header: &[u8]) -> Option<u32> {
+    let mut r = Reader::new(header);
+    r.skip(4)?;
+    if r.u8()? != 1 {
+        return None;
+    }
+    r.u32()
+}
+
 // ---- routes ------------------------------------------------------------------------------
+
+fn route_activity(tail: &[u8]) -> Option<u32> {
+    let mut r = Reader::at(tail, tail.len().checked_sub(16)?);
+    if r.take(2)? != [1, 0] {
+        return None;
+    }
+    r.u32()
+}
 
 /// A route point: name, `u32` class, country code, 4 bytes, `i32 -1`, 10 bytes, then its
 /// link list (positions towards the next point) or, for the last point, an empty list
@@ -472,7 +517,7 @@ fn route(p: &[u8], waypoints: &[Waypoint]) -> Result<Route, String> {
     while at < p.len() && budget > 0 {
         match route_point_at(p, at, &mut budget) {
             Some((name, pos, end)) => {
-                found.push((at, name, pos));
+                found.push((at, name, pos, end));
                 at = end;
             }
             None => at += 1,
@@ -483,7 +528,7 @@ fn route(p: &[u8], waypoints: &[Waypoint]) -> Result<Route, String> {
     }
     if found.len() != declared {
         // Instruction steps can look like route points; keep only names of real waypoints.
-        found.retain(|(_, n, _)| waypoints.iter().any(|w| &w.name == n));
+        found.retain(|(_, n, _, _)| waypoints.iter().any(|w| &w.name == n));
     }
     if found.len() != declared {
         return Err(format!(
@@ -491,8 +536,11 @@ fn route(p: &[u8], waypoints: &[Waypoint]) -> Result<Route, String> {
             found.len()
         ));
     }
+    let activity_code = found
+        .last()
+        .and_then(|&(_, _, _, end)| route_activity(p.get(end..)?));
     let mut points = Vec::with_capacity(found.len());
-    for (_, name, pos) in found {
+    for (_, name, pos, _) in found {
         let at = match pos {
             Some((lat, lon)) => semicircles(lat, lon).ok_or("a position is out of range")?,
             None => {
@@ -530,6 +578,7 @@ fn route(p: &[u8], waypoints: &[Waypoint]) -> Result<Route, String> {
     }
     Ok(Route {
         name,
+        activity_code,
         points,
         path,
         key: String::new(),
