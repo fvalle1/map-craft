@@ -4,9 +4,9 @@
 
 ## Open the map
 
-Choose **Layers → Base map**. Click a map name to keep your current view. If it says **Not here**, choose **Go to map** to jump to the area it covers.
+Choose **Maps → Base map**. Click a map name to keep your current view. If it says **Not here**, choose **Go to map** to jump to the area it covers.
 
-Missing a map? Choose **Add map folder…** and point MapCraft to the folder containing your `.gmap` bundles. Reopen **Layers** to refresh the list. Locked maps and NT products are unsupported.
+Missing a map? Choose **Add map folder…** and point MapCraft to the folder containing your `.gmap` bundles. Reopen **Maps** to refresh the list. Locked maps and NT products are unsupported.
 
 ## Choose where the paths come from
 
