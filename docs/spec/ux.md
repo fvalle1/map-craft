@@ -334,7 +334,11 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
     - seasonally closed ways.
   - **Pace factor:** for time estimates.
 - **Avoid areas:** polygons drawn on the map and listed in the sidebar, each enabled or disabled per profile. They are exported with the library.
-- The routing graph is built from an OSM PBF extract for the region, in the background, and cached. The *Maps…* sheet shows which regions have a routing graph.
+- **Where the routing graph comes from** (user decision, 2026-12-15: no downloads; the maps the user already has are the source):
+  - **From the installed `.gmap` map (default).** When the user plans a route and the base map is a routable `.gmap`, MapCraft builds the graph from that map's own paths and roads for the area around the via points, in the background, and caches it per map and area. No setup and no network. Quality notes are shown with the route: trail grades come from the map when it has them (some maps put "T3" in trail names), one-way and access rules are not known yet (task 035 part B).
+  - **From an OSM PBF extract the user already has** (optional, *Use OSM extract…*), for full OSM detail: SAC grades, access, surfaces, cycle routes. MapCraft never downloads extracts itself.
+  - With neither, the planner says which maps are routable and offers Direct mode.
+  - The *Maps…* sheet shows, per map, whether it is routable.
 - **Direct** is a built-in mode, not a profile: straight segments between the via points, with no graph. It works anywhere, offline, including off-trail sections and areas with no routing graph. Distance is geodesic; ascent and time come from the DEM, as for any route.
 - **Cycling profiles** (*Cycling (touring)*, later *Mountain bike*) route on the OSM network with bicycle rules: legal access for bicycles, one-way rules for bicycles, a preference for cycle infrastructure (cycleways, cycle lanes, signed cycle routes), surface and smoothness, and avoidance of steps and paths where cycling is not allowed. Time comes from a cycling speed model with climbing, not from Tobler. Task 032.
 - **Activities from the reference app** (§13). Every imported route keeps the activity it had and the line the reference app calculated, unchanged. What happens when the user edits or recalculates such a route:
@@ -353,6 +357,7 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - Lowering the max SAC grade never shortens a route; it can only lengthen it or make it unroutable.
 - Enabling an avoid area that a route crosses changes the route so it no longer enters the area, or reports that it can't.
 - A Direct route between two points is a single geodesic segment, whatever the graph says.
+- With only a routable `.gmap` installed and no extract, planning between two points on its paths works with no network access and no file chosen.
 - Importing a route never changes its line. A route with an activity MapCraft cannot route keeps its line until the user picks one of the offered choices.
 - With a cycling profile, a route never uses a way where bicycles are not allowed. Lowering the profile's tolerance for unpaved surfaces never makes a route use more of them.
 
