@@ -44,10 +44,11 @@ On `main`, all checks green, 190 tests. CI runs them on every pull request (`.gi
 Pick one item, claim it (create a task file for it if none exists), and finish it before starting another. Items 1–8 of the first backlog are done (tasks 011–029).
 
 1. **Legacy colours, symbols and activities** (task 021, PR #74): all codes are now in `docs/spec/formats/legacy-library.md` (steps 7–10).
-2. **Cycle routing engine and Direct mode** (task 032, `docs/spec/ux.md` §7). Requested by the user.
-3. **Settings window** (`docs/spec/ux.md` §10).
-4. **Find along route** (§8).
-5. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
-6. **Devices:** FIT courses, then MTP (pure Rust).
+2. **Desktop fixes from the user** (task 033): split on the map, system file dialogs, putting lists in folders and items in lists.
+3. **Cycle routing engine and Direct mode** (task 032, `docs/spec/ux.md` §7). Requested by the user.
+4. **Settings window** (`docs/spec/ux.md` §10).
+5. **Find along route** (§8).
+6. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
+7. **Devices:** FIT courses, then MTP (pure Rust).
 
 Open questions for the user live in `docs/spec/formats/legacy-library.md` ("Still open").
