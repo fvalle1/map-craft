@@ -16,10 +16,13 @@ Legend: ⌘ Command, ⇧ Shift, ⌥ Option, ⌃ Control, ⌫ Delete.
 
 ## File
 
+User decision (2026-12-15): *New Smart List* and *Command Palette* live in File, not in the toolbar's Find menu. Find keeps only searching (library, places, coordinates).
+
 | Item | Shortcut | Command |
 |---|---|---|
 | New List | ⇧⌘N | `library.new_list` |
 | New Smart List from Filter | ⌥⌘N | `library.new_smart_list` |
+| Command Palette | ⌘K | `app.palette` |
 | New Folder | | `library.new_folder` |
 | Import… (GPX, KML, FIT, TCX, CSV) | ⌘O | `library.import` |
 | Import ▸ From Garmin BaseCamp library… | | `library.import_legacy` |
@@ -51,7 +54,6 @@ Legend: ⌘ Command, ⇧ Shift, ⌥ Option, ⌃ Control, ⌫ Delete.
 | Select All | ⌘A | `edit.select_all` |
 | Find | ⌘F | `search.focus` |
 | Find Along Route… | | `search.along_route` |
-| Command Palette | ⌘K | `app.palette` |
 
 ## Create
 
