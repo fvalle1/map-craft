@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 mod command;
 mod import_legacy;
+mod map;
 use geo::Coord;
 use route::{Graph, Mode, NoElevation, Plan, Profile, RoutePoint, Stats, Status};
 use std::{
@@ -28,7 +29,12 @@ fn main() -> ExitCode {
 
 /// Usage for every subcommand.
 fn help() -> String {
-    format!("{USAGE}\n{}\n{}", command::USAGE, import_legacy::USAGE)
+    format!(
+        "{USAGE}\n{}\n{}\n{}",
+        command::USAGE,
+        import_legacy::USAGE,
+        map::USAGE
+    )
 }
 
 fn run() -> Result<()> {
@@ -45,6 +51,7 @@ fn run() -> Result<()> {
         [route, cmd, rest @ ..] if route == "route" && cmd == "plan" => plan(rest),
         [cmd, rest @ ..] if cmd == "command" => command::main(rest),
         [cmd, rest @ ..] if cmd == "import-legacy" => import_legacy::main(rest),
+        [cmd, rest @ ..] if cmd == "map" => map::main(rest),
         [flag] if flag == "--help" || flag == "-h" => {
             Ok(writeln!(io::stdout().lock(), "{}", help())?)
         }
