@@ -22,6 +22,8 @@ pub struct Extract {
     pub nodes: HashMap<i64, Coord>,
     pub ways: Vec<Way>,
     pub node_tags: HashMap<i64, Tags>,
+    /// OSM way ids in local through international signed bicycle routes.
+    pub cycle_routes: HashSet<i64>,
 }
 
 fn invalid() -> Error {
@@ -192,8 +194,23 @@ impl<'a> Block<'a> {
                 | "barrier"
                 | "motor_vehicle"
                 | "vehicle"
+                | "bicycle"
+                | "bicycle:forward"
+                | "bicycle:backward"
+                | "bicycle:conditional"
+                | "network"
+                | "oneway"
+                | "oneway:bicycle"
+                | "junction"
+                | "ramp"
+                | "ramp:bicycle"
+                | "surface"
+                | "smoothness"
+                | "mtb:scale"
+                | "cycleway"
                 | "sport"
-        ) {
+        ) || (key.starts_with("cycleway:") && key.len() <= 64)
+        {
             if value.len() > 1024 {
                 return Err(invalid());
             }
@@ -247,6 +264,53 @@ impl<'a> Block<'a> {
             nodes,
             tags,
         }))
+    }
+
+    fn cycle_relation(&self, bytes: &[u8], ways: &mut HashSet<i64>) -> Result<()> {
+        let (mut keys, mut values) = (Numbers::default(), Numbers::default());
+        let mut fields = Fields(bytes);
+        while let Some((id, field)) = fields.next()? {
+            match id {
+                2 => keys.add(field)?,
+                3 => values.add(field)?,
+                _ => (),
+            }
+        }
+        let tags = self.tags(&keys, &values)?;
+        if tags.get("route").map(String::as_str) != Some("bicycle")
+            || !matches!(
+                tags.get("network").map(String::as_str),
+                Some("icn" | "ncn" | "rcn" | "lcn")
+            )
+        {
+            return Ok(());
+        }
+        let (mut members, mut types) = (Numbers::default(), Numbers::default());
+        let mut fields = Fields(bytes);
+        while let Some((id, field)) = fields.next()? {
+            match id {
+                9 => members.add(field)?,
+                10 => types.add(field)?,
+                _ => (),
+            }
+        }
+        // Deltas span all member types, including stops and subrelations.
+        let mut id = 0i64;
+        let mut types = types.iter();
+        for delta in members.iter() {
+            id = id.checked_add(signed(delta)).ok_or_else(invalid)?;
+            match types.next() {
+                Some(1) => {
+                    ways.insert(id);
+                }
+                Some(0 | 2) => (),
+                _ => return Err(invalid()),
+            }
+        }
+        if types.next().is_some() {
+            return Err(invalid());
+        }
+        Ok(())
     }
 
     fn nodes(
@@ -330,6 +394,9 @@ pub fn read_pbf(mut input: impl Read + Seek) -> Result<Extract> {
                 let mut group = Fields(v.bytes()?);
                 while let Some((kind, object)) = group.next()? {
                     match kind {
+                        4 if ways => {
+                            block.cycle_relation(object.bytes()?, &mut out.cycle_routes)?
+                        }
                         3 if ways => {
                             if let Some(way) = block.way(object.bytes()?)? {
                                 wanted.extend(way.nodes.iter().copied());

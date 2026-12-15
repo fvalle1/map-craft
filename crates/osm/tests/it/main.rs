@@ -12,6 +12,11 @@ fn selects_paths_and_resolves_both_node_encodings() {
         let way = data.ways.first().unwrap();
         assert!(way.nodes.iter().all(|n| data.nodes.contains_key(n)));
         assert_eq!(way.tags["sac_scale"], "hiking");
+        assert!(data.cycle_routes.contains(&way.id));
+        assert!(!data.cycle_routes.contains(&50));
+        assert_eq!(way.tags["cycleway:right"], "lane");
+        assert_eq!(way.tags["oneway:bicycle"], "no");
+        assert_eq!(way.tags["mtb:scale"], "0");
         assert!(data.nodes[&2].lat() > data.nodes[&3].lat());
         assert!(data.nodes[&3].lon() > data.nodes[&2].lon());
     }

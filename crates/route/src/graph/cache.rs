@@ -4,7 +4,7 @@ use super::{Attributes, Coord, Edge, Graph, Span};
 use crate::Sac;
 use std::io::{Error, ErrorKind, Result, Write};
 
-const MAGIC: &[u8; 8] = b"MCGRAPH1";
+const MAGIC: &[u8; 8] = b"MCGRAPH2";
 fn invalid() -> Error {
     Error::new(ErrorKind::InvalidData, "invalid routing graph cache")
 }
@@ -37,6 +37,7 @@ impl Graph {
             out.extend(e.b.to_le_bytes());
             out.push(e.attrs.grade as u8);
             out.extend(e.attrs.flags.to_le_bytes());
+            out.extend(e.attrs.bike.0.to_le_bytes());
             if let Some(s) = e.span {
                 coord(&mut out, s.start);
                 coord(&mut out, s.end);
@@ -55,7 +56,14 @@ impl Graph {
     }
     pub fn load(bytes: &[u8]) -> Result<Self> {
         let mut r = Reader(bytes);
-        if &r.take::<8>()? != MAGIC || u32::from_le_bytes(r.take()?) != adler2::adler32_slice(r.0) {
+        let magic = r.take::<8>()?;
+        if &magic == b"MCGRAPH1" {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "Old routing graph. Rebuild it from the OSM extract.",
+            ));
+        }
+        if &magic != MAGIC || u32::from_le_bytes(r.take()?) != adler2::adler32_slice(r.0) {
             return Err(invalid());
         }
         let mut graph = Self::default();
@@ -67,6 +75,7 @@ impl Graph {
             let attrs = Attributes {
                 grade,
                 flags: u16::from_le_bytes(r.take()?),
+                bike: crate::bicycle::Bicycle(u16::from_le_bytes(r.take()?)),
             };
             if !attrs.valid() {
                 return Err(invalid());

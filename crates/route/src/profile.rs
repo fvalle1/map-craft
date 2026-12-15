@@ -1,5 +1,89 @@
 use crate::Area;
+use crate::bicycle::Bicycle;
 use osm::Tags;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Activity {
+    #[default]
+    Hiking,
+    Walking,
+    Alpine,
+    Cycling,
+    Mtb,
+    Direct,
+}
+
+impl Activity {
+    pub const ALL: [Self; 6] = [
+        Self::Hiking,
+        Self::Walking,
+        Self::Alpine,
+        Self::Cycling,
+        Self::Mtb,
+        Self::Direct,
+    ];
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Hiking => "hiking",
+            Self::Walking => "walking",
+            Self::Alpine => "alpine",
+            Self::Cycling => "cycling",
+            Self::Mtb => "mtb",
+            Self::Direct => "direct",
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Hiking => "Hiking",
+            Self::Walking => "Walking",
+            Self::Alpine => "Alpine",
+            Self::Cycling => "Cycling (touring)",
+            Self::Mtb => "Mountain bike",
+            Self::Direct => "Direct",
+        }
+    }
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.id() == id)
+    }
+    pub fn from_activity(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "bicycle" | "touring bicycle" => Some(Self::Cycling),
+            "mountaineering" => Some(Self::Alpine),
+            id => Self::ALL
+                .into_iter()
+                .find(|a| a.id() == id || a.label().eq_ignore_ascii_case(id)),
+        }
+    }
+    pub fn cycling(self) -> bool {
+        matches!(self, Self::Cycling | Self::Mtb)
+    }
+    pub fn failure(self, reason: crate::Failure) -> &'static str {
+        match reason {
+            crate::Failure::NoPath if self.cycling() => {
+                "No cycling route. The extract has no bicycle-legal path between these points with these settings."
+            }
+            _ => reason.message(),
+        }
+    }
+    pub fn model(self) -> &'static str {
+        match self {
+            Self::Cycling => "Touring speed",
+            Self::Mtb => "MTB speed",
+            _ => "Tobler",
+        }
+    }
+    pub fn profile(self) -> Profile {
+        Profile {
+            activity: self,
+            max_sac: if self == Self::Alpine {
+                Sac::T4
+            } else {
+                Sac::T1
+            },
+            ..Profile::default()
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
@@ -45,6 +129,9 @@ pub struct Avoid {
 
 #[derive(Clone, Debug)]
 pub struct Profile {
+    pub activity: Activity,
+    pub unpaved_tolerance: f64,
+    pub max_mtb: u8,
     pub optimize: Optimize,
     pub minimize_ascent: bool,
     pub max_sac: Sac,
@@ -56,6 +143,9 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            activity: Activity::Hiking,
+            unpaved_tolerance: 0.5,
+            max_mtb: 2,
             optimize: Optimize::Time,
             minimize_ascent: false,
             max_sac: Sac::T1,
@@ -78,6 +168,8 @@ impl Default for Profile {
 impl Profile {
     pub(crate) fn valid(&self) -> bool {
         self.pace.is_finite()
+            && (0.0..=1.0).contains(&self.unpaved_tolerance)
+            && self.max_mtb <= 6
             && self.pace > 0.
             && self.snap_radius_m.is_finite()
             && self.snap_radius_m >= 0.
@@ -94,22 +186,24 @@ const PRIVATE: u16 = 32;
 const SEASON: u16 = 64;
 const TRAFFIC: u16 = 128;
 const LEVEL: u16 = 256;
+const NO_WALK: u16 = 512;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Attributes {
+    pub bike: Bicycle,
     pub grade: Sac,
     pub flags: u16,
 }
 
-fn value<'a>(tags: &'a Tags, key: &str) -> &'a str {
+pub(crate) fn value<'a>(tags: &'a Tags, key: &str) -> &'a str {
     tags.get(key).map_or("", String::as_str)
 }
-fn active(tags: &Tags, key: &str) -> bool {
+pub(crate) fn active(tags: &Tags, key: &str) -> bool {
     !matches!(value(tags, key), "" | "no" | "false" | "0")
 }
 
 impl Attributes {
-    pub fn from_tags(t: &Tags) -> Option<Self> {
+    pub fn from_tags(t: &Tags, signed: bool) -> Option<Self> {
         let road = value(t, "highway");
         let lift = matches!(
             value(t, "aerialway"),
@@ -134,41 +228,42 @@ impl Attributes {
             road,
             "closed" | "construction" | "proposed" | "abandoned" | "razed"
         ) || active(t, "closed")
-            || matches!(foot, "closed" | "use_sidepath")
             || value(t, "access") == "closed"
         {
             return None;
         }
-        if !(lift
-            || ferry
-            || climb
-            || explicit
-            || matches!(
-                road,
-                "footway"
-                    | "bridleway"
-                    | "path"
-                    | "steps"
-                    | "track"
-                    | "pedestrian"
-                    | "living_street"
-                    | "service"
-                    | "residential"
-                    | "unclassified"
-                    | "road"
-                    | "tertiary"
-                    | "secondary"
-                    | "primary"
-                    | "tertiary_link"
-                    | "secondary_link"
-                    | "primary_link"
-                    | "corridor"
-                    | "platform"
-            ))
-        {
+        let bike = Bicycle::from_tags(t, signed);
+        let walking = !matches!(foot, "closed" | "use_sidepath")
+            && (lift
+                || ferry
+                || climb
+                || explicit
+                || matches!(
+                    road,
+                    "footway"
+                        | "bridleway"
+                        | "path"
+                        | "steps"
+                        | "track"
+                        | "pedestrian"
+                        | "living_street"
+                        | "service"
+                        | "residential"
+                        | "unclassified"
+                        | "road"
+                        | "tertiary"
+                        | "secondary"
+                        | "primary"
+                        | "tertiary_link"
+                        | "secondary_link"
+                        | "primary_link"
+                        | "corridor"
+                        | "platform"
+                ));
+        if !walking && bike.0 == 0 {
             return None;
         }
-        let mut flags = 0;
+        let mut flags = if walking { 0 } else { NO_WALK };
         let access = if foot.is_empty() {
             value(t, "access")
         } else {
@@ -236,42 +331,58 @@ impl Attributes {
             "difficult_alpine_hiking" => Sac::T6,
             _ => Sac::T1,
         };
-        Some(Self { flags, grade })
+        Some(Self { flags, grade, bike })
     }
     pub fn permitted(self, p: &Profile) -> bool {
         let a = &p.avoid;
-        self.grade <= p.max_sac
-            && ![
-                (CLIMB, a.climbing),
-                (ICE, a.glaciers),
-                (LIFT, a.lifts),
-                (FERRY, a.ferries),
-                (FAINT, a.faint),
-                (PRIVATE, a.private),
-                (SEASON, a.seasonal),
-            ]
-            .iter()
-            .any(|(flag, avoid)| *avoid && self.flags & flag != 0)
+        let cycling = p.activity.cycling();
+        (if cycling {
+            self.bike.permits(p)
+        } else {
+            self.flags & NO_WALK == 0 && self.grade <= p.max_sac
+        }) && ![
+            (CLIMB, a.climbing),
+            (ICE, a.glaciers),
+            (LIFT, a.lifts),
+            (FERRY, a.ferries),
+            (FAINT, a.faint),
+            (PRIVATE, !cycling && a.private),
+            (SEASON, !cycling && a.seasonal),
+        ]
+        .iter()
+        .any(|(flag, avoid)| *avoid && self.flags & flag != 0)
     }
     pub fn level(self) -> bool {
         self.flags & LEVEL != 0
     }
     pub fn weight(self, p: &Profile) -> f64 {
-        if self.flags & TRAFFIC != 0 {
-            1. + 9. * p.avoid.traffic
+        let base = if p.activity.cycling() {
+            self.bike.weight(p)
         } else {
             1.
+        };
+        if self.flags & TRAFFIC != 0 && !(p.activity.cycling() && self.bike.cycleway()) {
+            base + 9. * p.avoid.traffic
+        } else {
+            base
         }
     }
     pub fn valid(self) -> bool {
-        self.flags < LEVEL * 2
+        self.flags < NO_WALK * 2 && self.bike.valid()
     }
 }
 
 impl Attributes {
     pub fn at_node(mut self, t: &Tags) -> Option<Self> {
         let foot = value(t, "foot");
-        if active(t, "closed") || foot == "closed" || value(t, "access") == "closed" {
+        if active(t, "closed") || value(t, "access") == "closed" {
+            return None;
+        }
+        if foot == "closed" {
+            self.flags |= NO_WALK;
+        }
+        self.bike.at_node(t);
+        if self.flags & NO_WALK != 0 && self.bike.0 == 0 {
             return None;
         }
         if matches!(foot, "no" | "private")

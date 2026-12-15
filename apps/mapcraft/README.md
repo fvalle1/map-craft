@@ -57,8 +57,10 @@ speed use adjacent samples with increasing timestamps. Moving time excludes
 stationary intervals. Missing elevations break climbs and descents. Route
 leg distances in the inspector are straight lines between via points.
 With a local `--dem` folder, Elevation from DEM fills the waypoint's draft
-height. Save to commit it. Custom symbols and route recalculation in the
-inspector are unavailable.
+height. Save to commit it. Custom symbols are unavailable. For a route, choose **Edit via**
+and enter its new coordinates. Keep the line with straight joins or choose
+an activity to recalculate. Each change can be undone in one step. Import
+preserves the original line, including for motor activities.
 
 ## Controls
 
@@ -68,7 +70,7 @@ inspector are unavailable.
 | Select, pan or zoom box | V, H or Z |
 | Add a waypoint | W, then click |
 | Draw a track | T, then click points and press Enter or Finish |
-| Plan a hike | R, then click via points or press A at the map centre |
+| Plan a route | R, then click via points or press A at the map centre |
 | Shape a route | Drag the line or a point, or press Shift-A to shape the last leg at the map centre |
 | Add a straight leg | Option-click (Alt-click) or Option-A |
 | Remove the last route point | Backspace |
@@ -90,17 +92,17 @@ inspector are unavailable.
 | Toggle sidebar, inspector and elevation | Command-Option-S, I or P respectively |
 | Step through controls and activate | Tab, Shift-Tab and Enter |
 
-## Routing on trails
+## Planning a route
 
-Choose **File → Plan route…** (Cmd/Ctrl+Shift+R). Drop a local graph or
+Choose **File → Plan route…** (Cmd/Ctrl+Shift+R). Choose **Direct** for straight lines between stops without a graph. For walking and cycling, drop a local graph or
 `.osm.pbf` into the sheet, or enter its path. Select **Open graph** or
 **Build graph**. A PBF can optionally be cached in a new graph file. Existing
-files are kept.
+files are kept. Rebuild graphs saved before cycling support from the original extract.
 
 Use **Apply to map** for click-to-route or to recalculate an open draft.
 For **Preview route**, select start and destination waypoints or enter
 decimal latitude and longitude. **Return to start** adds the return leg.
-Adjust the draft on the map and press Enter to save. Hiking options last
+Adjust the draft on the map and press Enter to save. Routing options last
 for this session. **Terrain and avoidances** accepts an HGT folder and one
 polygon with a latitude, longitude pair on each line.
 
@@ -109,10 +111,15 @@ You can also prepare the graph from the command line.
 ```sh
 cargo run -p mapcraft-cli -- route build-graph region.osm.pbf -o trails.graph
 cargo run -p mapcraft -- --graph trails.graph
+cargo run -p mapcraft-cli -- route plan --profile cycling --graph trails.graph --via 0,0 --via 0,0.002 --json
+cargo run -p mapcraft-cli -- route plan --profile direct --via 0,0 --via 0,0.002 --json
 ```
 
-The Hiking profile snaps to trails within 200 m. The status bar estimates time
-with Tobler's function where local terrain is available. Uncovered sections
+Cycling (touring) favours cycleways and signed routes. Adjust unpaved
+tolerance or choose Mountain bike and set the maximum MTB scale. The models
+assume 18 and 14 km/h on level ground respectively, with slower climbs and
+downhill caps of 45 and 35 km/h. Hiking, Walking, Alpine and Direct estimate
+walking time with Tobler's function. Use `--dem` with an HGT folder in the CLI. Uncovered sections
 use flat speed and the estimate indicates partial or missing coverage.
 If a leg fails, move a point, remove it, or choose **Keep straight** to accept
 that leg explicitly. The saved route retains every bend even when you reopen

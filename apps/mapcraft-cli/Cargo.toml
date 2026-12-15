@@ -9,6 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
+dem.workspace = true
 engine.workspace = true
 geo.workspace = true
 gmap.workspace = true

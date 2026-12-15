@@ -1026,10 +1026,14 @@ name = "engine"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "dem",
  "geo",
  "gpx",
  "legacy",
  "library",
+ "miniz_oxide 0.8.9",
+ "osm",
+ "route",
  "serde",
  "serde_json",
  "sha2",
@@ -2027,6 +2031,7 @@ dependencies = [
 name = "mapcraft-cli"
 version = "0.1.0"
 dependencies = [
+ "dem",
  "engine",
  "geo",
  "gmap",

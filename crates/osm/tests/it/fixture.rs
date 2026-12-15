@@ -54,6 +54,21 @@ pub fn snapshot(compress: bool) -> Vec<u8> {
         "foot",
         "designated",
         "building",
+        "route",
+        "bicycle",
+        "network",
+        "rcn",
+        "cycleway:right",
+        "lane",
+        "oneway",
+        "oneway:bicycle",
+        "no",
+        "surface",
+        "gravel",
+        "smoothness",
+        "good",
+        "mtb:scale",
+        "0",
     ];
     let table = strings
         .iter()
@@ -69,8 +84,8 @@ pub fn snapshot(compress: bool) -> Vec<u8> {
     let plain = [int(1, 6), int(8, 0), int(9, 40000)].concat();
     let way = [
         int(1, 42),
-        packed(2, &[1, 3, 5]),
-        packed(3, &[2, 4, 6]),
+        packed(2, &[1, 3, 5, 11, 14, 16, 17, 19, 21, 23]),
+        packed(3, &[2, 4, 6, 6, 15, 6, 18, 20, 22, 24]),
         packed(8, &[2, 2, 2]),
     ]
     .concat();
@@ -81,11 +96,21 @@ pub fn snapshot(compress: bool) -> Vec<u8> {
         packed(8, &[4, 4]),
     ]
     .concat();
+    let relation = [
+        int(1, 80),
+        packed(2, &[10, 12]),
+        packed(3, &[11, 13]),
+        packed(8, &[0, 0]),
+        packed(9, &[100, 15]),
+        packed(10, &[0, 1]),
+    ]
+    .concat();
     let data = [
         bytes(1, &table),
         bytes(2, &bytes(2, &dense)),
         bytes(2, &bytes(1, &plain)),
         bytes(2, &[bytes(3, &way), bytes(3, &building)].concat()),
+        bytes(2, &bytes(4, &relation)),
     ]
     .concat();
     [header, frame("OSMData", &data, compress)].concat()

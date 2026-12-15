@@ -1,11 +1,12 @@
 #![forbid(unsafe_code)]
-//! Offline, profile-aware hiking routes.
+//! Offline walking, cycling and direct routes.
 mod area;
+mod bicycle;
 mod graph;
 mod profile;
 pub use area::Area;
 pub use graph::Graph;
-pub use profile::{Avoid, Optimize, Profile, Sac};
+pub use profile::{Activity, Avoid, Optimize, Profile, Sac};
 mod plan;
 mod search;
 use geo::Coord;
@@ -22,6 +23,7 @@ impl ElevationSource for NoElevation {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Stats {
     pub distance_m: f64,
+    pub unpaved_m: f64,
     pub ascent_m: f64,
     pub descent_m: f64,
     pub seconds: f64,
@@ -31,6 +33,7 @@ pub struct Stats {
 impl Stats {
     fn add(&mut self, other: Self) {
         self.distance_m += other.distance_m;
+        self.unpaved_m += other.unpaved_m;
         self.ascent_m += other.ascent_m;
         self.descent_m += other.descent_m;
         self.seconds += other.seconds;
@@ -45,10 +48,15 @@ pub enum Failure {
 }
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
+        f.write_str(self.message())
+    }
+}
+impl Failure {
+    pub fn message(self) -> &'static str {
+        match self {
             Self::NoPath => "no path near this point",
             Self::Blocked => "blocked by an avoid area",
-        })
+        }
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

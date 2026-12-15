@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod cycling;
 use geo::Coord;
 use osm::{Extract, Way};
 use route::{

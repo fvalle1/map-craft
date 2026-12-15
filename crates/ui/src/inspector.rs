@@ -6,7 +6,17 @@ use eframe::egui::{self, Rect, Ui, Vec2, vec2};
 use engine::TrackStats;
 use geo::Coord;
 use library::{Geometry, Item, ItemId, Kind, View};
+use route::Activity;
 use serde_json::{Value, json};
+use std::sync::mpsc;
+
+#[derive(Clone, Copy)]
+enum RouteChoice {
+    Keep,
+    Calculate(Activity),
+}
+
+type RouteResult = Result<Box<dyn engine::Command>, engine::Error>;
 
 #[derive(Default, Clone, PartialEq)]
 struct Fields {
@@ -53,6 +63,9 @@ pub(super) struct Inspector {
     stats: Option<TrackStats>,
     metadata: Vec<String>,
     error: Option<String>,
+    via: Option<(usize, Point)>,
+    choice: Option<RouteChoice>,
+    calculating: Option<mpsc::Receiver<RouteResult>>,
 }
 
 fn field(ui: &mut Ui, typing: &mut bool, label: &str, value: &mut String) {
@@ -329,6 +342,69 @@ impl Inspector {
         }
     }
 
+    fn route_fields(&mut self, ui: &mut Ui, item: &Item, points: &[library::RoutePoint]) {
+        let activity = item.activity.as_deref().and_then(Activity::from_activity);
+        if activity.is_none() {
+            ui.label("MapCraft cannot route this activity. Keep the line with straight joins, switch to Direct or choose a routing profile.");
+        }
+        if self.draft != self.original {
+            ui.small("Save or cancel property changes before editing the route.");
+            return;
+        }
+        ui.strong("Via points");
+        ui.small("Straight leg · cumulative");
+        let mut previous: Option<Coord> = None;
+        let mut total = 0.;
+        for (i, (index, p)) in points
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !p.shaping)
+            .enumerate()
+        {
+            let leg = previous.map_or(0., |a| a.distance(p.at));
+            total += leg;
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(format!("Edit via {}", i + 1)).clicked() {
+                    self.via = Some((index, Point::new(p.at, None)));
+                    self.error = None;
+                }
+                ui.label(format!("{:.2} km · {:.2} km", leg / 1000., total / 1000.));
+            });
+            previous = Some(p.at);
+        }
+        if let Some((index, p)) = &mut self.via {
+            ui.strong(format!("Move route point {}", *index + 1));
+            field(ui, &mut self.typing, "Latitude", &mut p.latitude);
+            field(ui, &mut self.typing, "Longitude", &mut p.longitude);
+            if ui.button("Keep line with straight joins").clicked() {
+                self.choice = Some(RouteChoice::Keep);
+            }
+        }
+        ui.strong("Recalculate route");
+        if let Some(a) = activity {
+            ui.label(format!("Current profile · {}", a.label()));
+        }
+        ui.small(
+            "Select a profile to apply the change. Load a graph in Plan route for network routing.",
+        );
+        ui.horizontal_wrapped(|ui| {
+            for a in Activity::ALL {
+                if ui.button(a.label()).clicked() {
+                    self.choice = Some(RouteChoice::Calculate(a));
+                }
+            }
+        });
+    }
+
+    fn movement(&self) -> Result<Option<(usize, Coord)>, String> {
+        let Some((index, point)) = &self.via else {
+            return Ok(None);
+        };
+        let at = Coord::new(number(&point.latitude)?, number(&point.longitude)?)
+            .ok_or("Invalid latitude or longitude.")?;
+        Ok(Some((*index, at)))
+    }
+
     fn fields(&mut self, ui: &mut Ui, item: &Item, t: &Theme, dem: Option<&dem::Dem>) {
         let one = self.selection.len() == 1;
         if one {
@@ -385,22 +461,7 @@ impl Inspector {
             self.typing |= r.has_focus();
             ui.separator();
             if let Geometry::Route { points, .. } = &item.geometry {
-                ui.strong("Via points");
-                ui.small("Straight leg · cumulative");
-                let mut previous: Option<Coord> = None;
-                let mut total = 0.;
-                for (i, p) in points.iter().filter(|p| !p.shaping).enumerate() {
-                    let leg = previous.map_or(0., |a| a.distance(p.at));
-                    total += leg;
-                    ui.label(format!(
-                        "{} · {:.2} km · {:.2} km",
-                        i + 1,
-                        leg / 1000.,
-                        total / 1000.
-                    ));
-                    previous = Some(p.at);
-                }
-                ui.small("Route recalculation and leg estimates are not available here yet.");
+                self.route_fields(ui, item, points);
             }
             self.track(ui, item, t);
             for line in &self.metadata {
@@ -411,6 +472,63 @@ impl Inspector {
 }
 
 impl Desktop {
+    fn start_recalculation(&mut self, item: Item, choice: RouteChoice) -> Result<(), String> {
+        let movement = self.inspector.movement()?;
+        let graph = self.routing.graph.clone();
+        let dem = self.dem();
+        let profile = match choice {
+            RouteChoice::Keep => None,
+            RouteChoice::Calculate(a) if self.routing.profile.activity == a => {
+                Some(self.routing.profile.clone())
+            }
+            RouteChoice::Calculate(a) => Some(a.profile()),
+        };
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("recalculate".into())
+            .spawn(move || {
+                let elevation: &dyn route::ElevationSource = match dem.as_deref() {
+                    Some(d) => d,
+                    None => &route::NoElevation,
+                };
+                let _ = tx.send(engine::recalculate_route(
+                    item,
+                    movement,
+                    profile.as_ref(),
+                    &graph,
+                    elevation,
+                ));
+            })
+            .map_err(|e| e.to_string())?;
+        self.inspector.calculating = Some(rx);
+        self.inspector.error = None;
+        Ok(())
+    }
+
+    fn poll_recalculation(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.inspector.calculating else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result.and_then(|cmd| self.engine.execute(cmd)),
+            Err(mpsc::TryRecvError::Disconnected) => {
+                Err(engine::Error::Task("Route worker stopped".into()))
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(75));
+                return;
+            }
+        };
+        self.inspector.calculating = None;
+        match result {
+            Ok(outcome) => {
+                self.notify(outcome.message);
+                self.refresh();
+            }
+            Err(e) => self.inspector.error = Some(e.to_string()),
+        }
+    }
+
     pub(super) fn inspector_panel(&mut self, ui: &mut Ui, t: &Theme, area: Rect) {
         let empty = self.engine.view.selection.is_empty();
         pane(
@@ -425,6 +543,7 @@ impl Desktop {
         if self.inspector.selection != self.engine.view.selection {
             self.inspector = Inspector::load(self);
         }
+        self.poll_recalculation(ui.ctx());
         if empty || !self.layout.inspector {
             return;
         }
@@ -459,6 +578,11 @@ impl Desktop {
                     return;
                 }
                 ui.spacing_mut().item_spacing = vec2(t.gap / 2., t.gap / 2.);
+                if self.inspector.calculating.is_some() {
+                    ui.label("Calculating route…");
+                    cancel = ui.button("Cancel").clicked();
+                    return;
+                }
                 self.inspector.fields(ui, &row.item, t, dem.as_deref());
                 if let Some(message) = &self.inspector.error {
                     ui.label(message);
@@ -474,6 +598,12 @@ impl Desktop {
                     cancel = ui.button("Cancel").clicked();
                 });
             });
+        if let Some(choice) = self.inspector.choice.take() {
+            if let Err(message) = self.start_recalculation(row.item.clone(), choice) {
+                self.inspector.error = Some(message);
+            }
+            ui.ctx().request_repaint();
+        }
         if cancel {
             self.inspector = Inspector::load(self);
         }
@@ -487,6 +617,69 @@ impl Desktop {
                 Ok(_) => self.refresh(),
                 Err(message) => self.inspector.error = Some(message),
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn motor_route_worker_commits_one_undoable_change() {
+        let a = Coord::new(0., 0.).unwrap();
+        let b = Coord::new(0., 0.002).unwrap();
+        let camera = crate::Camera::new(a, 13.).unwrap();
+        let mut app = Desktop::new(
+            camera,
+            tiles::Source::local("unavailable".into()),
+            None,
+            None,
+        )
+        .unwrap();
+        let mut original = Item::new(
+            "Visit",
+            Geometry::Route {
+                points: [a, b]
+                    .into_iter()
+                    .map(|at| library::RoutePoint { at, shaping: false })
+                    .collect(),
+                path: vec![a, Coord::new(0.001, 0.001).unwrap(), b],
+            },
+            1,
+        );
+        original.activity = Some("Motorcycling".into());
+        app.engine.library().put_item(&original).unwrap();
+        let ctx = egui::Context::default();
+        for choice in [RouteChoice::Keep, RouteChoice::Calculate(Activity::Direct)] {
+            let new = Coord::new(0., 0.003).unwrap();
+            app.inspector.via = Some((1, Point::new(new, None)));
+            app.start_recalculation(original.clone(), choice).unwrap();
+            let start = Instant::now();
+            while app.inspector.calculating.is_some() {
+                app.poll_recalculation(&ctx);
+                assert!(start.elapsed() < Duration::from_secs(5));
+                std::thread::yield_now();
+            }
+            let updated = app.engine.library().get_item(original.id).unwrap();
+            let Geometry::Route { path, .. } = updated.geometry else {
+                panic!()
+            };
+            assert_eq!(path.last(), Some(&new));
+            assert_eq!(
+                path.len(),
+                if matches!(choice, RouteChoice::Keep) {
+                    4
+                } else {
+                    2
+                }
+            );
+            app.engine.undo().unwrap();
+            assert_eq!(
+                app.engine.library().get_item(original.id).unwrap(),
+                original
+            );
         }
     }
 }

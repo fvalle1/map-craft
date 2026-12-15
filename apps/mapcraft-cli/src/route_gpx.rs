@@ -6,9 +6,33 @@ use std::io::{self, Write};
 pub fn write(out: &mut impl Write, plan: &Plan) -> io::Result<()> {
     let stats = plan.stats();
     let mut route = Route::default();
+    let activity = plan.profile().activity;
+    route.line.kind = Some(activity.label().into());
+    let elevation = if stats.flat_fallback_m >= stats.distance_m {
+        "Elevation unavailable. Flat speed.".to_owned()
+    } else {
+        format!(
+            "Ascent {:.0} m, descent {:.0} m.{}",
+            stats.ascent_m,
+            stats.descent_m,
+            if stats.flat_fallback_m > 0. {
+                " Partial elevation."
+            } else {
+                ""
+            }
+        )
+    };
+    let credit = if activity == route::Activity::Direct {
+        ""
+    } else {
+        " © OpenStreetMap contributors (ODbL)."
+    };
     route.line.desc = Some(format!(
-        "Hiking, {:.1} m, estimated {:.0} s at flat speed (pace 1.0). Elevation unavailable. © OpenStreetMap contributors (ODbL).",
-        stats.distance_m, stats.seconds
+        "{} · {:.1} m · estimated {:.0} s ({}) · {elevation}{credit}",
+        activity.label(),
+        stats.distance_m,
+        stats.seconds,
+        activity.model()
     ));
     let mut previous = None;
     for (i, stop) in plan.points().iter().enumerate() {
