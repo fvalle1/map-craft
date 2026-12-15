@@ -338,6 +338,7 @@ fn shortcut(id: &str) -> (bool, &'static str) {
         "tool.zoom" => (true, "Z"),
         "tool.waypoint" => (true, "W"),
         "route.plan" => (true, "⇧⌘R"),
+        "route.recalculate" => (true, ""),
         "device.send" => (true, "⇧⌘E"),
         "device.receive" => (true, ""),
         "tool.route" => (true, "R"),
@@ -384,7 +385,9 @@ impl Desktop {
                 return None;
             }
             let coordinates = i.key_pressed(Key::L)
-                && (self.find.is_some() || self.browser.view == View::Trash || self.engine.view.selection.is_empty());
+                && (self.find.is_some()
+                    || self.browser.view == View::Trash
+                    || self.engine.view.selection.is_empty());
             if !m.alt && (i.key_pressed(Key::F) || coordinates) {
                 Some((false, false))
             } else if !m.alt && i.key_pressed(Key::K) {
@@ -528,6 +531,19 @@ impl Desktop {
             "tool.zoom" => self.activate(Tool::Zoom),
             "tool.waypoint" => self.activate(Tool::Waypoint),
             "route.plan" => self.open_planner(),
+            "route.recalculate" => {
+                if let [id] = self.engine.view.selection.as_slice()
+                    && self
+                        .browser
+                        .row(*id)
+                        .is_some_and(|r| matches!(r.item.geometry, library::Geometry::Route { .. }))
+                {
+                    self.layout.inspector = true;
+                    self.notify("Choose a routing profile in the inspector.".into());
+                } else {
+                    self.notify("Select one route to recalculate.".into());
+                }
+            }
             "device.send" => self.open_device(true, self.engine.view.selection.clone()),
             "device.receive" => self.open_device(false, vec![]),
             "tool.route" => self.activate(Tool::Route),

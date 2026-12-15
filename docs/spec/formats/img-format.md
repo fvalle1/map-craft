@@ -79,11 +79,25 @@ A subdivision's classic data starts with one u16 offset for each section after t
 
 At Web Mercator zoom z, we draw with resolution `bits = z + 9`, capped at 24. At `z + 8` bits one map unit is one pixel wide; one level finer brings in the points of interest. Each tile draws its finest non-inherited level not finer than that. The overview tile draws only when no detail tile in view has such a level; otherwise detail tiles at too coarse a scale are left out. Confirmed on the Alps map: zoom 7 and below use the overview tile, zoom 8 and above the detail tiles.
 
-## 8. Not read yet
+## 8. Routing from the map's own lines — measured 2026-12-15
 
-TYP styles, NET routing, NOD, DEM, MDR/MDX search index, TDB product index, NT (GMP) maps, locked maps.
+The user's routable maps (Freizeitkarte Alps West, OpenStreetMap Italy Topo) carry NET and NOD subfiles in every tile; the Canada map's are near-empty (271 and 1 042 bytes in a sampled tile), so it is not routable. The user does not want to download routing data (decision, 2026-12-15), so MapCraft builds its routing graph from the installed map.
+
+**Measured on the user's maps (read in place, counts only).** All line objects at full detail in a 7 × 7 km area (Liechtenstein on the Alps map, near Cuneo on the Italy map) were decoded with `crates/gmap`, and each line end was checked against every vertex of every other line:
+- Paths, tracks and roads meet at exactly equal coordinates (map units). For most path and road types, 98–100 % of line ends coincide with a vertex of another line; the rest are real dead ends or lines cut by the test area's edge. Lower values belong to non-routes (fences, ditches, contours) and to service alleys, many of which are dead ends.
+- So junctions can be found by equal coordinates; no geometric snapping is needed.
+- Freizeitkarte puts the SAC grade in the trail label ("Alpine Trail (T3)"); the Italy map does not.
+- The same road can appear twice, as a base line and an overlay line of another type with the same name and vertices (e.g. `0x08` and `0x11f19` on the Alps map). Duplicates must be merged, not doubled.
+- Lines whose label goes through NET (RGN label bit 0x800000, already decoded in `rgn.rs`) are the map builder's routable roads. This is the authoritative "routable" flag; line types alone vary between map styles.
+
+**What NET and NOD would add, and what is documented.** The OpenStreetMap wiki's NOD page (CC BY-SA 2.0) documents the NOD header and NOD1 nodes and a per-segment "Table A" with one-way, road class, speed and an access byte including *no foot* and *no bicycle*. It does not document NOD2, NOD3, NET1, arc lengths or the link from NOD nodes to RGN points. Herbert Oppmann's "Garmin IMG Subfiles Format" and the Pinns notes go further; mkgmap's source has mixed GPL-2-only/GPL-3 files and MUST NOT be read or ported (CLAUDE.md rule 5). A NET/NOD reader is a later research step (task 035 part B), not needed for a first working graph.
+
+## 9. Not read yet
+
+TYP styles, NET road records, NOD (see §8), DEM, MDR/MDX search index, TDB product index, NT (GMP) maps, locked maps.
 
 ## Sources
 
 - QMapShack, `src/qmapshack/map/garmin/CGarminImg.cpp/.h`, `CGarminPolygon.cpp/.h`, `CGarminPoint.cpp/.h`, `IGarminStrTbl.cpp/.h`, `CGarminStrTbl6.cpp`, `CGarminStrTbl8.cpp`, `CGarminStrTblUtf8.cpp`, `Garmin.h` (https://github.com/Maproom/qmapshack, branch `dev`, commit 6e8a484287f6356d2e7023eee99c3ed387d19016). GPL-3.0-or-later, © 2006–2014 Oliver Eichler. Ported: sections 2, 4, 5 and 6.
+- OpenStreetMap wiki, "OSM Map On Garmin/NOD Subfile Format" and "NET Subfile Format" (CC BY-SA 2.0): NOD header, NOD1 and Table A fields (§8). Read for the format only; nothing copied.
 - The user's own maps, read in place: header fields, level tables, label coding and type use (sections 1, 4–7). No bytes were copied.

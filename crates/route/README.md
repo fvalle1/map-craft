@@ -1,4 +1,4 @@
-# Hiking routes
+# Walking, cycling and Direct routes
 
 Build one regional graph from an OSM snapshot and reuse it offline.
 
@@ -7,6 +7,12 @@ cargo run --release -p mapcraft-cli -- route build-graph region.osm.pbf -o regio
 cargo run --release -p mapcraft-cli -- route plan --graph region.graph \
     --profile hiking --via 45.01,7.02 --via 45.02,7.03 --json
 ```
+
+Use `--profile cycling --unpaved-tolerance 0.5` for touring or
+`--profile mtb --max-mtb 2` for mountain biking. Tolerance ranges from 0
+(strong avoidance) to 1 (no extra cost for unpaved distance). MTB scale
+ranges from 0 to 6. Both profiles support `--traffic 0.0` through `1.0`.
+Use `--profile direct` without `--graph` for geodesic legs anywhere.
 
 The example positions are illustrative. Supply positions inside the extract.
 Omit `--json` for GPX 1.1. JSON geometry contains pairs in latitude, longitude order.
@@ -18,13 +24,16 @@ omits incomplete totals. GPX emits nothing on failure.
 `osm::read_pbf` reads a seekable OSM snapshot twice. It collects way references
 before decoding coordinates, so input order is immaterial. The reader handles
 raw and zlib blocks with plain or dense nodes. It limits block sizes, checks
-delta arithmetic and rejects unsupported required features. It ignores relations.
+delta arithmetic and rejects unsupported required features. It keeps way
+members of bicycle routes on the icn, ncn, rcn and lcn networks.
 It needs node records even when ways also carry locations. This is a snapshot
 reader, with no history, change files or relation-based restrictions.
 
 `Graph::build` uses shared OSM ids as junctions. A geometric crossing alone
 does not connect two trails. Missing references interrupt a way. Each edge
-retains its ordered shape points. Walking edges are bidirectional.
+retains its ordered shape points. Walking edges are bidirectional. Cycling honours
+bicycle-specific access and direction, including contraflow exceptions.
+Rebuild walking-only graphs from the original PBF before using this version.
 The file contains a version marker, an Adler-32 checksum and little-endian
 edge records with endpoint ids, compact flags, grade, optional structure span
 and counted WGS84 positions. Load reconstructs adjacency and a balanced tree
@@ -39,18 +48,28 @@ radius. Virtual endpoints let the search use either part of a split edge,
 including a direct subsegment between two clicks on one edge.
 
 A* uses the WGS84 distance to the goal. The triangle inequality makes this
-a lower bound on walked distance. For time, divide by the maximum Tobler
-speed of 6 km/h multiplied by pace. The traffic multiplier is always at least
-one. Minimising ascent uses cumulative positive rise as the first ordering
+a lower bound on distance. For time, divide by the activity's maximum
+speed. Walking uses 6 km/h multiplied by pace. The traffic weight can only
+increase the cost. Minimising ascent uses cumulative positive rise as the first ordering
 key with a zero remaining-rise bound, then the selected weighted objective.
 
-The estimator samples `ElevationSource` at shape points and snaps. For signed
-grade g, speed in km/h is `6 * pace * exp(-3.5 * abs(g + 0.05))`. Missing
+The estimator samples `ElevationSource` at shape points and snaps. For walkers on
+signed grade g, speed in km/h is `6 * pace * exp(-3.5 * abs(g + 0.05))`. Missing
 heights use the same formula at zero grade. `Stats::flat_fallback_m` records
 the affected length. A bridge or tunnel interpolates height between the
 ends of the original contiguous way by distance, even across junctions.
-The CLI has no DEM source. It labels flat estimates and uses null for
-unavailable ascent and descent.
+The CLI accepts `--dem <HGT directory>`, labels flat estimates and uses null
+for unavailable ascent and descent.
+
+Cycling starts at 18 km/h for touring and 14 km/h for MTB. Uphill speed
+is divided by `1 + 20 * grade`. Downhill speed is multiplied by
+`1 - 10 * grade`. After applying pace, speeds are capped at 45 and 35 km/h
+respectively. Touring adds a cost per unpaved metre, independent of other
+weights. Both profiles prefer cycle infrastructure and signed routes.
+
+Direct uses walking time and samples terrain along each geodesic at 50 m
+intervals or less, up to 16,384 intervals per leg. It ignores graph and
+avoidance settings and stores just the endpoints.
 
 The provisional Hiking profile optimises time at pace 1 with a 200 m radius
 and a T1 ceiling. It enables the hard avoidances and applies no traffic
@@ -73,7 +92,14 @@ if any leg failed.
 Enabled local polygons block boundary contact, interior points and crossings.
 After failure the router retries without polygons solely to distinguish
 a blocked leg from missing connectivity. Only a caller can select a straight
-leg. It remains labelled and still respects avoid areas.
+leg in a network profile. It remains labelled and respects avoid areas.
+
+The engine command `route.plan` accepts e.g.
+`{"profile":"cycling","graph":"region.graph","via":[[45.01,7.02],[45.02,7.03]]}`.
+For `route.recalculate`, supply `item` (route UUID) and optionally a zero-based
+`point` index and `location` pair. Omit `profile` to use a supported stored
+activity. For motor activities, explicitly choose `keep` with a moved via,
+`direct` or a supported routing profile. Each edit is one undoable command.
 
 ## Verification
 

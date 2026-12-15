@@ -88,29 +88,27 @@ impl Desktop {
         id: &str,
         args: serde_json::Value,
     ) -> Result<(), String> {
-        let outcome = self
-            .engine
-            .run(id, args.clone())
-            .map_err(|e| e.to_string())?;
+        let original = if id == "item.split" {
+            args.get("item")
+                .cloned()
+                .and_then(|id| serde_json::from_value::<ItemId>(id).ok())
+        } else {
+            None
+        };
+        let outcome = self.engine.run(id, args).map_err(|e| e.to_string())?;
         self.refresh();
-        let created = outcome
-            .created
-            .into_iter()
-            .next()
-            .and_then(|new| serde_json::from_value::<ItemId>(serde_json::Value::String(new)).ok())
-            .filter(|id| self.browser.row(*id).is_some());
+        let created =
+            outcome.created.into_iter().next().and_then(|new| {
+                serde_json::from_value::<ItemId>(serde_json::Value::String(new)).ok()
+            });
         if let Some(created) = created {
-            if id == "item.split" {
-                let original = args
-                    .get("item")
-                    .cloned()
-                    .and_then(|id| serde_json::from_value::<ItemId>(id).ok());
-                self.engine.view.selection = original
-                    .into_iter()
-                    .filter(|id| self.browser.row(*id).is_some())
-                    .chain(std::iter::once(created))
-                    .collect();
-            } else {
+            if let Some(original) = original {
+                if self.browser.row(original).is_none() || self.browser.row(created).is_none() {
+                    self.open_view(View::All)
+                        .map_err(|error| error.to_string())?;
+                }
+                self.engine.view.selection = vec![original, created];
+            } else if self.browser.row(created).is_some() {
                 self.select(created, false, false);
             }
             self.browser.reveal = Some(created);

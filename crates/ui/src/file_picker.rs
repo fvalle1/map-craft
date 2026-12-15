@@ -15,8 +15,10 @@ pub(super) enum Choice<'a> {
     Save(&'a str, &'a [&'a str], &'a str),
 }
 
+type FileChoice = Pin<Box<dyn Future<Output = Option<FileHandle>>>>;
+
 #[derive(Default)]
-pub(super) struct Picker(Option<Pin<Box<dyn Future<Output = Option<FileHandle>>>>>);
+pub(super) struct Picker(Option<FileChoice>);
 
 struct Repaint(egui::Context);
 

@@ -71,6 +71,46 @@ fn build_then_plan_offline() {
         .output()
         .unwrap();
     assert!(build.status.success(), "{build:?}");
+    for (profile, model) in [
+        ("cycling", "Touring speed"),
+        ("mtb", "MTB speed"),
+        ("direct", "Tobler"),
+    ] {
+        let run = |end: &str| {
+            let mut cmd = cli();
+            cmd.args([
+                "route",
+                "plan",
+                "--profile",
+                profile,
+                "--via",
+                "0,0.002",
+                "--via",
+                end,
+                "--json",
+            ]);
+            if profile != "direct" {
+                cmd.arg("--graph").arg(&graph);
+            }
+            cmd.output().unwrap()
+        };
+        let res = run("0,0");
+        assert!(res.status.success(), "{res:?}");
+        let doc: serde_json::Value = serde_json::from_slice(&res.stdout).unwrap();
+        assert_eq!(doc["profile"], profile);
+        assert_eq!(doc["model"], model);
+        let geometry = doc["legs"][0]["geometry"].as_array().unwrap();
+        if profile == "direct" {
+            assert_eq!(geometry.len(), 2);
+            assert!(run("1,1").status.success());
+        } else {
+            assert_eq!(geometry.len(), 3);
+            assert!(doc["unpaved_m"].as_f64().unwrap() > 300.);
+            let failure = run("1,1");
+            assert!(!failure.status.success());
+            assert!(String::from_utf8_lossy(&failure.stderr).contains("No cycling route"));
+        }
+    }
     let plan = |end: &str, json: bool| {
         let mut cmd = cli();
         cmd.args(["route", "plan", "--graph"]).arg(&graph).args([

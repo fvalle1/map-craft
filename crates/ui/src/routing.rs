@@ -4,7 +4,7 @@ use crate::{Camera, Desktop, Theme, button, node, overlay::clip};
 use eframe::egui::{self, Align2, Pos2, Rect, Stroke, Ui, accesskit::Role, vec2};
 use geo::Coord;
 use library::{Geometry, RoutePoint};
-use route::{Graph, Leg, Mode, NoElevation, Plan, PointKind, Profile, Stats, Status};
+use route::{Activity, Graph, Leg, Mode, NoElevation, Plan, PointKind, Profile, Stats, Status};
 use std::{
     io,
     path::Path,
@@ -27,6 +27,7 @@ enum Handle {
 
 #[derive(Default)]
 struct Preview {
+    activity: Activity,
     points: Vec<RoutePoint>,
     controls: Vec<(route::RoutePoint, Mode)>,
     legs: Vec<Arc<Leg>>,
@@ -36,9 +37,11 @@ struct Preview {
 
 impl Preview {
     fn apply(plan: &mut Plan<'_>, edit: Edit) -> Self {
+        let direct = plan.profile().activity == Activity::Direct;
         let result = match edit {
             Edit::Replan(stops) => stops
                 .into_iter()
+                .filter(|(point, _)| !direct || point.kind == PointKind::Via)
                 .try_for_each(|(point, mode)| plan.push(point, mode)),
             Edit::Add(at, mode) => plan.push(route::RoutePoint::via(at), mode),
             Edit::Pop => {
@@ -70,24 +73,19 @@ impl Preview {
             })
             .collect();
         Self {
+            activity: plan.profile().activity,
             points,
             controls: plan
                 .points()
                 .iter()
                 .enumerate()
                 .map(|(i, p)| {
-                    let straight = i
+                    let mode = i
                         .checked_sub(1)
-                        .and_then(|j| plan.legs().get(j))
-                        .is_some_and(|l| l.status == Status::Straight);
-                    (
-                        *p,
-                        if straight {
-                            Mode::Straight
-                        } else {
-                            Mode::Routed
-                        },
-                    )
+                        .and_then(|j| plan.modes().get(j))
+                        .copied()
+                        .unwrap_or(Mode::Routed);
+                    (*p, mode)
                 })
                 .collect(),
             legs: plan.legs().to_vec(),
@@ -101,7 +99,7 @@ impl Preview {
             .iter()
             .enumerate()
             .find_map(|(i, leg)| match leg.status {
-                Status::Failed(reason) => Some((i, reason.to_string())),
+                Status::Failed(reason) => Some((i, self.activity.failure(reason).into())),
                 Status::Routed if leg.stats.distance_m == 0. => {
                     Some((i, "both points snap to the same place".into()))
                 }
@@ -167,7 +165,7 @@ impl Worker {
 
 #[derive(Default)]
 pub(super) struct Routing {
-    graph: Arc<Graph>,
+    pub graph: Arc<Graph>,
     pub profile: Profile,
     pub terrain: Option<Arc<dem::Dem>>,
     worker: Option<Worker>,
@@ -268,13 +266,14 @@ impl Routing {
     }
 
     fn message(&self) -> String {
+        let activity = self.profile.activity.label();
         if self.pending() {
-            return "Calculating hiking route…".into();
+            return format!("Calculating route · {activity}…");
         }
         if let Some(error) = self.preview.error {
             return error.into();
         }
-        let missing = self.graph.edge_count() == 0;
+        let missing = self.profile.activity != Activity::Direct && self.graph.edge_count() == 0;
         if let Some((i, reason)) = self.preview.failure() {
             let why = if missing {
                 "no graph loaded. File → Plan route or --graph"
@@ -287,7 +286,7 @@ impl Routing {
             return if missing {
                 "No graph loaded. Open File → Plan route or Alt-click for straight legs.".into()
             } else {
-                "Hiking · Click or press A at centre · Alt for straight".into()
+                format!("{activity} · Click or press A at centre · Alt for straight")
             };
         }
         let straight = self.straight_legs().count();
@@ -297,7 +296,7 @@ impl Routing {
             String::new()
         };
         format!(
-            "Hiking · {} points{summary} · Drag the line to shape",
+            "{activity} · {} points{summary} · Drag the line to shape",
             self.preview.points.len()
         )
     }
@@ -322,9 +321,10 @@ impl Routing {
             )
         };
         Some(format!(
-            "{:.2} km · est. {:.0} min · Tobler {:.1} · {terrain}",
+            "{:.2} km · est. {:.0} min · {} {:.1} · {terrain}",
             stats.distance_m / 1000.,
             (stats.seconds / 60.).ceil(),
+            self.profile.activity.model(),
             self.profile.pace
         ))
     }

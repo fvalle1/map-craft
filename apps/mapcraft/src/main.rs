@@ -189,6 +189,7 @@ fn run() -> Result<()> {
         return snapshot::save(app, &output, dark);
     }
     app.set_library_location(library, library_preference);
+    app.start_map_discovery();
     app.offer_migration();
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,

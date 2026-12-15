@@ -1,3 +1,4 @@
+mod routing;
 use engine::Error;
 use engine::*;
 use geo::Coord;

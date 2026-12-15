@@ -10,16 +10,28 @@ fn make_engine() -> Engine {
 }
 
 fn app(engine: Engine) -> Desktop {
-    Desktop::with_engine(engine, camera(), Source::local("unavailable".into()), None, None).unwrap()
+    Desktop::with_engine(
+        engine,
+        camera(),
+        Source::local("unavailable".into()),
+        None,
+        None,
+    )
+    .unwrap()
 }
 
 fn harness(app: Desktop) -> Harness<'static, Desktop> {
-    Harness::builder().with_size([1100., 800.]).build_state(|ctx, app: &mut Desktop| app.show(ctx), app)
+    Harness::builder()
+        .with_size([1100., 800.])
+        .build_state(|ctx, app: &mut Desktop| app.show(ctx), app)
 }
 
 fn tab_to(harness: &mut Harness<'_, Desktop>, label: &str) {
     for _ in 0..60 {
-        if harness.query_all_by_label(label).any(|node| node.is_focused()) {
+        if harness
+            .query_all_by_label(label)
+            .any(|node| node.is_focused())
+        {
             return;
         }
         harness.key_press(Key::Tab);
@@ -30,11 +42,24 @@ fn tab_to(harness: &mut Harness<'_, Desktop>, label: &str) {
 
 fn make_track(engine: &mut Engine, name: &str) -> ItemId {
     let points = [-120., -60., -10., 40., 105.].map(|x| camera().at(vec2(x, -25.)));
-    let item = Item::new(name, Geometry::Track {
-        segments: vec![Segment { points: points.into(), ..Default::default() }],
-    }, 1);
+    let item = Item::new(
+        name,
+        Geometry::Track {
+            segments: vec![Segment {
+                points: points.into(),
+                ..Default::default()
+            }],
+        },
+        1,
+    );
     let id = item.id;
-    engine.execute(Box::new(PutItems { items: vec![item], list: None, provenance: vec![] })).unwrap();
+    engine
+        .execute(Box::new(PutItems {
+            items: vec![item],
+            list: None,
+            provenance: vec![],
+        }))
+        .unwrap();
     id
 }
 
@@ -42,7 +67,10 @@ fn pointer(harness: &mut Harness<'_, Desktop>, pos: Pos2, pressed: Option<bool>)
     harness.input_mut().events.push(Event::PointerMoved(pos));
     if let Some(pressed) = pressed {
         harness.input_mut().events.push(Event::PointerButton {
-            pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE,
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
         });
     }
     harness.step();
@@ -50,7 +78,10 @@ fn pointer(harness: &mut Harness<'_, Desktop>, pos: Pos2, pressed: Option<bool>)
 
 fn track_points(app: &Desktop, id: ItemId) -> Vec<Coord> {
     match app.engine().library().get_item(id).unwrap().geometry {
-        Geometry::Track { segments } => segments.into_iter().flat_map(|segment| segment.points).collect(),
+        Geometry::Track { segments } => segments
+            .into_iter()
+            .flat_map(|segment| segment.points)
+            .collect(),
         _ => panic!("expected a track"),
     }
 }
@@ -61,7 +92,13 @@ fn length(points: &[Coord]) -> f64 {
 
 fn map_bounds(harness: &Harness<'_, Desktop>) -> Rect {
     use egui_kittest::kittest::By;
-    harness.get(By::new().role(egui::accesskit::Role::Image).label_contains("Map,")).rect()
+    harness
+        .get(
+            By::new()
+                .role(egui::accesskit::Role::Image)
+                .label_contains("Map,"),
+        )
+        .rect()
 }
 
 #[test]
@@ -106,9 +143,13 @@ fn split_can_be_completed_from_toolbar_and_arrows_without_a_pointer() {
 }
 
 fn collections(engine: &mut Engine) -> (FolderId, ListId) {
-    let folder = engine.run("library.new_folder", json!({"name":"Valley"})).unwrap();
+    let folder = engine
+        .run("library.new_folder", json!({"name":"Valley"}))
+        .unwrap();
     let folder = serde_json::from_value(json!(folder.created[0])).unwrap();
-    let list = engine.run("library.new_list", json!({"name":"Weekend"})).unwrap();
+    let list = engine
+        .run("library.new_list", json!({"name":"Weekend"}))
+        .unwrap();
     let list = serde_json::from_value(json!(list.created[0])).unwrap();
     (folder, list)
 }
@@ -127,7 +168,16 @@ fn keyboard_add_and_move_pickers_and_empty_folder_hint_use_accesskit_names() {
     tab_to(&mut harness, "Weekend");
     harness.key_press(Key::Enter);
     harness.step();
-    assert_eq!(harness.state().engine().library().summaries(View::List(list)).unwrap()[0].id, track);
+    assert_eq!(
+        harness
+            .state()
+            .engine()
+            .library()
+            .summaries(View::List(list))
+            .unwrap()[0]
+            .id,
+        track
+    );
 
     tab_to(&mut harness, "Valley");
     harness.key_press(Key::Enter);
@@ -143,7 +193,16 @@ fn keyboard_add_and_move_pickers_and_empty_folder_hint_use_accesskit_names() {
     assert!(harness.get_by_label("Search folders").is_focused());
     harness.key_press(Key::Enter);
     harness.step();
-    assert_eq!(harness.state().engine().library().list(list).unwrap().folder, Some(folder));
+    assert_eq!(
+        harness
+            .state()
+            .engine()
+            .library()
+            .list(list)
+            .unwrap()
+            .folder,
+        Some(folder)
+    );
 }
 
 #[test]
@@ -153,7 +212,11 @@ fn dragging_items_to_a_folder_focuses_the_name_and_creates_one_undoable_list() {
     let track = make_track(&mut engine, "River walk");
     let (folder, _) = collections(&mut engine);
     let mut harness = harness(app(engine));
-    let item = harness.get(By::new().role(egui::accesskit::Role::ListBoxOption).label_contains("River walk"));
+    let item = harness.get(
+        By::new()
+            .role(egui::accesskit::Role::ListBoxOption)
+            .label_contains("River walk"),
+    );
     let from = item.rect().center();
     let to = harness.get_by_label("Valley").rect().center();
     pointer(&mut harness, from, Some(true));
@@ -162,17 +225,68 @@ fn dragging_items_to_a_folder_focuses_the_name_and_creates_one_undoable_list() {
     pointer(&mut harness, to, Some(false));
     harness.step();
     assert!(harness.get_by_label("Name").is_focused());
+    harness
+        .input_mut()
+        .events
+        .push(Event::Text("New walks".into()));
+    harness.step();
     harness.key_press(Key::Enter);
     harness.step();
 
     let lib = harness.state().engine().library();
     let lists = lib.lists().unwrap();
-    let only = lists.iter().find(|list| list.folder == Some(folder)).unwrap();
+    let only = lists
+        .iter()
+        .find(|list| list.folder == Some(folder))
+        .unwrap();
     assert_eq!(lib.summaries(View::List(only.id)).unwrap()[0].id, track);
+    assert_eq!(only.name, "New walks");
     let created = only.id;
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     harness.step();
     let lib = harness.state().engine().library();
     assert!(lib.list(created).is_err());
     assert!(lib.get_item(track).is_ok());
+}
+
+#[test]
+fn typed_library_backup_and_restore_share_the_path_actions() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("walks.mapcraft");
+    let mut engine = make_engine();
+    let track = make_track(&mut engine, "River walk");
+    let mut harness = harness(app(engine));
+
+    let submit = |harness: &mut Harness<'_, Desktop>, command: &str| {
+        harness.get_by_label("File").click();
+        harness.step();
+        harness.get_by_label(&format!("{command}…")).click();
+        harness.step();
+        assert!(harness.get_by_label("Library path").is_focused());
+        harness
+            .input_mut()
+            .events
+            .push(Event::Text(path.to_str().unwrap().into()));
+        harness.step();
+        harness.key_press(Key::Enter);
+        harness.step();
+    };
+    submit(&mut harness, "Back Up Library");
+    assert!(path.is_file());
+    let before = std::fs::read(&path).unwrap();
+    submit(&mut harness, "Restore Library");
+    assert!(harness.state().engine().library().get_item(track).is_ok());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(
+        dir.path()
+            .read_dir()
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry
+                .path()
+                .extension()
+                .is_some_and(|ext| ext == "mapcraft"))
+            .count(),
+        2
+    );
 }

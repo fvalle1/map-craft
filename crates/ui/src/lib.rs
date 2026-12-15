@@ -8,6 +8,10 @@ mod file_picker;
 mod files;
 mod icons;
 mod inspector;
+mod installed;
+#[cfg(test)]
+#[path = "../../gmap/tests/it/fixture.rs"]
+pub mod map_fixture;
 mod migration;
 mod notifications;
 mod overlay;
@@ -314,7 +318,7 @@ impl Desktop {
                     ),
                 );
             });
-        self.dialogs(ctx);
+        self.dialogs(ctx, map_area);
         self.collection_dialogs(ctx);
         self.paint_drag(ctx, &t);
         self.file_dialog(ctx);
@@ -408,13 +412,15 @@ impl Desktop {
             x += w + 4.;
             r
         };
-        self.file_menu(ui, rect(48.), t);
-        self.edit_menu(ui, rect(48.), t);
-        self.find_menu(ui, rect(48.), t);
+        let menu_width = if compact { 44. } else { 48. };
+        let tool_size = t.control - 2.;
+        self.file_menu(ui, rect(menu_width), t);
+        self.edit_menu(ui, rect(menu_width), t);
+        self.find_menu(ui, rect(menu_width), t);
         let tool_buttons = tools.map(|(key, tool, name, width)| {
             let letter = key.name();
             let label = if compact { "" } else { name };
-            let w = if compact { small } else { width };
+            let w = if compact { tool_size } else { width };
             let response = icon_button(
                 ui,
                 t,
@@ -437,7 +443,7 @@ impl Desktop {
         let layers = icon_button(
             ui,
             t,
-            rect(if compact { small } else { layers_width }),
+            rect(if compact { tool_size } else { layers_width }),
             Some(icons::LAYERS),
             if compact { "" } else { "Layers" },
             "Data layers",

@@ -977,7 +977,16 @@ mod tests {
             path: vec![a, b],
             points: vec![],
         };
-        assert!(Trace::build(&line, None).is_err());
+        let distance_only = Trace::build(&line, None)?;
+        assert_eq!(
+            distance_only
+                .points
+                .iter()
+                .map(|point| point.at)
+                .collect::<Vec<_>>(),
+            vec![a, b]
+        );
+        assert!(distance_only.heights.is_none() && !distance_only.terrain);
         let trace = Trace::build(&line, Some(&dem))?;
         assert!(trace.points.len() > 2 && trace.terrain);
         assert!(

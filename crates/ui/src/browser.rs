@@ -3,7 +3,7 @@ use engine::Engine;
 use geo::Coord;
 use library::{Folder, FolderId, Geometry, Item, ItemId, Kind, List, ListId, View};
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub(super) struct Record {
     pub item: Item,
@@ -77,6 +77,7 @@ pub(super) struct Browser {
     pub folder: Option<FolderId>,
     pub folders: Vec<Folder>,
     pub lists: Vec<List>,
+    pub list_counts: HashMap<ListId, i64>,
     pub collapsed: HashSet<FolderId>,
     pub rows: Vec<Record>,
     pub sort: Sort,
@@ -96,6 +97,7 @@ impl Browser {
             folder: None,
             folders: vec![],
             lists: vec![],
+            list_counts: HashMap::new(),
             collapsed: HashSet::new(),
             rows: vec![],
             sort: Sort::Position,
@@ -125,6 +127,7 @@ impl Browser {
             .into_iter()
             .map(|s| db.get_item(s.id).map(Record::new))
             .collect::<Result<Vec<_>, _>>()?;
+        self.list_counts = db.list_member_counts()?.into_iter().collect();
         self.view = view;
         self.folders = folders;
         self.lists = lists;

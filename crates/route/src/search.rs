@@ -1,5 +1,5 @@
 use crate::{
-    ElevationSource, Failure, Graph, Leg, Optimize, Profile, Stats, Status,
+    Activity, ElevationSource, Failure, Graph, Leg, Optimize, Profile, Stats, Status,
     graph::{Edge, Snap},
 };
 use geo::Coord;
@@ -8,7 +8,37 @@ use std::{
     collections::{BinaryHeap, HashMap},
 };
 
-const MAX_MPS: f64 = 6. / 3.6;
+impl Profile {
+    // Flat and maximum speeds in km/h. The maximum is also the A* bound.
+    fn speeds(&self) -> (f64, f64) {
+        match self.activity {
+            Activity::Cycling => (18., 45.),
+            Activity::Mtb => (14., 35.),
+            _ => (6., 6.),
+        }
+    }
+    fn seconds(&self, distance: f64, grade: f64) -> f64 {
+        let (flat, cap) = self.speeds();
+        if !self.activity.cycling() {
+            return distance / (flat / 3.6) * (3.5 * (grade + 0.05).abs()).exp() / self.pace;
+        }
+        // A 5% climb halves flat speed. Apply the downhill cap after pace.
+        let speed = if grade >= 0. {
+            flat / (1. + 20. * grade)
+        } else {
+            flat * (1. - 10. * grade)
+        };
+        distance * 3.6 / (speed * self.pace).min(cap)
+    }
+    fn max_mps(&self) -> f64 {
+        let cap = self.speeds().1 / 3.6;
+        if self.activity.cycling() {
+            cap
+        } else {
+            cap * self.pace
+        }
+    }
+}
 
 fn sample(dem: &dyn ElevationSource, p: Coord) -> Option<f64> {
     dem.elevation_m(p).filter(|h| h.is_finite())
@@ -18,7 +48,7 @@ fn measure(
     points: &[Coord],
     edge: Option<(&Edge, f64, bool)>,
     dem: &dyn ElevationSource,
-    pace: f64,
+    profile: &Profile,
 ) -> Stats {
     let mut stats = Stats::default();
     let Some((&first, rest)) = points.split_first() else {
@@ -66,7 +96,7 @@ fn measure(
         stats.distance_m += d;
         stats.ascent_m += rise.max(0.);
         stats.descent_m += (-rise).max(0.);
-        stats.seconds += d / MAX_MPS * (3.5 * (rise / d + 0.05).abs()).exp() / pace;
+        stats.seconds += profile.seconds(d, rise / d);
         prev = p;
         z = next;
     }
@@ -152,6 +182,9 @@ impl Edge {
 
 impl Graph {
     pub fn route(&self, start: Coord, end: Coord, p: &Profile, dem: &dyn ElevationSource) -> Leg {
+        if p.activity == Activity::Direct {
+            return Self::straight(start, end, p, dem);
+        }
         let find = |areas| {
             self.search(
                 self.nearest(start, p, areas)?,
@@ -175,11 +208,31 @@ impl Graph {
         if !p.valid() {
             return Leg::failed(Failure::NoPath);
         }
-        if p.areas.iter().any(|a| a.blocks(start, end)) {
+        if p.activity != Activity::Direct && p.areas.iter().any(|a| a.blocks(start, end)) {
             return Leg::failed(Failure::Blocked);
         }
         let geometry = vec![start, end];
-        let stats = measure(&geometry, None, dem, p.pace);
+        let stats = if p.activity == Activity::Direct {
+            // Sample terrain along the geodesic without adding any route points.
+            let d = start.distance(end);
+            let bearing = start.bearing(end);
+            let count = (d / 50.).ceil().clamp(1., 16384.) as usize;
+            let samples: Vec<_> = std::iter::once(start)
+                .chain(
+                    (1..count)
+                        .filter_map(|i| start.at_distance(bearing, d * i as f64 / count as f64)),
+                )
+                .chain(std::iter::once(end))
+                .collect();
+            let mut stats = measure(&samples, None, dem, p);
+            if stats.flat_fallback_m == stats.distance_m {
+                stats.flat_fallback_m = d;
+            }
+            stats.distance_m = d;
+            stats
+        } else {
+            measure(&geometry, None, dem, p)
+        };
         Leg {
             status: Status::Straight,
             geometry,
@@ -236,6 +289,9 @@ impl Graph {
                     return;
                 }
                 let reverse = from.pos > to.pos;
+                if p.activity.cycling() && from.pos != to.pos && !e.attrs.bike.direction(reverse) {
+                    return;
+                }
                 let (mut points, offset) = if reverse {
                     e.section(to, from)
                 } else {
@@ -254,13 +310,24 @@ impl Graph {
                 if reverse {
                     points.reverse()
                 }
-                let stats = measure(&points, Some((e, offset, reverse)), dem, p.pace);
+                let mut stats = measure(&points, Some((e, offset, reverse)), dem, p);
+                if e.attrs.bike.unpaved() {
+                    stats.unpaved_m = stats.distance_m;
+                }
                 let (base, heuristic) = match p.optimize {
                     Optimize::Distance => (stats.distance_m, to.point.distance(end.point)),
-                    Optimize::Time => (
-                        stats.seconds,
-                        to.point.distance(end.point) / (MAX_MPS * p.pace),
-                    ),
+                    Optimize::Time => (stats.seconds, to.point.distance(end.point) / p.max_mps()),
+                };
+                // Add a constant cost per unpaved metre, independent of edge speed
+                // and traffic, so lowering tolerance cannot select more dirt.
+                let penalty = if p.activity == Activity::Cycling {
+                    let units = match p.optimize {
+                        Optimize::Distance => 1.,
+                        Optimize::Time => 3.6 / (p.speeds().0 * p.pace),
+                    };
+                    5. * (1. - p.unpaved_tolerance) * stats.unpaved_m * units
+                } else {
+                    0.
                 };
                 let g = Cost {
                     climb: cost.climb
@@ -269,7 +336,7 @@ impl Graph {
                         } else {
                             0.
                         },
-                    weighted: cost.weighted + base * e.attrs.weight(p),
+                    weighted: cost.weighted + base * e.attrs.weight(p) + penalty,
                 };
                 if !g.weighted.is_finite() || best.get(&next).is_some_and(|b| b.cost <= g) {
                     return;

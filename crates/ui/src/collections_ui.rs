@@ -123,18 +123,21 @@ impl CollectionsUi {
     }
 }
 
-pub(super) fn tree_context(response: &Response, body: impl FnOnce(&mut Ui)) {
-    if response.has_focus()
+pub(super) fn tree_context(response: &Response, body: impl FnOnce(&mut Ui, bool)) {
+    let toward_menu = response.has_focus()
         && response
             .ctx
-            .input(|i| i.modifiers.shift && i.key_pressed(Key::F10))
-    {
-        egui::Popup::menu(response)
-            .open_memory(egui::containers::SetOpenCommand::Bool(true))
-            .show(body);
+            .input(|i| i.modifiers.shift && i.key_pressed(Key::F10));
+    let state = if toward_menu || response.secondary_clicked() {
+        Some(egui::SetOpenCommand::Bool(true))
+    } else if response.clicked() {
+        Some(egui::SetOpenCommand::Bool(false))
     } else {
-        response.context_menu(body);
-    }
+        None
+    };
+    egui::Popup::menu(response)
+        .open_memory(state)
+        .show(|ui| body(ui, toward_menu));
 }
 
 #[derive(Clone)]
@@ -330,13 +333,11 @@ struct DropAnimation {
 }
 
 fn reduce_motion(ctx: &egui::Context) -> bool {
-    if ctx.style().animation_time == 0. {
-        return true;
-    }
+    let disabled = ctx.style().animation_time == 0.;
     #[cfg(target_os = "macos")]
-    return objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
-    #[cfg(not(target_os = "macos"))]
-    false
+    let disabled = disabled
+        || objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+    disabled
 }
 
 impl Desktop {
@@ -413,7 +414,7 @@ impl Desktop {
     }
 
     pub(super) fn selected_collection(&self) -> Option<Collection> {
-        self.browser.folder.map(Collection::Folder).or_else(|| {
+        self.browser.folder.map(Collection::Folder).or({
             if let View::List(id) = self.browser.view {
                 Some(Collection::List(id))
             } else {
@@ -467,8 +468,17 @@ impl Desktop {
         }
     }
 
-    pub(super) fn collection_actions(&mut self, ui: &mut Ui, collection: Collection) {
-        if ui.button("Move to Folder…").clicked() {
+    pub(super) fn collection_actions(
+        &mut self,
+        ui: &mut Ui,
+        collection: Collection,
+        focus_move: bool,
+    ) {
+        let move_button = ui.button("Move to Folder…");
+        if focus_move {
+            move_button.request_focus();
+        }
+        if move_button.clicked() {
             self.open_move_picker(collection);
             ui.close();
         }
@@ -515,7 +525,7 @@ impl Desktop {
                     }
                 }
                 if let Some(collection) = self.selected_collection() {
-                    self.collection_actions(ui, collection);
+                    self.collection_actions(ui, collection, false);
                 }
             });
         });
@@ -688,7 +698,11 @@ impl Desktop {
         );
         if row.dnd_release_payload::<DragCard>().is_none() {
             if let Some(pointer) = ui.input(|i| i.pointer.interact_pos()) {
-                card.paint(ui.ctx(), t, pointer, Some(&label), 1.);
+                if reduce_motion(ui.ctx()) {
+                    row.clone().on_hover_text(label);
+                } else {
+                    card.paint(ui.ctx(), t, pointer, Some(&label), 1.);
+                }
                 ui.ctx()
                     .data_mut(|d| d.insert_temp(Id::new("drag target label"), true));
             }

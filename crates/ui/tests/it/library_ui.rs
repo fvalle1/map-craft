@@ -842,7 +842,7 @@ fn find_selects_an_offscreen_item_by_its_notes_and_jumps_to_coordinates()
     frame(&mut app, &ctx, 1100., Some(Key::Enter));
     assert_eq!(app.engine().view.selection, [item.id]);
     assert!(app.camera.center().distance(at) < 1.);
-    cmd(&mut app, &ctx, Key::L);
+    cmd(&mut app, &ctx, Key::F);
     input(
         &mut app,
         &ctx,

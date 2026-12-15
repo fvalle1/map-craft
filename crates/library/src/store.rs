@@ -808,6 +808,18 @@ impl Library {
         })
     }
 
+    /// Counts live items in each nonempty plain list in one read.
+    pub fn list_member_counts(&self) -> Result<Vec<(ListId, i64)>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT li.list_id, COUNT(*) FROM list_item li JOIN item i ON i.id = li.item_id
+             WHERE i.trashed_at IS NULL GROUP BY li.list_id",
+        )?;
+        let rows = stmt
+            .query_map([], |r| Ok((ListId(uuid_of(r, 0)?), r.get(1)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     /// Exact list membership for undo, including members currently in the Trash.
     pub fn list_members(&self, id: ListId) -> Result<Vec<(ItemId, Membership)>, Error> {
         let mut stmt = self.conn.prepare(

@@ -366,7 +366,7 @@ fn split_route(lib: &Library, source: Item, index: usize, now: i64) -> Result<Ch
         None
     };
     let boundary = (original_control, RoutePoint { at, shaping: false });
-    leading.push(boundary.clone());
+    leading.push(boundary);
     trailing.insert(0, boundary);
     // Older route records may omit controls for one or both path endpoints.
     if leading.iter().filter(|(_, p)| !p.shaping).count() < 2

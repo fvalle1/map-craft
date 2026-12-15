@@ -156,16 +156,11 @@ impl Desktop {
                     self.collection_row(ui, t, &response, Collection::Folder(id));
                     if response.clicked() {
                         self.select_folder(id);
-                        if response.double_clicked() {
-                            if open {
-                                self.browser.collapsed.insert(id);
-                            } else {
-                                self.browser.collapsed.remove(&id);
-                            }
-                        } else if response.interact_pointer_pos().is_some_and(|p| {
+                        let disclosure = response.interact_pointer_pos().is_some_and(|p| {
                             p.x < response.rect.left()
                                 + t.gap * (2. + depth.saturating_sub(1).min(6) as f32)
-                        }) {
+                        });
+                        if response.double_clicked() || disclosure {
                             if open {
                                 self.browser.collapsed.insert(id);
                             } else {
@@ -195,6 +190,30 @@ impl Desktop {
                 ui.push_id(id.0, |ui| {
                     let selected = self.browser.folder.is_none() && self.browser.view == view;
                     let response = tree_button(ui, t, &label, depth, selected, true);
+                    if !smart {
+                        let amount = self.browser.list_counts.get(&id).copied().unwrap_or(0);
+                        let rect = response.rect;
+                        let painter = ui.painter_at(rect);
+                        let badge = egui::Rect::from_center_size(
+                            rect.right_center() - vec2(t.control * 0.47, 0.),
+                            vec2(t.control * 0.75, t.glyph),
+                        );
+                        painter.rect_filled(
+                            badge,
+                            t.corner,
+                            if selected { t.tint } else { t.panel },
+                        );
+                        painter.text(
+                            badge.center(),
+                            egui::Align2::CENTER_CENTER,
+                            amount,
+                            t.small.clone(),
+                            t.muted,
+                        );
+                        ui.ctx().accesskit_node_builder(response.id, |node| {
+                            node.set_description(format!("{amount} items"))
+                        });
+                    }
                     self.collection_row(ui, t, &response, Collection::List(id));
                     if response.clicked()
                         && let Err(error) = self.open_view(view)
@@ -239,6 +258,17 @@ impl Desktop {
     ) {
         if response.has_focus() {
             self.collection_ui.focus = Some((response.id, collection));
+            if matches!(collection, Collection::Folder(_)) {
+                ui.memory_mut(|m| {
+                    m.set_focus_lock_filter(
+                        response.id,
+                        egui::EventFilter {
+                            horizontal_arrows: true,
+                            ..Default::default()
+                        },
+                    )
+                });
+            }
         }
         if response.drag_started()
             && let Some(name) = collection.name(&self.browser)
@@ -250,7 +280,9 @@ impl Desktop {
             Collection::List(id) => Target::List(id),
         };
         self.drop_on(ui, t, response, target);
-        tree_context(response, |ui| self.collection_actions(ui, collection));
+        tree_context(response, |ui, keyboard| {
+            self.collection_actions(ui, collection, keyboard);
+        });
     }
 
     fn items(&mut self, ui: &mut Ui, t: &Theme) {
@@ -459,16 +491,27 @@ impl Desktop {
         }
     }
 
-    pub(super) fn dialogs(&mut self, ctx: &egui::Context) {
+    pub(super) fn dialogs(&mut self, ctx: &egui::Context, map_area: Rect) {
+        let modal_id = egui::Id::new("edit-name");
+        let focus_id = modal_id.with("initial-focus");
         if let Some((edit, mut name)) = self.edit.take() {
+            let first_frame = ctx.data(|d| d.get_temp::<bool>(focus_id)).is_none();
+            ctx.data_mut(|d| d.insert_temp(focus_id, true));
             let mut ok = false;
             let mut cancel = false;
-            egui::Modal::new(egui::Id::new("edit-name")).show(ctx, |ui| {
+            egui::Modal::new(modal_id).show(ctx, |ui| {
                 ui.heading(edit.title());
-                let r = ui.text_edit_singleline(&mut name);
+                let mut field = egui::TextEdit::singleline(&mut name).show(ui);
+                let r = field.response;
                 node(ui, r.id, Role::TextInput, "Name");
-                if !r.has_focus() && !r.lost_focus() && !ctx.input(|i| i.key_pressed(Key::Tab)) {
+                if first_frame {
                     r.request_focus();
+                    let range = egui::text::CCursorRange::two(
+                        egui::text::CCursor::new(0),
+                        egui::text::CCursor::new(name.chars().count()),
+                    );
+                    field.state.cursor.set_char_range(Some(range));
+                    field.state.store(ctx, r.id);
                 }
                 ok = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                 ui.horizontal(|ui| {
@@ -477,6 +520,9 @@ impl Desktop {
                         ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape));
                 });
             });
+            if ok || cancel {
+                ctx.data_mut(|d| d.remove::<bool>(focus_id));
+            }
             if ok {
                 match edit {
                     Edit::Rename(item) => self.run("item.rename", json!({"item":item,"name":name})),
@@ -499,14 +545,17 @@ impl Desktop {
                 self.edit = Some((edit, name));
             }
         }
+        self.update_map_discovery(ctx);
         if self.layers {
             let mut open = self.layers;
             egui::Window::new("Data layers")
+                .vscroll(true)
+                .max_height(ctx.screen_rect().height() * 0.8)
                 .open(&mut open)
                 .resizable(false)
                 .collapsible(false)
                 .show(ctx, |ui| {
-                    self.vector_controls(ui);
+                    self.vector_controls(ui, map_area);
                     ui.separator();
                     let overlay = &mut self.browser.overlay;
                     ui.checkbox(&mut overlay.waypoints, "Waypoints");

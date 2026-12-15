@@ -39,13 +39,25 @@ impl Desktop {
         if typing {
             return;
         }
-        if ctx.input(|i| i.modifiers.command && !i.modifiers.alt && !i.modifiers.shift && i.key_pressed(Key::L)) {
+        if ctx.input(|i| {
+            i.modifiers.command && !i.modifiers.alt && !i.modifiers.shift && i.key_pressed(Key::L)
+        }) {
             self.open_add_picker();
             return;
         }
         if let Some((focus, collection)) = self.collection_ui.focus
             && ctx.memory(|m| m.has_focus(focus))
         {
+            if let crate::collections_ui::Collection::Folder(id) = collection {
+                if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::ArrowLeft)) {
+                    self.browser.collapsed.insert(id);
+                    return;
+                }
+                if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::ArrowRight)) {
+                    self.browser.collapsed.remove(&id);
+                    return;
+                }
+            }
             if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter)) {
                 if self.selected_collection() == Some(collection) {
                     self.rename_collection(collection);
@@ -226,7 +238,7 @@ impl Desktop {
     pub(super) fn add_geometry(&mut self, name: &str, geometry: Geometry) {
         let mut item = Item::new(name, geometry, SystemClock.now_ms());
         if matches!(item.geometry, Geometry::Route { .. }) {
-            item.activity = Some("Hiking".into());
+            item.activity = Some(self.routing.profile.activity.label().into());
             item.notes = self
                 .routing
                 .straight_legs()

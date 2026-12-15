@@ -1,4 +1,4 @@
-//! Offline graph selection and hike planning. The draft stays intact while
+//! Offline graph selection and route planning. The draft stays intact while
 //! the user prepares a graph, validates stops or adjusts the cost profile.
 use super::{
     Desktop, Theme,
@@ -7,7 +7,7 @@ use super::{
 };
 use eframe::egui::{self, Key, Ui, accesskit::Role};
 use geo::Coord;
-use route::{Area, Graph, Optimize, Profile, Sac};
+use route::{Activity, Area, Graph, Optimize, Profile, Sac};
 use std::{
     fs::File,
     io::{self, BufReader},
@@ -217,12 +217,50 @@ impl Planner {
             });
         });
     }
+    fn activity(&mut self, ui: &mut Ui) {
+        let old = self.profile.activity;
+        let mut selected = old;
+        ui.strong("Activity");
+        ui.horizontal_wrapped(|ui| {
+            for activity in Activity::ALL {
+                ui.selectable_value(&mut selected, activity, activity.label());
+            }
+        });
+        if selected != old {
+            self.profile.activity = selected;
+            self.profile.max_sac = selected.profile().max_sac;
+        }
+    }
+
     fn options(&mut self, ui: &mut Ui) {
         let profile = &mut self.profile;
+        if profile.activity == Activity::Direct {
+            ui.label(
+                "Straight lines between stops. No graph required. Time uses Tobler walking speed.",
+            );
+            text(ui, "Optional HGT directory", &mut self.terrain);
+            ui.add(egui::Slider::new(&mut profile.pace, 0.2..=3.).text("Pace factor"));
+            return;
+        }
+        match profile.activity {
+            Activity::Cycling => {
+                ui.add(
+                    egui::Slider::new(&mut profile.unpaved_tolerance, 0.0..=1.)
+                        .text("Unpaved tolerance"),
+                );
+            }
+            Activity::Mtb => {
+                ui.add(egui::Slider::new(&mut profile.max_mtb, 0..=6).text("Maximum MTB scale"));
+            }
+            _ => {}
+        }
         ui.horizontal(|ui| {
             ui.label("Optimise");
             ui.selectable_value(&mut profile.optimize, Optimize::Time, "Time");
             ui.selectable_value(&mut profile.optimize, Optimize::Distance, "Distance");
+            if profile.activity.cycling() {
+                return;
+            }
             ui.label("Max SAC");
             let grade = egui::ComboBox::from_id_salt("SAC")
                 .selected_text(format!("{:?}", profile.max_sac))
@@ -259,10 +297,12 @@ impl Planner {
                     (&mut a.lifts, "Lifts"),
                     (&mut a.ferries, "Ferries"),
                     (&mut a.faint, "Faint trails"),
-                    (&mut a.private, "Private access"),
                     (&mut a.seasonal, "Seasonal closures"),
                 ] {
                     ui.checkbox(flag, name);
+                }
+                if !profile.activity.cycling() {
+                    ui.checkbox(&mut a.private, "Private access");
                 }
             });
             ui.add(egui::Slider::new(&mut a.traffic, 0.0..=1.).text("Avoid motor traffic"));
@@ -320,12 +360,20 @@ impl Desktop {
             return Err("Wait for the current calculation.".into());
         }
         let mut profile = self.planner.profile.clone();
-        profile.areas = area(&self.planner.polygon)?.into_iter().collect();
+        if profile.activity == Activity::Direct {
+            profile.areas.clear();
+            profile.minimize_ascent = false;
+        } else {
+            profile.areas = area(&self.planner.polygon)?.into_iter().collect();
+        }
         let endpoints = if from_fields {
             if self.routing.has_draft() || !self.draft.is_empty() {
                 return Err("Finish the current draft first.".into());
             }
-            if self.planner.ready.is_none() && self.routing.edges() == 0 {
+            if profile.activity != Activity::Direct
+                && self.planner.ready.is_none()
+                && self.routing.edges() == 0
+            {
                 return Err("Load a graph first.".into());
             }
             let start = coord(&self.planner.start)?;
@@ -368,7 +416,8 @@ impl Desktop {
             }
         } else {
             self.notify(format!(
-                "Hiking settings updated · {} graph edges",
+                "{} settings updated · {} graph edges",
+                self.routing.profile.activity.label(),
                 self.routing.edges()
             ));
         }
@@ -396,10 +445,12 @@ impl Desktop {
             let scroll = egui::ScrollArea::vertical()
                 .max_height((ctx.screen_rect().height() - 190.).max(200.));
             scroll.show(ui, |ui| {
-                ui.strong("Routing graph");
-                state.graph_controls(ui, edges);
+                state.activity(ui);
+                if state.profile.activity != Activity::Direct {
+                    ui.strong("Routing graph");
+                    state.graph_controls(ui, edges);
+                }
                 ui.separator();
-                ui.strong("Hiking");
                 state.options(ui);
                 ui.separator();
                 if draft {
@@ -445,7 +496,10 @@ impl Desktop {
                     submit = Some(false)
                 }
                 if !draft {
-                    let available = enabled && (edges > 0 || state.ready.is_some());
+                    let available = enabled
+                        && (state.profile.activity == Activity::Direct
+                            || edges > 0
+                            || state.ready.is_some());
                     let preview =
                         egui::Button::new(egui::RichText::new("Preview route").color(t.surface))
                             .fill(t.accent);
@@ -495,6 +549,45 @@ mod tests {
             app.poll_route();
             assert!(start.elapsed() < Duration::from_secs(5));
             std::thread::yield_now();
+        }
+    }
+
+    #[test]
+    fn direct_without_graph_and_switching_to_bikes_preserve_endpoints() {
+        for activity in [Activity::Direct, Activity::Cycling, Activity::Mtb] {
+            let mut app = desktop();
+            app.open_planner();
+            app.planner.profile = Activity::Direct.profile();
+            app.planner.start = "0,0".into();
+            app.planner.end = "0,0.002".into();
+            app.use_plan(true).unwrap();
+            settle(&mut app);
+            assert_eq!(app.routing.edges(), 0);
+            assert_eq!(app.routing.straight_legs().count(), 1);
+            if activity != Activity::Direct {
+                app.open_planner();
+                app.planner.profile = activity.profile();
+                let data = osm::read_pbf(std::io::Cursor::new(fixture::snapshot(true))).unwrap();
+                app.planner.ready = Some(Graph::build(&data));
+                app.use_plan(false).unwrap();
+                settle(&mut app);
+                assert_eq!(app.routing.straight_legs().count(), 0);
+            }
+            assert!(app.routing.estimate().unwrap().contains(activity.model()));
+            app.finish_route();
+            let item = app
+                .engine
+                .library()
+                .get_item(app.engine.view.selection[0])
+                .unwrap();
+            assert_eq!(item.activity.as_deref(), Some(activity.label()));
+            let library::Geometry::Route { points, path } = item.geometry else {
+                panic!()
+            };
+            assert_eq!(points.len(), 2);
+            assert_eq!(path.len(), if activity == Activity::Direct { 2 } else { 3 });
+            assert_eq!(path.first(), Some(&points[0].at));
+            assert_eq!(path.last(), Some(&points[1].at));
         }
     }
 
