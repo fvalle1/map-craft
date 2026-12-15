@@ -66,3 +66,8 @@ Pick one item, claim it (create a task file for it if none exists), and finish i
 8. **Click-to-route on the map** (`docs/spec/ux.md` §6), using `crates/route`.
 
 Open questions for the user live in `docs/spec/formats/legacy-library.md` ("Still open").
+
+## Follow-ups after task 005 (#68, merged 2026-12-15)
+- Make `MAPCRAFT_TEST_GMAP` mean the same in every crate: accept the Maps folder (as `CLAUDE.md` says) or one bundle. `crates/render`'s opt-in test currently fails when given the folder.
+- Switch `crates/render`'s `.gmap` source to `crates/gmap`, and remove `render/src/loose.rs`.
+- Show `.gmap` maps as base maps in the desktop app; read TYP styles and point symbols.
