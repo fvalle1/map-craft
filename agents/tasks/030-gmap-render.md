@@ -1,7 +1,7 @@
 # 030 Use the shared map reader for desktop vector maps
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Codex
+Branch: task/030-gmap-render (PR #71)
 Depends on: 005 and 020 (done)
 Owns: `crates/render`, reader support and tests in `crates/gmap`, vector map controls in `crates/ui/src/vectors.rs`, desktop vector map usage and tests in `apps/mapcraft`
 
