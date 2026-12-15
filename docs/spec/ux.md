@@ -175,6 +175,12 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
   - **Overlays** (any number): hillshade (from the DEM, or from the heights stored in a `.gmap` map when no DEM is installed); *steep sections* (route and track stretches above a chosen grade, marked on the line);, contour lines (from the DEM), coordinate grid (WGS84, UTM, MGRS, national grids as they are added), map coverage outlines, user data, avoid-areas.
   - **Data layers:** show or hide waypoints, routes, tracks and labels.
   - A *Maps…* sheet lists each installed map with its coverage, licence/attribution, source path and version.
+  - **Installed maps are found automatically** (user request, 2026-12-15). The *Base map* menu in Layers lists every `.gmap` map found in the map folders, by product name, without the user choosing files:
+    - **Map folders:** the reference app's default map folder (macOS `~/Library/Application Support/Garmin/Maps`; Windows `%APPDATA%\Garmin\Maps`), MapCraft's own `Maps/` folder beside the library, and any folders the user adds in Settings ▸ Maps (§10). Maps inside application bundles (the reference app's own basemap) are never listed.
+    - **Read in place, read-only:** discovery opens only each bundle's product description (as `mapcraft-cli map list` does), in the background at launch and when the menu opens, so a slow disk never blocks the UI. Tiles are read only after the user picks the map.
+    - **In the menu:** each entry shows the map name and its coverage region; maps that do not cover the current view are listed but marked "not here", with *Go to map* to jump to it. Maps that cannot be opened (NT format, locked, damaged) are listed greyed out with the reason, never hidden silently.
+    - **Changes are picked up:** a map added to or removed from a map folder appears or disappears the next time the menu opens; the currently shown map keeps working if its folder is unplugged until the user picks another.
+    - *Open map…* (system file panel, §1) stays in the menu for maps elsewhere; a map opened that way can be remembered by adding its folder to the map folders.
 - **Moving data:** dragging a waypoint or route point needs it to be selected first, which avoids accidental moves. An optional setting adds a modifier key on top.
 - **Measure tool:** click to add segments. A live readout shows distance, bearing and, with DEM data, ascent and descent. Esc clears.
 - **Hover tooltips:** after a delay (a setting), hovering shows the item name, type and, for tracks and routes, distance and ascent.
@@ -186,6 +192,7 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - Each tool shortcut changes the engine's active tool.
 - Space-hold returns to the previous tool on release.
 - Switching base map keeps centre and zoom.
+- With maps installed in the reference app's map folder, the *Base map* menu lists them on first launch with no setup; a bundle inside an application package is never listed.
 - The attribution for every visible layer is on screen.
 - A map with no coverage at the current view shows an explanation, not a blank map.
 
