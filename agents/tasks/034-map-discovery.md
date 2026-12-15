@@ -1,7 +1,7 @@
 # 034 Propose installed .gmap maps in the Layers menu
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Codex
+Branch: task/034-map-discovery
 Depends on: 005, 030 (done)
 Owns: map discovery wiring in `crates/ui` (Layers / base map menu) and `apps/mapcraft`; a discovery helper in `crates/gmap` if `bundle::discover` needs one (product name, coverage, readable or not); the map-folder setting
 
