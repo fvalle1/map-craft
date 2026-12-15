@@ -3,6 +3,8 @@
 mod fixture;
 #[path = "../../../../crates/legacy/tests/it/synth.rs"]
 mod legacy_fixture;
+#[path = "../../../../crates/gmap/tests/it/fixture.rs"]
+pub mod map_fixture;
 use std::{fs, process::Command};
 
 #[test]
@@ -53,6 +55,41 @@ fn legacy_preview_uses_no_scratch_files_and_counts_existing_imports() {
     assert_eq!(fs::read(&file).unwrap(), before);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn route_on_map_reports_unknowns_in_json_and_gpx_and_avoids_writes_into_the_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = map_fixture::network(dir.path());
+    let run = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+            .env("XDG_CACHE_HOME", &map)
+            .env("HOME", &map)
+            .env("LOCALAPPDATA", &map)
+            .args(["route", "plan", "--map"])
+            .arg(&map)
+            .args([
+                "--profile",
+                "hiking",
+                "--via",
+                "46,6.992",
+                "--via",
+                "46,7.008",
+            ])
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let output = run(&["--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(json["complete"].as_bool().unwrap());
+    let source = json["source"].as_str().unwrap();
+    assert!(source.contains("Local Trails") && source.contains("one-way and access unknown"));
+    let output = run(&[]);
+    let route = gpx::parse(&output.stdout).unwrap().routes.remove(0);
+    assert!(route.line.desc.unwrap().contains(source));
+    assert_eq!(fs::read_dir(map).unwrap().count(), 2);
 }
 
 #[test]
@@ -371,4 +408,63 @@ fn explicit_device_folder_supports_receive_preview_and_send()
     assert_eq!(fs::read(folder.join("walk.gpx"))?, original);
     fs::remove_dir_all(root)?;
     Ok(())
+}
+
+#[test]
+fn map_cache_reuses_an_area_retries_once_and_invalidates_changed_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = map_fixture::network(dir.path());
+    let root = dir.path().join("cache");
+    let cache = if cfg!(target_os = "macos") {
+        root.join("Library/Caches")
+    } else {
+        root.clone()
+    }
+    .join("MapCraft/map-graphs");
+    let plan = |destination: &str| {
+        Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"))
+            .env("XDG_CACHE_HOME", &root)
+            .env("HOME", &root)
+            .env("LOCALAPPDATA", &root)
+            .args(["route", "plan", "--map"])
+            .arg(&map)
+            .args([
+                "--profile",
+                "hiking",
+                "--via",
+                "46,6.992",
+                "--via",
+                destination,
+                "--json",
+            ])
+            .output()
+            .unwrap()
+    };
+    let first = plan("46,7.008");
+    assert!(first.status.success());
+    let entries = || fs::read_dir(&cache).unwrap().count();
+    assert_eq!(entries(), 1);
+    let path = fs::read_dir(&cache)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let good = fs::read(&path).unwrap();
+    fs::write(&path, b"broken cache").unwrap();
+    assert_eq!(plan("46,7.008").stdout, first.stdout);
+    assert_eq!(fs::read(path).unwrap(), good);
+    assert_eq!(entries(), 1);
+    let net = map.join("Product1/00000001/00000001.NET");
+    let mut bytes = fs::read(&net).unwrap();
+    bytes.push(0);
+    fs::write(net, bytes).unwrap();
+    assert!(plan("46,7.008").status.success());
+    assert_eq!(entries(), 2);
+    // No coverage at the destination. Both the first and expanded
+    // attempts have distinct bounds and reuse the same files on retry.
+    for _ in 0..2 {
+        assert!(!plan("46.2,7.008").status.success());
+        assert_eq!(entries(), 4);
+    }
 }

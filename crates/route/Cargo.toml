@@ -10,5 +10,10 @@ workspace = true
 
 [dependencies]
 geo.workspace = true
+gmap.workspace = true
 osm.workspace = true
 adler2 = "2"
+
+[dev-dependencies]
+encoding_rs = "0.8"
+tempfile = "3"

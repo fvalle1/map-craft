@@ -117,6 +117,35 @@ fn unsupported_activities_require_a_choice_and_undo_restores_the_original() {
 }
 
 #[test]
+fn plan_and_recalculate_on_map_keep_source_and_undo_without_map_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = map_fixture::network(dir.path());
+    let mut e = engine();
+    let args = json!({"profile":"hiking","map":map,"via":[[46.,6.992],[46.,7.008]]});
+    let result = e.run("route.plan", args).unwrap();
+    assert!(result.message.contains("Local Trails"));
+    let id: ItemId = serde_json::from_value(json!(result.created[0])).unwrap();
+    let saved = e.library().get_item(id).unwrap();
+    assert!(saved.notes.contains("one-way and access unknown"));
+    let changed = e
+        .run(
+            "route.recalculate",
+            json!({"map":map,"item":id,"point":1,"location":[46.,7.]}),
+        )
+        .unwrap();
+    assert!(changed.message.contains("Local Trails"));
+    drop(dir);
+    e.undo().unwrap();
+    assert_eq!(e.library().get_item(id).unwrap(), saved);
+    let explicit = cache();
+    e.run(
+        "route.plan",
+        json!({"profile":"cycling","map":map,"graph":explicit.path(),"via":[[0.,0.],[0.,0.002]]}),
+    )
+    .unwrap();
+}
+
+#[test]
 fn new_plans_are_undoable_with_stable_ids() {
     for profile in ["cycling", "mtb", "direct"] {
         let mut e = engine();

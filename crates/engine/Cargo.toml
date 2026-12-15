@@ -13,6 +13,7 @@ dem.workspace = true
 route.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 geo.workspace = true
+gmap.workspace = true
 gpx.workspace = true
 legacy.workspace = true
 library.workspace = true
@@ -27,6 +28,7 @@ name = "it"
 path = "tests/it/main.rs"
 
 [dev-dependencies]
+encoding_rs = "0.8"
 osm.workspace = true
 miniz_oxide.workspace = true
 serde_json = "1"

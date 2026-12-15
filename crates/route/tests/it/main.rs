@@ -346,3 +346,7 @@ fn edit_track_preview_and_recalculate() {
     plan.recalculate(&limited).unwrap();
     assert!(plan.geometry().unwrap().contains(&c(2., 5.)));
 }
+
+mod map;
+#[path = "../../../gmap/tests/it/fixture.rs"]
+pub mod map_fixture;

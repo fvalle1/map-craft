@@ -385,7 +385,7 @@ impl Inspector {
             ui.label(format!("Current profile · {}", a.label()));
         }
         ui.small(
-            "Select a profile to apply the change. Load a graph in Plan route for network routing.",
+            "Choose a profile. Routing uses a loaded graph or the selected routable .gmap. Direct works anywhere.",
         );
         ui.horizontal_wrapped(|ui| {
             for a in Activity::ALL {
@@ -475,6 +475,11 @@ impl Desktop {
     fn start_recalculation(&mut self, item: Item, choice: RouteChoice) -> Result<(), String> {
         let movement = self.inspector.movement()?;
         let graph = self.routing.graph.clone();
+        let map = self
+            .loader
+            .source()
+            .network_path()
+            .map(std::path::Path::to_owned);
         let dem = self.dem();
         let profile = match choice {
             RouteChoice::Keep => None,
@@ -496,6 +501,7 @@ impl Desktop {
                     movement,
                     profile.as_ref(),
                     &graph,
+                    map.as_deref(),
                     elevation,
                 ));
             })

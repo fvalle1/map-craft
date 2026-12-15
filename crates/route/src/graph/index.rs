@@ -12,6 +12,13 @@ enum Contents {
     Branch(Box<Index>, Box<Index>),
 }
 impl Index {
+    pub(super) fn heap_bytes(&self) -> usize {
+        match &self.contents {
+            Contents::Leaf(edges) => edges.capacity() * size_of::<usize>(),
+            Contents::Branch(a, b) => 2 * size_of::<Self>() + a.heap_bytes() + b.heap_bytes(),
+        }
+    }
+
     pub fn build(entries: &mut [(usize, Bounds)]) -> Option<Self> {
         let (_, first) = entries.first()?;
         let extent = entries.iter().fold(*first, |b, (_, e)| b.union(*e));

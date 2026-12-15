@@ -3,7 +3,11 @@ use gpx::{Gpx, Point, Role, Route, RoutePoint};
 use route::Plan;
 use std::io::{self, Write};
 
-pub fn write(out: &mut impl Write, plan: &Plan) -> io::Result<()> {
+pub fn write(
+    out: &mut impl Write,
+    plan: &Plan,
+    source: Option<&engine::MapSourceInfo>,
+) -> io::Result<()> {
     let stats = plan.stats();
     let mut route = Route::default();
     let activity = plan.profile().activity;
@@ -22,10 +26,12 @@ pub fn write(out: &mut impl Write, plan: &Plan) -> io::Result<()> {
             }
         )
     };
-    let credit = if activity == route::Activity::Direct {
-        ""
+    let credit = if let Some(source) = source {
+        format!(" {} {}", source.description, source.credit)
+    } else if activity == route::Activity::Direct {
+        String::new()
     } else {
-        " © OpenStreetMap contributors (ODbL)."
+        " © OpenStreetMap contributors (ODbL).".into()
     };
     route.line.desc = Some(format!(
         "{} · {:.1} m · estimated {:.0} s ({}) · {elevation}{credit}",

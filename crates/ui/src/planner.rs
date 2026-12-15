@@ -139,14 +139,19 @@ fn stop(ui: &mut Ui, label: &str, value: &mut String, choices: &[(String, Coord)
     text(ui, &format!("{label} latitude, longitude"), value);
 }
 impl Planner {
-    fn graph_controls(&mut self, ui: &mut Ui, current: usize) {
+    fn graph_controls(&mut self, ui: &mut Ui, current: usize, has_map: bool) {
         let edges = self.ready.as_ref().map_or(current, Graph::edge_count);
-        if edges == 0 {
-            ui.label("No graph loaded. Choose a graph or build one from an OSM extract.");
+        if edges == 0 && has_map {
+            ui.label("Using the selected .gmap where it has routable lines. Trail grades come from labels. One-way and access rules are unknown.");
+        } else if edges == 0 {
+            ui.label("Choose a .gmap with network data in Layers, load a local graph or OSM extract, or use Direct.");
         } else {
             ui.label(format!(
                 "{edges} routing edges · © OpenStreetMap contributors"
             ));
+            if has_map && ui.button("Use selected .gmap instead").clicked() {
+                self.ready = Some(Graph::default());
+            }
         }
         let busy = self.loading.is_some();
         ui.add_enabled_ui(!busy, |ui| {
@@ -339,8 +344,9 @@ impl Desktop {
             if profile.activity != Activity::Direct
                 && self.planner.ready.is_none()
                 && self.routing.edges() == 0
+                && self.loader.source().network_path().is_none()
             {
-                return Err("Load a graph first.".into());
+                return Err("Choose a routable .gmap, a local graph or Direct.".into());
             }
             let start = coord(&self.planner.start)?;
             let end = coord(&self.planner.end)?;
@@ -380,6 +386,11 @@ impl Desktop {
                 camera.pan(-camera.offset(end) / 2.);
                 self.camera = camera;
             }
+        } else if self.routing.edges() == 0
+            && self.routing.profile.activity != Activity::Direct
+            && self.loader.source().network_path().is_some()
+        {
+            self.notify("Routing will use the selected .gmap where it has routable lines.".into());
         } else {
             self.notify(format!(
                 "{} settings updated · {} graph edges",
@@ -397,6 +408,7 @@ impl Desktop {
         let mut submit = None;
         let draft = self.routing.has_draft() || !self.draft.is_empty();
         let edges = self.routing.edges();
+        let has_map = self.loader.source().network_path().is_some();
         let state = &mut self.planner;
         let modal = egui::Modal::new(egui::Id::new("route-plan"))
             .frame(egui::Frame::window(&ctx.style()).inner_margin(16));
@@ -414,7 +426,7 @@ impl Desktop {
                 state.activity(ui);
                 if state.profile.activity != Activity::Direct {
                     ui.strong("Routing graph");
-                    state.graph_controls(ui, edges);
+                    state.graph_controls(ui, edges, has_map);
                 }
                 ui.separator();
                 state.options(ui);
@@ -465,13 +477,14 @@ impl Desktop {
                     let available = enabled
                         && (state.profile.activity == Activity::Direct
                             || edges > 0
+                            || has_map
                             || state.ready.is_some());
                     let preview =
                         egui::Button::new(egui::RichText::new("Preview route").color(t.surface))
                             .fill(t.accent);
                     let button = ui.add_enabled(available, preview);
                     if button
-                        .on_disabled_hover_text("Load a graph first.")
+                        .on_disabled_hover_text("Choose a routable .gmap, a local graph or Direct.")
                         .clicked()
                     {
                         submit = Some(true)
@@ -516,6 +529,32 @@ mod tests {
             assert!(start.elapsed() < Duration::from_secs(5));
             std::thread::yield_now();
         }
+    }
+
+    #[test]
+    fn selected_map_supplies_the_draft_and_saved_route_without_an_extract() {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = desktop();
+        let map = crate::map_fixture::network(root.path());
+        app.set_base(tiles::Source::vector(&map).unwrap()).unwrap();
+        app.open_planner();
+        app.planner.start = "46,6.992".into();
+        app.planner.end = "46,7.008".into();
+        app.use_plan(true).unwrap();
+        settle(&mut app);
+        assert!(app.routing.estimate().is_some());
+        assert!(app.routing.source_note().unwrap().contains("Local Trails"));
+        app.finish_route();
+        let item = app
+            .engine
+            .library()
+            .get_item(app.engine.view.selection[0])
+            .unwrap();
+        assert!(item.notes.contains("one-way and access unknown"));
+        let library::Geometry::Route { path, .. } = item.geometry else {
+            panic!()
+        };
+        assert!(path.len() > 2);
     }
 
     #[test]

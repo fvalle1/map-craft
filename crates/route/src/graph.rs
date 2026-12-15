@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 mod cache;
 mod index;
+pub(crate) mod map;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Span {
@@ -132,6 +133,25 @@ impl Graph {
     }
     pub fn edge_count(&self) -> usize {
         self.edges.len()
+    }
+
+    /// Approximate retained graph memory, excluding allocator and hash-table
+    /// overhead and temporary allocations during the build and route search.
+    pub fn estimated_bytes(&self) -> usize {
+        size_of::<Self>()
+            + self.edges.capacity() * size_of::<Edge>()
+            + self
+                .edges
+                .iter()
+                .map(|e| e.points.capacity() * size_of::<Coord>())
+                .sum::<usize>()
+            + self.adjacent.capacity() * size_of::<(i64, Vec<usize>)>()
+            + self
+                .adjacent
+                .values()
+                .map(|v| v.capacity() * size_of::<usize>())
+                .sum::<usize>()
+            + self.index.as_ref().map_or(0, index::Index::heap_bytes)
     }
 
     pub fn snap(&self, p: Coord, profile: &Profile) -> Option<Coord> {

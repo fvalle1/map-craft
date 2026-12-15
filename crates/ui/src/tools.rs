@@ -25,6 +25,7 @@ impl Desktop {
         self.drag_start = None;
         self.draft.clear();
         self.routing.clear();
+        self.routing.set_map(self.loader.source().network_path());
         self.last_map_click = None;
         self.engine.view.tool = tool;
     }
@@ -198,6 +199,7 @@ impl Desktop {
                 .routing
                 .straight_legs()
                 .map(|n| format!("Leg {n} is straight."))
+                .chain(self.routing.source_note().map(str::to_owned))
                 .collect::<Vec<_>>()
                 .join(" ");
         }

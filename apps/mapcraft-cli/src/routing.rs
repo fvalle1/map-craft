@@ -10,7 +10,7 @@ use std::{
 pub const USAGE: &str = "Usage
   mapcraft-cli route build-graph <extract.osm.pbf> -o <graph>
   mapcraft-cli route plan --profile hiking|walking|alpine|cycling|mtb|direct --via lat,lon --via lat,lon [--via ...] [--json]
-    --graph <graph> (except direct) [--dem <HGT directory>] [--traffic 0..1]
+    --map <bundle.gmap> or --graph <graph> (except direct) [--dem <HGT directory>] [--traffic 0..1]
     [--unpaved-tolerance 0..1 (cycling)] [--max-mtb 0..6 (mtb)]";
 
 pub fn main(args: &[String]) -> Result<()> {
@@ -51,12 +51,14 @@ fn parse_point(raw: &str) -> Result<Coord> {
 }
 
 fn plan(args: &[String]) -> Result<()> {
+    let mut map = None;
     let (mut file, mut activity, mut points, mut json) = (None, None, Vec::new(), false);
     let (mut terrain, mut tolerance, mut scale, mut traffic) = (None, None, None, None);
     let mut args = args.iter();
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--graph" if file.is_none() => file = Some(args.next().ok_or(USAGE)?),
+            "--map" if map.is_none() => map = Some(Path::new(args.next().ok_or(USAGE)?)),
             "--profile" if activity.is_none() => {
                 let name = args.next().ok_or(USAGE)?;
                 activity = Some(Activity::from_id(name).ok_or("Unsupported routing profile. Choose hiking, walking, alpine, cycling, mtb or direct.")?);
@@ -80,10 +82,16 @@ fn plan(args: &[String]) -> Result<()> {
     }
     let graph = if activity == Activity::Direct {
         Graph::default()
+    } else if let Some(path) = file {
+        let loaded = Graph::load(&fs::read(path)?)?;
+        if loaded.edge_count() == 0 {
+            return Err("Empty routing graph".into());
+        }
+        loaded
+    } else if map.is_some() {
+        Graph::default()
     } else {
-        Graph::load(&fs::read(
-            file.ok_or("Provide --graph or choose --profile direct")?,
-        )?)?
+        return Err("Provide --graph, --map or choose --profile direct".into());
     };
     let mut profile = activity.profile();
     if let Some(t) = tolerance {
@@ -100,22 +108,35 @@ fn plan(args: &[String]) -> Result<()> {
         Some(d) => d,
         None => &NoElevation,
     };
-    let mut plan = Plan::new(&graph, &profile, elevation)?;
-    for point in points {
-        plan.push(RoutePoint::via(point), Mode::Routed)?;
-    }
+    let controls = points
+        .into_iter()
+        .map(|p| (RoutePoint::via(p), Mode::Routed))
+        .collect::<Vec<_>>();
+    engine::plan_route(
+        &graph,
+        map,
+        &controls,
+        &profile,
+        elevation,
+        |plan, source| output(plan, source, json),
+    )?
+}
+
+fn output(plan: &Plan, source: Option<&engine::MapSourceInfo>, json: bool) -> Result<()> {
+    let activity = plan.profile().activity;
     let mut out = BufWriter::new(io::stdout().lock());
     if json {
-        write_json(&mut out, &plan)?;
+        write_json(&mut out, plan, source)?;
         out.flush()?
     }
     for (i, leg) in plan.legs().iter().enumerate() {
         if let Status::Failed(reason) = leg.status {
-            return Err(format!("leg {} failed: {}", i + 1, activity.failure(reason)).into());
+            let note = source.map_or_else(String::new, |s| format!(" · {}", s.description));
+            return Err(format!("leg {} failed: {}{note}", i + 1, activity.failure(reason)).into());
         }
     }
     if !json {
-        route_gpx::write(&mut out, &plan)?;
+        route_gpx::write(&mut out, plan, source)?;
         out.flush()?;
     }
     Ok(())
@@ -142,10 +163,19 @@ fn metrics(out: &mut impl Write, s: Stats) -> io::Result<()> {
     )
 }
 
-fn write_json(out: &mut impl Write, plan: &Plan) -> io::Result<()> {
+fn write_json(
+    out: &mut impl Write,
+    plan: &Plan,
+    source: Option<&engine::MapSourceInfo>,
+) -> io::Result<()> {
+    let credit = match source {
+        Some(s) => s.credit.as_str(),
+        None if plan.profile().activity == Activity::Direct => "",
+        None => "© OpenStreetMap contributors (ODbL)",
+    };
     write!(
         out,
-        r#"{{"profile":"{}","pace":{},"model":"{}","estimate":"{}","elevation_available":{},"attribution":"{}","legs":["#,
+        r#"{{"profile":"{}","pace":{},"model":"{}","estimate":"{}","elevation_available":{},"attribution":{},"legs":["#,
         plan.profile().activity.id(),
         plan.profile().pace,
         plan.profile().activity.model(),
@@ -157,18 +187,13 @@ fn write_json(out: &mut impl Write, plan: &Plan) -> io::Result<()> {
             "flat speed"
         },
         plan.stats().flat_fallback_m < plan.stats().distance_m,
-        if plan.profile().activity == Activity::Direct {
-            ""
-        } else {
-            "© OpenStreetMap contributors (ODbL)"
-        }
+        serde_json::Value::from(credit)
     )?;
     let mut complete = true;
     for (i, leg) in plan.legs().iter().enumerate() {
         if i > 0 {
             write!(out, ",")?
         }
-        // All strings are fixed labels. Only finite numeric data comes from the input.
         match leg.status {
             Status::Failed(reason) => {
                 let reason = plan.profile().activity.failure(reason);
@@ -193,6 +218,13 @@ fn write_json(out: &mut impl Write, plan: &Plan) -> io::Result<()> {
         write!(out, "]}}")?;
     }
     write!(out, r#"],"complete":{complete}"#)?;
+    if let Some(s) = source {
+        write!(
+            out,
+            r#","source":{}"#,
+            serde_json::Value::from(s.description.as_str())
+        )?;
+    }
     if complete {
         write!(out, ",")?;
         metrics(out, plan.stats())?
