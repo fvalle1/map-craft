@@ -23,6 +23,13 @@ contains PNG renders of that mark. No artwork, screenshots, icon sets or
 typefaces were imported. The contact sheet uses live text with local font
 fallbacks.
 
+## README artwork
+
+The alpine panorama in `docs/images/alpine-banner.jpg` was generated with
+OpenAI ImageGen for the MapCraft README and encoded as a JPEG. It depicts
+an imaginary landscape. The four trail markers reuse MapCraft’s original
+start, junction, summit and end symbols from `assets/icons/symbols/`.
+
 ## Desktop map fixtures
 
 The contours, woodland, water and paths in the two Stage A screenshots under

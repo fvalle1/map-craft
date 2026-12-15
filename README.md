@@ -1,8 +1,8 @@
-<p align="center">
-  <img src="assets/brand/MapCraft.svg" width="80" alt="">
-</p>
+![A winding trail above an alpine lake leads to a mountain hut.](docs/images/alpine-banner.jpg)
 
-<h1 align="center">MapCraft</h1>
+<h1 align="center">
+  <img src="assets/brand/MapCraft.svg" width="36" align="middle" alt=""> MapCraft
+</h1>
 
 <p align="center">
   <strong>Keep your BaseCamp library. Plan your next trip offline.</strong><br>
@@ -23,13 +23,13 @@
 
 ## Remember that trailhead you saved?
 
-**Start there.** Import your waypoints, routes, tracks and lists. Your BaseCamp library stays untouched.
+<img src="assets/icons/symbols/start.svg" width="21" align="middle" alt=""> **Start there.** Import your waypoints, routes, tracks and lists. Your BaseCamp library stays untouched.
 
-**[Pick a route.](apps/mapcraft/README.md#planning-a-route)** Choose a hiking or cycling profile and mark areas to avoid.
+<img src="assets/icons/symbols/junction.svg" width="21" align="middle" alt=""> **[Pick a route.](apps/mapcraft/README.md#planning-a-route)** Choose a hiking or cycling profile and mark areas to avoid.
 
-**[Check the climb.](apps/mapcraft/README.md#elevation-and-replay)** Trace the elevation profile to find the steepest stretch on the map.
+<img src="assets/icons/symbols/summit.svg" width="21" align="middle" alt=""> **[Check the climb.](apps/mapcraft/README.md#elevation-and-replay)** Trace the elevation profile to find the steepest stretch on the map.
 
-**[Send it to your GPS.](apps/mapcraft/README.md#mounted-usb-storage)** Copy the route as GPX to a mounted device or SD card.
+<img src="assets/icons/symbols/end.svg" width="21" align="middle" alt=""> **[Send it to your GPS.](apps/mapcraft/README.md#mounted-usb-storage)** Copy the route as GPX to a mounted device or SD card.
 
 ## Why MapCraft?
 
