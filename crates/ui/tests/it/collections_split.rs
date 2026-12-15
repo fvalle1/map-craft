@@ -489,6 +489,50 @@ fn dropped_duplicate_review_keeps_choices_across_pages() {
     assert_eq!(names, ["Point 1 (2)", "Point 26 (2)"]);
 }
 
+#[test]
+fn window_close_buttons_sit_left_of_the_title_and_close_it() {
+    let mut harness = harness(app(make_engine()));
+    harness.get_by_label("File").click();
+    harness.step();
+    harness.get_by_label("Command palette").click();
+    harness.step();
+    let close = harness.get_by_label("Close Command palette").rect();
+    let title = harness
+        .query_all_by_label("Command palette")
+        .next()
+        .expect("palette title")
+        .rect();
+    assert!(
+        close.right() <= title.left(),
+        "close {close:?} title {title:?}"
+    );
+    harness.get_by_label("Close Command palette").click();
+    harness.step();
+    harness.step();
+    assert!(
+        harness
+            .query_all_by_label("Close Command palette")
+            .next()
+            .is_none()
+    );
+
+    // The Maps window: its close button is left of its own title, not the toolbar's.
+    harness.get_by_label("Maps").click();
+    harness.step();
+    let close = harness.get_by_label("Close Maps").rect();
+    assert!(
+        harness
+            .query_all_by_label("Maps")
+            .any(|n| n.rect().left() >= close.right()
+                && (n.rect().center().y - close.center().y).abs() < close.height()),
+        "no Maps title right of its close button"
+    );
+    harness.get_by_label("Close Maps").click();
+    harness.step();
+    harness.step();
+    assert!(harness.query_all_by_label("Close Maps").next().is_none());
+}
+
 #[path = "../../../fit/tests/it/fixture.rs"]
 mod fit_fixture;
 

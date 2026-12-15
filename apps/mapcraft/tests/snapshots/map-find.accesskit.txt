@@ -45,6 +45,7 @@
   Button  Notifications [toggled=False] [expanded=false]
   Status  Centre 44.39000°, 7.55000°. Offline. Zoom 13.0
   Window  Find
+    Button  Close Find
     TextInput  Name, notes or coordinates
     RadioButton  All [toggled=True]
     RadioButton  Waypoints [toggled=False]
@@ -56,4 +57,3 @@
     RadioButton  Near selection [toggled=False]
     Button  Birch spring · waypoint
     CheckBox  Save filters as a smart list [toggled=False]
-    Button  Close window

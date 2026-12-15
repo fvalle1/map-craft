@@ -81,14 +81,15 @@ impl Desktop {
         let offset = vec2(-t.gap, -t.status - t.gap);
         if self.notices.open {
             let history = &mut self.notices.messages;
+            let mut close = false;
             egui::Window::new("Notifications")
-                .open(&mut self.notices.open)
+                .title_bar(false)
                 .anchor(Align2::RIGHT_TOP, vec2(-t.gap, t.bar + t.gap))
-                .collapsible(false)
                 .resizable(false)
                 .frame(egui::Frame::window(&ctx.style()).fill(t.surface))
                 .show(ctx, |ui| {
                     ui.set_width(346.);
+                    close = crate::title_row(ui, t, "Notifications");
                     ui.spacing_mut().interact_size.y = t.control;
                     ui.style_mut().override_font_id = Some(t.body.clone());
                     ui.visuals_mut().override_text_color = Some(t.text);
@@ -136,6 +137,9 @@ impl Desktop {
                             }
                         });
                 });
+            if close {
+                self.notices.open = false;
+            }
         } else if let Some(start) = self.notices.toast {
             let timeout = Duration::from_secs(5);
             if start.elapsed() >= timeout {

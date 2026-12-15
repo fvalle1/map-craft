@@ -45,6 +45,7 @@
   Button  Notifications [toggled=False] [expanded=false]
   Status  Centre 44.39000°, 7.55000°. Offline. Zoom 13.0
   Window  Command palette
+    Button  Close Command palette
     TextInput  Search commands
     Button  tool.measure   M
     Button  tool.pan   H
@@ -55,4 +56,3 @@
     Button  tool.zoom   Z
     Button  map.toggle_overlay
     Button  library.move_to_folder
-    Button  Close window
