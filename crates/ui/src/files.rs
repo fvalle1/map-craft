@@ -95,13 +95,26 @@ impl Desktop {
                 .lists
                 .iter()
                 .find(|l| View::List(l.id) == self.browser.view)
-                .map(|l| l.name.as_str()),
-            Action::Selection => Some("Selection"),
-            Action::All => Some("Library"),
+                .map(|l| l.name.clone()),
+            Action::Selection => {
+                let names: Vec<String> = self
+                    .engine
+                    .view
+                    .selection
+                    .iter()
+                    .filter_map(|id| self.engine.library().get_item(*id).ok())
+                    .map(|item| item.name)
+                    .collect();
+                Some(selection_name(&names))
+            }
+            Action::All => Some(format!(
+                "MapCraft library {}",
+                chrono::Local::now().format("%Y-%m-%d")
+            )),
             Action::Import => None,
         };
         let path = name
-            .map(|n| format!("{}.gpx", n.replace(['/', '\\', ':'], "-")))
+            .map(|n| format!("{}.gpx", file_stem(&n)))
             .unwrap_or_default();
         let mut dialog = Dialog {
             action,
@@ -336,5 +349,67 @@ impl Desktop {
             }
         }
         self.files.dialog = Some(dialog);
+    }
+}
+
+/// The proposed export name for a selection: the item's own name, or the first
+/// name and how many more. Never a generic word such as "Selection".
+fn selection_name(names: &[String]) -> String {
+    let mut named = names.iter().map(|n| n.trim()).filter(|n| !n.is_empty());
+    match (named.next(), names.len()) {
+        (None, _) => "MapCraft export".into(),
+        (Some(first), 1) => first.into(),
+        (Some(first), 2) => format!("{first} and 1 more"),
+        (Some(first), n) => format!("{first} and {} more", n - 1),
+    }
+}
+
+/// A file stem that is safe on macOS, Windows and Linux.
+fn file_stem(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+            c if c.is_control() => ' ',
+            c => c,
+        })
+        .collect();
+    let cleaned = cleaned.trim().trim_start_matches('.').trim();
+    let stem: String = cleaned.chars().take(80).collect();
+    if stem.trim().is_empty() {
+        "MapCraft export".into()
+    } else {
+        stem.trim_end().into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{file_stem, selection_name};
+
+    fn names(n: &[&str]) -> Vec<String> {
+        n.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_selection_is_named_after_its_items() {
+        assert_eq!(
+            selection_name(&names(&["Ridge traverse"])),
+            "Ridge traverse"
+        );
+        assert_eq!(
+            selection_name(&names(&["Ridge traverse", "Birch spring", "Valley walk"])),
+            "Ridge traverse and 2 more"
+        );
+        assert_ne!(selection_name(&names(&["", "Birch spring"])), "Selection");
+    }
+
+    #[test]
+    fn file_names_are_safe_everywhere() {
+        let stem = file_stem("../Col: Lys / Gnifetti?");
+        assert!(!stem.contains(['/', '\\', ':', '?']));
+        assert!(!stem.starts_with('.'));
+        assert_eq!(file_stem("   "), "MapCraft export");
+        assert!(file_stem(&"x".repeat(200)).chars().count() <= 80);
     }
 }

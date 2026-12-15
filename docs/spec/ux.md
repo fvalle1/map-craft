@@ -64,7 +64,7 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - The status bar summary for a selected track shows distance, moving time, elapsed time, ascent and descent.
 
 - **System file dialogs** (user feedback, 2026-12-15). Wherever the user picks a file or folder, MapCraft opens the operating system's own open/save panel (on macOS the standard Finder panel, with its sidebar, recent places and search), filtered to the relevant types:
-  - Import (GPX; later KML, FIT, TCX, CSV) and Export (save panel with a proposed file name);
+  - Import (GPX; later KML, FIT, TCX, CSV) and Export (save panel with a proposed file name: a list's name; for a selection, the item's name or "First item and N more"; for the whole library, "MapCraft library" and the date; never a generic word);
   - Import from the reference app: a folder panel starting at its default library folder; a `.bclibrary` package is accepted as a library;
   - opening a map (`.gmap` bundle or `.img` file), choosing a device folder, the library location, backups and restore, routing extracts (`.osm.pbf`) and DEM folders.
 
@@ -116,6 +116,16 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - **Drag and drop:**
   - Dragging items onto a list adds them. ⌥-drag copies.
   - Dropping a GPX/KML/FIT/TCX file on a list imports into that list.
+- **Importing something already in the library** (user decision, 2026-12-15: ask, never skip silently). Applies to every import: GPX and later formats, files dropped on a list, device receive, and the reference-app library (§13).
+  - Before anything is written, MapCraft checks which incoming items were imported before (same source file content and item, or for the reference app the same source record). If none, the import just runs.
+  - If some were, a sheet shows "*N* of *M* items are already in your library", listing each with its type, when it was imported and whether it changed since: *edited in MapCraft*, *changed in the source*, or *unchanged*.
+  - The choices, for all of them at once, with per-item overrides in the list:
+    - **Skip** — import only the new items;
+    - **Import as copies** — bring them in again beside the existing ones, named "Name (2)";
+    - **Replace** — update the existing items from the source, keeping their identity and list memberships; items edited in MapCraft are flagged so the user sees what would be overwritten;
+    - **Cancel** — import nothing.
+  - No choice is preselected for Replace; the default button is Skip only when every duplicate is *unchanged*. The whole import is one undoable step, and the report says what happened to each group ("3 new, 2 skipped, 1 replaced").
+  - Headless (CLI, automation): `--on-duplicate skip|copy|replace`. Without it, an import that meets duplicates writes nothing and lists them, so scripts never decide silently either.
 - **Items pane:**
   - Columns: name, type icon, date, distance, ascent.
   - Sortable by clicking the header.
@@ -553,7 +563,7 @@ The report names each one and says why.
 
 - **Read-only source:** the source files are copied to a temp folder before parsing, because the reference app may be running. The source folder is never modified.
 - **One step:** the whole import is a single undoable step.
-- **Re-running:** a second run skips items already imported, matched by the source record's identity. It reports "N new, N already imported".
+- **Re-running:** a second run finds items already imported, matched by the source record's identity, and asks what to do with them (§2, "Importing something already in the library"): skip, import as copies or replace. It never skips silently. The report says "N new, N skipped, N copied, N replaced".
 - **Partial failure:**
   - Unparseable records are listed by name where readable, with the advice to export those items from the reference app as GPX.
   - The rest of the import continues.
