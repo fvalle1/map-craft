@@ -26,7 +26,7 @@
   Button  Sort by distance
   Button  Sort by ascent
   Image  Map, Local tiles. Centre 44.39000, 7.55000. Zoom 13.0. North at 0 degrees. 0 items selected.
-  Status  Leg 1 failed · no graph loaded. Start with --graph
+  Status  Leg 1 failed · no graph loaded. File → Plan route or --graph
   Button  Keep this failed leg straight
   Button  Reset north up
   Button  Zoom in

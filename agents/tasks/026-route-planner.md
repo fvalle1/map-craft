@@ -1,5 +1,5 @@
 # 026 Plan hikes and manage graphs on the desktop
-Status: claimed
+Status: review
 Owner: app agent (Codex)
 Branch: task/026-route-planner (PR #60)
 Depends on: 001, 004, 016 and 022 (merged)

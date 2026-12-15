@@ -992,3 +992,27 @@ fn hiding_tracks_removes_their_grade_overlay() -> Result<(), Box<dyn std::error:
     }));
     Ok(())
 }
+#[test]
+fn palette_opens_the_route_planner_without_switching_tools() {
+    let (mut app, _, _) = fixture();
+    let ctx = context();
+    frame(&mut app, &ctx, 1100., None);
+    let initial = app.engine().view.tool;
+    cmd(&mut app, &ctx, Key::K);
+    frame(&mut app, &ctx, 1100., None);
+    input(
+        &mut app,
+        &ctx,
+        vec![Event::Text("route.plan".into())],
+        Modifiers::NONE,
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Enter));
+    let tree = frame(&mut app, &ctx, 1100., None);
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label() == Some("Graph or .osm.pbf path"))
+    );
+    frame(&mut app, &ctx, 1100., Some(Key::Escape));
+    assert_eq!(app.engine().view.tool, initial);
+}
