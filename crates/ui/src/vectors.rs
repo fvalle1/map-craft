@@ -43,8 +43,8 @@ impl Desktop {
     pub(super) fn vector_controls(&mut self, ui: &mut egui::Ui) {
         ui.set_width(338.);
         ui.heading("Base map");
-        ui.label("Unpacked .gmap folder or .osm.pbf walking network");
-        ui.label("Standard features only. Packed IMG and custom styles are unavailable.");
+        ui.label("Choose a .gmap folder, .img map or .osm.pbf walking network.");
+        ui.label("Maps use built-in styles and markers. Custom TYP styles, NT maps and locked maps are unsupported.");
         if let Some(path) = ui.input(|s| s.raw.dropped_files.first().and_then(|f| f.path.clone())) {
             self.vectors.path = path.to_string_lossy().into_owned();
         }

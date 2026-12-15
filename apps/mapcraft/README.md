@@ -191,16 +191,20 @@ MAPCRAFT_SNAPSHOT_DIR="$PWD/apps/mapcraft/tests/snapshots" cargo test -p mapcraf
 
 ### Offline vector maps
 
-Open **Layers**, paste or drop an unpacked `.gmap` folder, and choose **Open map**.
+Open **Layers**, paste or drop a `.gmap` folder or `.img` file, and choose **Open map**.
 The camera stays where it is. Use **Show coverage** to jump into the product.
-You can also start the desktop with `--gmap /path/to/region.gmap`, or supply
+You can also start the desktop with `--gmap /path/to/region.gmap` or
+`--vector-map /path/to/region.img`. Use
 `--vector-map /path/to/network.osm.pbf` for the walking network only.
 
-This preview renders standard loose TRE, RGN and Western European LBL sections
-with built-in styles. Packed IMG files, extended objects, routing labels, custom
-TYP styles and encrypted products are unsupported. Some trails, features or
-names may be missing or styled differently. The map is independent of the
-routing graph. No source map is copied into the library.
+The desktop and CLI use the same reader for loose sections and packed IMG
+tiles. Both use built-in styles and markers. Custom TYP styles, product
+symbols, NT maps and locked products are unsupported. Some features or names
+may be missing or styled differently. The map is independent of the routing
+graph. No source map is copied into the library.
+
+For local reader and renderer tests, set `MAPCRAFT_TEST_GMAP` to a single
+`.gmap` bundle or a folder containing bundles. Tests read each bundle in place.
 
 ### Track tools
 
