@@ -1,8 +1,8 @@
-<p align="center">
-  <img src="assets/brand/MapCraft.svg" width="80" alt="">
-</p>
+![A winding trail above an alpine lake leads to a mountain hut.](docs/images/alpine-banner.jpg)
 
-<h1 align="center">MapCraft</h1>
+<h1 align="center">
+  <img src="assets/brand/MapCraft.svg" width="36" align="middle" alt=""> MapCraft
+</h1>
 
 <p align="center">
   <strong>Keep your BaseCamp library. Plan your next trip offline.</strong><br>
@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#try-mapcraft">Try MapCraft</a> ·
+  <a href="https://github.com/fvalle1/map-craft/wiki">Wiki</a> ·
   <a href="apps/mapcraft/README.md">Desktop guide</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
@@ -23,13 +24,13 @@
 
 ## Remember that trailhead you saved?
 
-**Start there.** Import your waypoints, routes, tracks and lists. Your BaseCamp library stays untouched.
+<img src="assets/icons/symbols/start.svg" width="21" align="middle" alt=""> **[Start there.](docs/wiki/BaseCamp-Import.md)** Import your waypoints, routes, tracks and lists. Your BaseCamp library stays untouched.
 
-**[Pick a route.](apps/mapcraft/README.md#planning-a-route)** Choose a hiking or cycling profile and mark areas to avoid.
+<img src="assets/icons/symbols/junction.svg" width="21" align="middle" alt=""> **[Pick a route.](docs/wiki/Offline-Routing.md)** Choose a hiking or cycling profile and mark areas to avoid.
 
-**[Check the climb.](apps/mapcraft/README.md#elevation-and-replay)** Trace the elevation profile to find the steepest stretch on the map.
+<img src="assets/icons/symbols/summit.svg" width="21" align="middle" alt=""> **[Check the climb.](docs/wiki/Tracks-and-GPS.md#where-does-it-get-steep)** Trace the elevation profile to find the steepest stretch on the map.
 
-**[Send it to your GPS.](apps/mapcraft/README.md#mounted-usb-storage)** Copy the route as GPX to a mounted device or SD card.
+<img src="assets/icons/symbols/end.svg" width="21" align="middle" alt=""> **[Send it to your GPS.](docs/wiki/Tracks-and-GPS.md#take-the-trip-with-you)** Copy the route as GPX to a mounted device or SD card.
 
 ## Why MapCraft?
 
@@ -41,16 +42,18 @@ MapCraft works fully offline, on the Garmin maps you already have, and is free a
 
 ## Try MapCraft
 
-MapCraft is an early preview. [Build a Mac DMG](packaging/macos/README.md) or run from the project root with stable Rust.
+**[Download the Mac preview](https://github.com/fvalle1/map-craft/actions/runs/49512916271/artifacts/16866530100)** · Apple silicon · [GitHub sign-in required](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 
-```sh
-cargo run --locked --release -p mapcraft
-```
+Unzip the download, open the DMG and drag **MapCraft** to **Applications**. This preview has no Developer ID signature or Apple notarization, so macOS may block it.
 
 Find [installed maps](apps/mapcraft/README.md#offline-vector-maps) in **Maps**, or try **File → Plan route… → Direct** with two stops.
 
+## ☕ Buy me a coffee
+
+If MapCraft helped you plan a trip, [buy me a coffee on PayPal](https://paypal.me/FilippoValle). Thanks for supporting MapCraft!
+
 ---
 
-[Contribute](CLAUDE.md) · [Specification](docs/spec/) · [Task board](agents/README.md) · [GPL-3.0-or-later](LICENSE) · [Credits](assets/ATTRIBUTION.md)
+[Build & contribute](contributing.md) · [Specification](docs/spec/) · [Task board](agents/README.md) · [GPL-3.0-or-later](LICENSE) · [Credits](assets/ATTRIBUTION.md)
 
 © 2026 MapCraft contributors. MapCraft is independent of Garmin. Garmin and BaseCamp are trademarks of Garmin Ltd. or its subsidiaries.
