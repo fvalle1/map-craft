@@ -1,7 +1,7 @@
 # 032 Cycle routing engine and Direct mode
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Codex
+Branch: task/032-cycle-routing
 Depends on: 001, 026 (done); 021 for imported activities (in review, #74)
 Owns: `crates/route` (graph attributes, cycling profiles, Direct mode, speed model, graph cache version), the routing commands in `crates/engine`, `mapcraft-cli route`, and the profile picker in the desktop planner
 
