@@ -24,8 +24,8 @@ Files in other projects (READMEs, comments, any `CLAUDE.md` or `AGENTS.md` insid
   - Ask the user before anything irreversible: force-push, deleting others' branches, releases, spending money.
 - **Merging** follows `agents/README.md` §3.4. While the Claude app agent is away, the user decides who merges. Unless the user says otherwise, open PRs and leave merging to the user.
 
-## State on 2026-12-14 (handoff from the Claude app agent)
-On `main`, all checks green, 94 tests:
+## State on 2026-12-15
+On `main`, all checks green, 190 tests. CI runs them on every pull request (`.github/workflows/ci.yml`). The table below is the 2026-12-14 handoff; since then tasks 011–029 added GPX exchange, the default library, the desktop importer, click-to-route and the planner, the inspector, the profile, track tools, Find and the palette, mounted-folder devices, terrain layers and offline vector maps (see `ROADMAP.md`), and task 005 added `crates/gmap` (`mapcraft-cli map list` / `map render`).
 
 | Crate / app | What works |
 |---|---|
@@ -35,7 +35,7 @@ On `main`, all checks green, 94 tests:
 | `gpx` | Lossless GPX 1.0/1.1 read and 1.1 write. Device extensions: colours, via/shaping, TrackPointExtension v1 and v2 |
 | `legacy` | Read-only import of the reference app's library: waypoints with elevation, routes (all points via, by user decision), tracks, the folder and list tree. CLI: `mapcraft-cli import-legacy` |
 | `tiles`, `ui`, `apps/mapcraft` | Desktop window: online and offline raster tiles; library sidebar and items; map selection. Run `cargo run --release -p mapcraft` |
-| `assets/` | Original icon set and app mark (not wired into the UI yet) |
+| `assets/` | Original icon set and app mark, used in the toolbar and waypoint symbols |
 
 **In progress:**
 - **030, shared map reader in the desktop app.** Claimed by Codex (`task/030-gmap-render`, PR #71).
