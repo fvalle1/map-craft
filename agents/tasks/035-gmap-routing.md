@@ -1,11 +1,11 @@
 # 035 Route on the installed .gmap map
-Status: part A done (#94); part B open
+Status: review
 Owner: Astra (Codex)
-Branch: task/035-gmap-routing
+Branch: task/035-net-nod-research
 Depends on: 005, 030, 032 (done)
 Owns: a routable-line API in `crates/gmap` (no routing logic there), a graph builder from map lines in `crates/route` (new module; the OSM builder stays), graph-source selection in `crates/engine` routing commands, the planner's source messages in `crates/ui`, `mapcraft-cli route` options
 
-Part A is in PR #94. Part B remains separate research. Real-map and PBF comparisons require the opt-in environment variables.
+Part A merged in PR #94. [PR #113](https://github.com/fvalle1/map-craft/pull/113) records the Part B research and asks the app agent to update the format spec and source index.
 
 ## Goal
 Plan routes on the user's installed `.gmap` maps with no download and no extract (`docs/spec/ux.md` §7 "Where the routing graph comes from"; findings in `docs/spec/formats/img-format.md` §8). User decision, 2026-12-15: avoid downloads; the maps already on disk are the source.
@@ -20,6 +20,16 @@ Plan routes on the user's installed `.gmap` maps with no download and no extract
 
 ## Part B: NET/NOD (research, separate PR, may stop at a written finding)
 Decode one-way, road class and the foot/bicycle access bits from NOD Table A and NET1, from documentation only (OSM wiki NOD page, CC BY-SA; Herbert Oppmann's IMG subfiles PDF; Pinns notes) and differential observation on the user's maps. Do NOT read mkgmap source (mixed GPL-2-only files) or any code under an incompatible licence; check each project's licence before reading code (CLAUDE.md rule 5). Record findings in `docs/spec/formats/img-format.md` via the app agent (raise them in the PR).
+
+### Part B findings and handoff
+
+The public sources support a **five-byte Table A record** for the documented variant. They disagree on its contents. Keep one-way and access unknown in the planner and CLI.
+
+- [Oppmann, 2019-11-16, pp. 21–23](https://ge0mlib.com/papers/File_Formats/rvrs/Garmin_IMG_Subfiles.pdf#page=21) identifies the NOD header field at `0x23` as Table A's record size. This edition leaves NET and the NOD section bodies unfinished.
+- [Pinns, NET1](https://www.pinns.co.uk/osm/net.html) and [Willink, pp. 42–43](https://www.pinns.co.uk/osm/docs/expl_img2015.pdf#page=42) show variable-length road records. Labels, subdivision references and optional address fields affect the position of a NOD2 pointer. No fixed offset gives a direction or access mask.
+- The [OpenStreetMap Wiki contributors, NOD §2.4, revision 698792](https://wiki.openstreetmap.org/w/index.php?title=OSM_Map_On_Garmin/NOD_Subfile_Format&oldid=698792#Table_A) (CC BY-SA 2.0) suggest testing byte +3 for one-way (`0x10`) and class (`0x60`), and byte +4 for pedestrian and bicycle exclusions (`0x10` and `0x20`). These are **hypotheses** using zero-based bits. [Willink, p. 46](https://www.pinns.co.uk/osm/docs/expl_img2015.pdf#page=46) interprets +4 as a road identifier. Both descriptions allocate 32 bits to three bytes and place a toll bit outside an eight-bit field.
+
+`MAPCRAFT_TEST_GMAP` was unset. No differential checks ran. Before enforcing any flag, verify record alignment and match each candidate to the correct NET1 road and RGN segment. Check known pedestrian-only, bicycle-only, shared and one-way examples in both directions. Preserve the original orientation through overlay reversal and splitting. Report aggregate results only. Ambiguous matches must stay unknown.
 
 ## Acceptance
 - Synthetic tiles (extend `crates/gmap/tests/it/fixture.rs`): two crossing routable lines sharing a vertex give a junction; a non-routable line (no NET label) is never used; an overlay duplicate does not create parallel edges; two tiles meeting at a border are joined; a `(T4)` label is excluded under max SAC T3.
