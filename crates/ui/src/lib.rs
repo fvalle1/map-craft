@@ -604,6 +604,32 @@ fn toggled(active: bool) -> Toggled {
     }
 }
 
+/// The title row of a floating window: the close button sits on the left,
+/// as on macOS, followed by the title. Returns true when close was clicked.
+/// Windows using it set `.title_bar(false)`.
+fn title_row(ui: &mut Ui, t: &Theme, title: &str) -> bool {
+    let mut close = false;
+    ui.horizontal(|ui| {
+        let r = ui
+            .add(
+                egui::Button::new(egui::RichText::new("×").font(t.body.clone()))
+                    .frame(false)
+                    .min_size(egui::Vec2::splat(t.control * 0.75)),
+            )
+            .on_hover_text("Close");
+        node(ui, r.id, Role::Button, &format!("Close {title}"));
+        close = r.clicked();
+        ui.label(
+            egui::RichText::new(title)
+                .font(t.body.clone())
+                .strong()
+                .color(t.text),
+        );
+    });
+    ui.separator();
+    close
+}
+
 fn node(ui: &Ui, id: egui::Id, role: Role, name: &str) {
     ui.ctx().accesskit_node_builder(id, |n| {
         n.set_role(role);

@@ -45,7 +45,7 @@
   Button  Notifications · Close panel [toggled=True] [expanded=true]
   Status  Centre 44.39000°, 7.55000°. Offline. Zoom 13.0
   Window  Notifications
+    Button  Close Notifications
     Button  Clear history
     Status  Exported 2 waypoints to GPX.
     Label  Imported 2 waypoints, 1 route and 1 track.
-    Button  Close window

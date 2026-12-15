@@ -445,16 +445,25 @@ impl Desktop {
         } else {
             "Find"
         };
+        let scroll = map.height() < t.side * 2.;
         egui::Window::new(title)
-            .open(&mut open)
-            .collapsible(false)
-            .vscroll(map.height() < t.side * 2.)
+            .title_bar(false)
             .resizable(false)
             .default_pos(egui::pos2(t.gap, t.bar + t.gap))
             .show(ctx, |ui| {
-                action = find.contents(ui, self, map, t);
-                if let Some(error) = &find.error {
-                    ui.label(error);
+                if crate::title_row(ui, t, title) {
+                    open = false;
+                }
+                let mut body = |ui: &mut Ui| {
+                    action = find.contents(ui, self, map, t);
+                    if let Some(error) = &find.error {
+                        ui.label(error);
+                    }
+                };
+                if scroll {
+                    egui::ScrollArea::vertical().show(ui, body);
+                } else {
+                    body(ui);
                 }
             });
         if !open || ctx.input(|i| i.key_pressed(Key::Escape)) {

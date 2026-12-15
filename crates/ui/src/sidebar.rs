@@ -568,22 +568,26 @@ impl Desktop {
         self.update_map_discovery(ctx);
         if self.layers {
             let mut open = self.layers;
+            let t = crate::Theme::new(ctx.style().visuals.dark_mode);
             egui::Window::new("Maps")
-                .vscroll(true)
+                .title_bar(false)
                 .max_height(ctx.screen_rect().height() * 0.8)
-                .open(&mut open)
                 .resizable(false)
-                .collapsible(false)
                 .show(ctx, |ui| {
-                    self.vector_controls(ui, map_area);
-                    ui.separator();
-                    let overlay = &mut self.browser.overlay;
-                    ui.checkbox(&mut overlay.waypoints, "Waypoints");
-                    ui.checkbox(&mut overlay.routes, "Routes");
-                    ui.checkbox(&mut overlay.tracks, "Tracks");
-                    ui.checkbox(&mut overlay.labels, "Labels");
-                    ui.separator();
-                    self.terrain_controls(ui);
+                    if crate::title_row(ui, &t, "Maps") {
+                        open = false;
+                    }
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        self.vector_controls(ui, map_area);
+                        ui.separator();
+                        let overlay = &mut self.browser.overlay;
+                        ui.checkbox(&mut overlay.waypoints, "Waypoints");
+                        ui.checkbox(&mut overlay.routes, "Routes");
+                        ui.checkbox(&mut overlay.tracks, "Tracks");
+                        ui.checkbox(&mut overlay.labels, "Labels");
+                        ui.separator();
+                        self.terrain_controls(ui);
+                    });
                 });
             self.layers = open;
         } else {
