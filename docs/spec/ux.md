@@ -305,11 +305,26 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
   - **Pace factor:** for time estimates.
 - **Avoid areas:** polygons drawn on the map and listed in the sidebar, each enabled or disabled per profile. They are exported with the library.
 - The routing graph is built from an OSM PBF extract for the region, in the background, and cached. The *Maps…* sheet shows which regions have a routing graph.
+- **Direct** is a built-in mode, not a profile: straight segments between the via points, with no graph. It works anywhere, offline, including off-trail sections and areas with no routing graph. Distance is geodesic; ascent and time come from the DEM, as for any route.
+- **Cycling profiles** (*Cycling (touring)*, later *Mountain bike*) route on the OSM network with bicycle rules: legal access for bicycles, one-way rules for bicycles, a preference for cycle infrastructure (cycleways, cycle lanes, signed cycle routes), surface and smoothness, and avoidance of steps and paths where cycling is not allowed. Time comes from a cycling speed model with climbing, not from Tobler. Task 032.
+- **Activities from the reference app** (§13). Every imported route keeps the activity it had and the line the reference app calculated, unchanged. What happens when the user edits or recalculates such a route:
+
+  | Imported activity | Recalculation in MapCraft |
+  |---|---|
+  | hiking, walking, mountaineering | with the matching walking profile (*Hiking*, *Walking*, *Alpine*) |
+  | direct | Direct mode |
+  | bicycle, touring bicycle, mountain bike | with the matching cycling profile, once it exists (task 032); until then as below |
+  | driving, motorcycling, lorry, motorhome, quad bike, off-road motorcycle, off-road vehicle | as below: MapCraft has no motor routing (§0) |
+
+  **"As below":** MapCraft never recalculates such a route silently. Editing a via point opens a choice: keep the imported line and join the moved point with straight segments, switch the route to Direct, or recalculate with a profile the user picks. The inspector says plainly that MapCraft cannot route for that activity. Each choice is one undoable step.
 
 **Accept:**
 
 - Lowering the max SAC grade never shortens a route; it can only lengthen it or make it unroutable.
 - Enabling an avoid area that a route crosses changes the route so it no longer enters the area, or reports that it can't.
+- A Direct route between two points is a single geodesic segment, whatever the graph says.
+- Importing a route never changes its line. A route with an activity MapCraft cannot route keeps its line until the user picks one of the offered choices.
+- With a cycling profile, a route never uses a way where bicycles are not allowed. Lowering the profile's tolerance for unpaved surfaces never makes a route use more of them.
 
 ---
 
