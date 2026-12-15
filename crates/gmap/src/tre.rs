@@ -38,6 +38,7 @@ pub struct Level {
 pub(crate) struct TreHeader {
     pub bounds: Rect,
     pub levels: Vec<Level>,
+    pub credit: String,
     tre2: (u32, u32),
     tre7: Option<(u32, u32, u16)>,
 }
@@ -88,6 +89,17 @@ pub(crate) fn read_header(tre: &mut PartReader) -> Result<TreHeader> {
     };
     let u32h = |o| u32_at(&head, o).unwrap_or(0);
     let (t1_off, t1_size) = (u32h(0x21), u32h(0x25));
+    // The first NUL-terminated notice between the header and TRE1 is the
+    // product credit displayed by the desktop. It is optional.
+    let notice_len = t1_off.saturating_sub(len as u32).min(1024);
+    let notice = tre.read_clamped(len as u32, notice_len)?;
+    let credit = String::from_utf8_lossy(&notice)
+        .split('\0')
+        .next()
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     let tre2 = (u32h(0x29), u32h(0x2D));
     let tre7 = (len >= 0x9A && head.len() >= 0x86)
         .then(|| (u32h(0x7C), u32h(0x80), u16_at(&head, 0x84).unwrap_or(0)))
@@ -115,6 +127,7 @@ pub(crate) fn read_header(tre: &mut PartReader) -> Result<TreHeader> {
     Ok(TreHeader {
         bounds,
         levels,
+        credit,
         tre2,
         tre7,
     })
@@ -198,8 +211,11 @@ pub(crate) fn read_rgn_header(rgn: &mut PartReader) -> Result<RgnHeader> {
         }
     };
     let data = section(0x15);
-    if data.len() == 0 && len < 0x1D {
-        return Err(format("RGN: header too short"));
+    if len < 0x1D
+        || len > size as usize
+        || (data.len() == 0 && u32_at(&head, 0x19).is_some_and(|n| n != 0))
+    {
+        return Err(format("RGN: truncated header or data"));
     }
     Ok(RgnHeader {
         data,
@@ -220,7 +236,11 @@ pub(crate) fn read_subdivs(
     let long = total - last;
     let need = long * 16 + last * 14;
     let (t2_off, t2_size) = header.tre2;
-    if (t2_size as usize) < need {
+    if (t2_size as usize) < need
+        || t2_off
+            .checked_add(t2_size)
+            .is_none_or(|end| end > tre.size())
+    {
         return Err(format("TRE: subdivision table too short"));
     }
     let raw = tre.read(t2_off, need as u32)?;

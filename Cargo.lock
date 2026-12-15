@@ -2824,7 +2824,9 @@ name = "render"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "encoding_rs",
  "geo",
+ "gmap",
  "image",
  "osm",
  "rstar",

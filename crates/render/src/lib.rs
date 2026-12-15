@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Offline vector sources. The spatial query and drawing stages are independent.
-mod loose;
 mod paint;
+mod product;
 use geo::Coord;
 use image::RgbaImage;
 use rstar::{AABB, Envelope, RTree, RTreeObject};
@@ -67,7 +67,7 @@ impl View {
 }
 #[derive(Debug)]
 enum Data {
-    Loose(loose::Bundle),
+    Product(Box<gmap::MapSource>),
     Index(RTree<Feature>),
 }
 #[derive(Debug)]
@@ -97,21 +97,16 @@ impl Map {
     pub fn open(path: &Path) -> io::Result<Self> {
         if path
             .extension()
-            .is_some_and(|s| s.eq_ignore_ascii_case("gmap"))
+            .is_some_and(|s| s.eq_ignore_ascii_case("gmap") || s.eq_ignore_ascii_case("img"))
         {
-            let (bundle, center, credit) = loose::open(path)?;
-            return Ok(Self {
-                data: Data::Loose(bundle),
-                center,
-                credit,
-            });
+            return product::open(path);
         }
         if !path
             .extension()
             .is_some_and(|s| s.eq_ignore_ascii_case("pbf"))
         {
             return Err(io::Error::other(
-                "Choose an unpacked .gmap folder or a walking network .osm.pbf file",
+                "Choose a .gmap folder, .img map or .osm.pbf walking network",
             ));
         }
         let extract = osm::read_pbf(BufReader::new(File::open(path)?))?;
@@ -143,7 +138,7 @@ impl Map {
     pub fn features(&self, z: u8, x: u32, y: u32) -> io::Result<Vec<Feature>> {
         let view = View::new(z, x, y)?;
         match &self.data {
-            Data::Loose(bundle) => bundle.features(view),
+            Data::Product(map) => product::features(map, view),
             Data::Index(tree) => {
                 let mut count = 0usize;
                 tree.locate_in_envelope_intersecting(&view.bounds)
@@ -160,6 +155,9 @@ impl Map {
     }
     pub fn tile(&self, z: u8, x: u32, y: u32) -> io::Result<RgbaImage> {
         let view = View::new(z, x, y)?;
+        if let Data::Product(map) = &self.data {
+            return product::tile(map, view);
+        }
         let features = self.features(z, x, y)?;
         if features.is_empty() {
             return Err(io::Error::new(

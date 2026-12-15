@@ -74,6 +74,10 @@ impl Rendered {
     pub fn rgba(&self) -> &[u8] {
         self.pixmap.data()
     }
+    /// Transfer the premultiplied pixel buffer to a display without a copy.
+    pub fn into_rgba(self) -> Vec<u8> {
+        self.pixmap.take()
+    }
     pub fn encode_png(&self) -> Result<Vec<u8>> {
         self.pixmap
             .encode_png()
@@ -153,6 +157,43 @@ pub fn render_view(
     draw(map, &proj, view.width, view.height, theme, font)
 }
 
+/// A Web Mercator tile with the same projection and drawing margin for
+/// feature queries, desktop pixels and cached PNGs.
+pub struct TileView(Proj);
+
+impl TileView {
+    pub fn new(z: u8, x: u32, y: u32) -> Result<Self> {
+        if z > 24 || u64::from(x) >= 1u64 << z || u64::from(y) >= 1u64 << z {
+            return Err(Error::Render("tile out of range".into()));
+        }
+        let world = world();
+        let res = world / (256.0 * 2f64.powi(i32::from(z)));
+        let left = -world / 2.0 + f64::from(x) * 256.0 * res;
+        let top = world / 2.0 - f64::from(y) * 256.0 * res;
+        let center_lon = (left + 128.0 * res) / world * 360.0;
+        Ok(Self(Proj {
+            left,
+            top,
+            res,
+            world,
+            center_lon,
+            zoom: z,
+        }))
+    }
+
+    pub fn features(&self, map: &MapSource, limits: Limits) -> Result<Features> {
+        map.features(
+            view_rect(&self.0, 256, 256),
+            zoom_to_bits(self.0.zoom),
+            limits,
+        )
+    }
+
+    pub fn render(&self, map: &MapSource, theme: &Theme, font: Option<&Font>) -> Result<Rendered> {
+        draw(map, &self.0, 256, 256, theme, font)
+    }
+}
+
 /// Renders the z/x/y Web Mercator tile (256 px), through `cache` if given.
 pub fn render_tile(
     map: &MapSource,
@@ -163,9 +204,7 @@ pub fn render_tile(
     font: Option<&Font>,
     cache: Option<&TileCache>,
 ) -> Result<(Vec<u8>, RenderStats)> {
-    if z > 24 || u64::from(x) >= 1u64 << z || u64::from(y) >= 1u64 << z {
-        return Err(Error::Render("tile out of range".into()));
-    }
+    let view = TileView::new(z, x, y)?;
     let key = cache.map(|c| c.key(map, z, x, y, theme, font.is_some()));
     if let (Some(c), Some(k)) = (cache, key.as_deref())
         && let Some(png) = c.get(k)
@@ -176,20 +215,7 @@ pub fn render_tile(
         };
         return Ok((png, stats));
     }
-    let world = world();
-    let res = world / (256.0 * 2f64.powi(i32::from(z)));
-    let left = -world / 2.0 + f64::from(x) * 256.0 * res;
-    let top = world / 2.0 - f64::from(y) * 256.0 * res;
-    let center_lon = (left + 128.0 * res) / world * 360.0;
-    let proj = Proj {
-        left,
-        top,
-        res,
-        world,
-        center_lon,
-        zoom: z,
-    };
-    let rendered = draw(map, &proj, 256, 256, theme, font)?;
+    let rendered = view.render(map, theme, font)?;
     let png = rendered.encode_png()?;
     if let (Some(c), Some(k)) = (cache, key.as_deref()) {
         c.put(k, &png)?;

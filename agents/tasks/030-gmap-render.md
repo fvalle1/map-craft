@@ -1,5 +1,5 @@
 # 030 Use the shared map reader for desktop vector maps
-Status: claimed
+Status: review
 Owner: Codex
 Branch: task/030-gmap-render (PR #71)
 Depends on: 005 and 020 (done)
