@@ -647,6 +647,23 @@ impl Library {
             .collect()
     }
 
+    /// Moves a folder to the end of the destination's folders and returns its old position.
+    pub fn move_folder(
+        &self,
+        id: FolderId,
+        parent: Option<FolderId>,
+    ) -> Result<Option<Folder>, Error> {
+        let before = self.folder(id)?;
+        if before.parent == parent {
+            return Ok(None);
+        }
+        let mut moved = before.clone();
+        moved.parent = parent;
+        moved.position = self.next_position("folder", "parent_id", parent.map(|id| id.0))?;
+        self.put_folder(&moved)?;
+        Ok(Some(before))
+    }
+
     /// Deletes a folder with its subfolders and lists. Items stay in the library.
     pub fn delete_folder(&self, id: FolderId) -> Result<(), Error> {
         self.conn.execute(
@@ -742,6 +759,19 @@ impl Library {
             .collect()
     }
 
+    /// Moves a list to the end of the destination's lists and returns its old position.
+    pub fn move_list(&self, id: ListId, folder: Option<FolderId>) -> Result<Option<List>, Error> {
+        let before = self.list(id)?;
+        if before.folder == folder {
+            return Ok(None);
+        }
+        let mut moved = before.clone();
+        moved.folder = folder;
+        moved.position = self.next_position("list", "folder_id", folder.map(|id| id.0))?;
+        self.put_list(&moved)?;
+        Ok(Some(before))
+    }
+
     pub fn delete_list(&self, id: ListId) -> Result<(), Error> {
         self.conn
             .execute("DELETE FROM list WHERE id = ?1", [id.0.as_bytes().to_vec()])?;
@@ -776,6 +806,25 @@ impl Library {
             }
             Ok(())
         })
+    }
+
+    /// Exact list membership for undo, including members currently in the Trash.
+    pub fn list_members(&self, id: ListId) -> Result<Vec<(ItemId, Membership)>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT item_id, position FROM list_item WHERE list_id = ?1 ORDER BY position",
+        )?;
+        let rows = stmt
+            .query_map([id.0.as_bytes().to_vec()], |r| {
+                Ok((
+                    ItemId(uuid_of(r, 0)?),
+                    Membership {
+                        list: id,
+                        position: r.get(1)?,
+                    },
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
     }
 
     /// The plain lists an item is in, with its position in each.

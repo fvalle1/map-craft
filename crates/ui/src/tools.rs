@@ -21,6 +21,7 @@ impl Desktop {
     }
 
     pub(super) fn activate(&mut self, tool: Tool) {
+        self.split.active = false;
         self.previous = None;
         self.drag_start = None;
         self.draft.clear();
@@ -37,6 +38,38 @@ impl Desktop {
         }
         if typing {
             return;
+        }
+        if ctx.input(|i| i.modifiers.command && !i.modifiers.alt && !i.modifiers.shift && i.key_pressed(Key::L)) {
+            self.open_add_picker();
+            return;
+        }
+        if let Some((focus, collection)) = self.collection_ui.focus
+            && ctx.memory(|m| m.has_focus(focus))
+        {
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter)) {
+                if self.selected_collection() == Some(collection) {
+                    self.rename_collection(collection);
+                } else {
+                    match collection {
+                        crate::collections_ui::Collection::List(id) => {
+                            if let Err(error) = self.open_view(View::List(id)) {
+                                self.notify(error.to_string());
+                            }
+                        }
+                        crate::collections_ui::Collection::Folder(id) => self.select_folder(id),
+                    }
+                }
+                return;
+            }
+            if ctx.input(|i| i.modifiers.shift && i.key_pressed(Key::F10)) {
+                return;
+            }
+            if ctx.input(|i| i.key_pressed(Key::Backspace) || i.key_pressed(Key::Delete)) {
+                if self.selected_collection() == Some(collection) {
+                    self.delete_collection(collection);
+                }
+                return;
+            }
         }
         if ctx.input(|i| i.modifiers.shift && i.key_pressed(Key::F10)) {
             self.open_track_tools(false);

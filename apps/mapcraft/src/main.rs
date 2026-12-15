@@ -89,8 +89,17 @@ fn run() -> Result<()> {
     let config = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| home.as_ref().map(|p| p.join(".config")));
+    let library_preference = config
+        .as_ref()
+        .map(|directory| directory.join("mapcraft/library-location"));
     if library.is_none() && output.is_none() {
-        library = Some(library::default_path()?);
+        library = library_preference
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .map_or_else(library::default_path, Ok)
+            .map(Some)?;
     }
     let storage = env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
@@ -179,6 +188,7 @@ fn run() -> Result<()> {
     if let Some(output) = output {
         return snapshot::save(app, &output, dark);
     }
+    app.set_library_location(library, library_preference);
     app.offer_migration();
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,

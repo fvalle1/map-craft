@@ -483,3 +483,5 @@ fn opt_in_review_and_import_through_the_desktop() {
             .is_empty()
     );
 }
+
+mod collections_split;

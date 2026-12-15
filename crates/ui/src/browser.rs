@@ -74,6 +74,7 @@ pub(super) enum Sort {
 
 pub(super) struct Browser {
     pub view: View,
+    pub folder: Option<FolderId>,
     pub folders: Vec<Folder>,
     pub lists: Vec<List>,
     pub collapsed: HashSet<FolderId>,
@@ -92,6 +93,7 @@ impl Browser {
     pub fn new(engine: &Engine) -> Result<Self, library::Error> {
         let mut browser = Self {
             view: View::All,
+            folder: None,
             folders: vec![],
             lists: vec![],
             collapsed: HashSet::new(),
@@ -174,6 +176,7 @@ impl Desktop {
 
     pub fn open_view(&mut self, view: View) -> Result<(), library::Error> {
         self.browser.load(&self.engine, view)?;
+        self.browser.folder = None;
         self.inspector = Default::default();
         self.engine
             .view
@@ -224,11 +227,15 @@ impl Desktop {
     }
 
     pub(super) fn refresh(&mut self) {
+        let folder = self.browser.folder;
         if let Err(e) = self.open_view(self.browser.view) {
             self.browser.rows.clear();
             self.browser.overlay.invalidate();
             self.engine.view.selection.clear();
             self.notify(format!("Could not refresh library. {e}"));
+        } else {
+            self.browser.folder =
+                folder.filter(|id| self.browser.folders.iter().any(|f| f.id == *id));
         }
     }
 

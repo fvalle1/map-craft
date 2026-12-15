@@ -1,8 +1,10 @@
 use super::{Camera, Desktop, Loader, Source, egui};
+use crate::file_picker::{Choice, Picker, starting_directory};
 use std::{io, path::PathBuf, sync::mpsc, time::Duration};
 #[derive(Default)]
 pub(super) struct VectorMaps {
     path: String,
+    picker: Picker,
     reading: Option<mpsc::Receiver<io::Result<Source>>>,
     previous: Option<Source>,
     pub typing: bool,
@@ -62,17 +64,31 @@ impl Desktop {
         self.vectors.typing = input.has_focus();
         let busy = self.vectors.reading.is_some();
         let enabled = !busy && !self.vectors.path.trim().is_empty();
+        let selected = self.vectors.picker.poll(ui.ctx());
         ui.horizontal_wrapped(|ui| {
-            if ui
+            let start = starting_directory(&self.vectors.path);
+            self.vectors.picker.button(
+                ui,
+                "Choose Map File…",
+                Choice::File("Offline maps", &["img", "gmap", "pbf"]),
+                start,
+            );
+            self.vectors
+                .picker
+                .button(ui, "Choose .gmap Folder…", Choice::Folder, start);
+            let submit = ui
                 .add_enabled(
                     enabled,
                     egui::Button::new(if busy { "Opening…" } else { "Open map" }),
                 )
                 .clicked()
-                || (enabled && input.lost_focus() && ui.input(|s| s.key_pressed(egui::Key::Enter)))
+                || (enabled && input.lost_focus() && ui.input(|s| s.key_pressed(egui::Key::Enter)));
+            if !busy
+                && let Some(path) =
+                    selected.or_else(|| submit.then(|| PathBuf::from(self.vectors.path.trim())))
             {
+                self.vectors.path = path.to_string_lossy().into_owned();
                 let (tx, rx) = mpsc::channel();
-                let path = PathBuf::from(self.vectors.path.trim());
                 match std::thread::Builder::new()
                     .name("map-index".into())
                     .spawn(move || {

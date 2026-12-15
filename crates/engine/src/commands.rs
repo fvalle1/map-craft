@@ -27,6 +27,8 @@ pub struct NewList {
     pub name: String,
     #[serde(default)]
     pub folder: Option<FolderId>,
+    #[serde(default)]
+    items: Vec<ItemId>,
     #[serde(skip)]
     created: Option<List>,
 }
@@ -53,6 +55,9 @@ impl Command for NewList {
                 l
             }
         };
+        if !self.items.is_empty() {
+            lib.add_to_list(list.id, &self.items)?;
+        }
         Ok(Outcome {
             message: format!("Created list \u{201c}{}\u{201d}", list.name),
             created: vec![list.id.0.to_string()],

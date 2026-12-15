@@ -3,6 +3,7 @@
 //! The MapCraft engine: every change to the library goes through a registered command,
 //! so the UI, `mapcraft-cli`, the command palette and MCP behave identically.
 
+mod collections;
 mod commands;
 mod devices;
 pub use devices::device_files;

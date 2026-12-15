@@ -1,5 +1,9 @@
 //! Preview on a worker, then import the snapshot only on confirmation.
-use crate::{Desktop, Theme, node};
+use crate::{
+    Desktop, Theme,
+    file_picker::{Choice, Picker, starting_directory},
+    node,
+};
 use eframe::egui::{self, Key, accesskit::Role};
 use legacy::LegacyData;
 use std::{path::PathBuf, sync::mpsc, time::Duration};
@@ -14,13 +18,12 @@ pub(super) struct Migration {
     data: Option<LegacyData>,
     error: Option<String>,
     keep_lists: bool,
-    browse: Option<crate::files::Folder>,
+    picker: Picker,
 }
 impl Migration {
     fn preview(&mut self) {
         self.data = None;
         self.error = None;
-        self.browse = None;
         let path = PathBuf::from(self.path.trim());
         let (tx, rx) = mpsc::channel();
         match std::thread::Builder::new()
@@ -30,45 +33,6 @@ impl Migration {
             }) {
             Ok(_) => self.reading = Some(rx),
             Err(e) => self.error = Some(e.to_string()),
-        }
-    }
-
-    fn choose(&mut self, dir: PathBuf) {
-        match crate::files::Folder::read(dir) {
-            Ok(folder) => self.browse = Some(folder),
-            Err(e) => self.error = Some(e.to_string()),
-        }
-    }
-
-    fn folders(&mut self, ui: &mut egui::Ui) {
-        let Some(folder) = &self.browse else { return };
-        let mut next = None;
-        ui.horizontal(|ui| {
-            if let Some(parent) = folder.path.parent()
-                && ui.button("Up").clicked()
-            {
-                next = Some(parent.to_owned());
-            }
-            ui.add(egui::Label::new(folder.path.to_string_lossy()).truncate());
-        });
-        egui::ScrollArea::vertical()
-            .max_height(130.)
-            .show(ui, |ui| {
-                for (name, dir) in &folder.entries {
-                    if *dir
-                        && ui
-                            .add(egui::Button::new(name).frame(false).truncate())
-                            .clicked()
-                    {
-                        next = Some(folder.path.join(name));
-                    }
-                }
-            });
-        if ui.button("Preview this folder").clicked() {
-            self.path = folder.path.to_string_lossy().into_owned();
-            self.preview();
-        } else if let Some(dir) = next {
-            self.choose(dir)
         }
     }
 
@@ -88,6 +52,8 @@ impl Migration {
 impl Desktop {
     pub(super) fn dialog_active(&self) -> bool {
         self.files.editing()
+            || self.collection_ui.modal()
+            || self.library_files.active()
             || self.migration.open
             || self.planner.open
             || self.track_tools.is_some()
@@ -196,6 +162,10 @@ impl Desktop {
             return;
         }
         let state = &mut self.migration;
+        if let Some(path) = state.picker.poll(ctx) {
+            state.path = path.to_string_lossy().into_owned();
+            state.preview();
+        }
         let mut submit = false;
         let response=egui::Modal::new(egui::Id::new("import-legacy")).show(ctx,|ui|{
             let theme=Theme::new(ui.visuals().dark_mode);
@@ -214,17 +184,17 @@ impl Desktop {
                 state.preview();
             }
             ui.horizontal(|ui|{
-                if ui.button("Choose…").clicked(){
-                    let home=std::env::var_os("HOME").or_else(||std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(||PathBuf::from("."));
-                    state.choose(home);
-                }
+                let directory = legacy::default_library_dir();
+                let start = starting_directory(&state.path).or(directory.as_deref());
+                state.picker.button(ui, "Choose Folder…", Choice::Folder, start);
+                #[cfg(target_os = "macos")]
+                state.picker.button(ui, "Choose .bclibrary Package…", Choice::File("Library package", &["bclibrary"]), start);
                 let enabled=state.reading.is_none()&&!state.path.trim().is_empty();
                 if ui.add_enabled(enabled,egui::Button::new("Preview")).clicked() || (enabled && text.lost_focus() && ctx.input(|i|i.key_pressed(Key::Enter))){
                     state.preview();ctx.request_repaint();
                 }
                 if state.reading.is_some(){ui.spinner();ui.label("Reading a copy…");}
             });
-            state.folders(ui);
             if let Some(error)=&state.error{ui.label(error);}
             if let Some(counts)=state.counts(){
                 ui.separator();
@@ -241,7 +211,7 @@ impl Desktop {
             ui.label("MapCraft matches known waypoint symbols, route activities and track colours. Photos, custom icons and routing settings stay in the source library.");
             ui.horizontal(|ui|{
                 if ui.button("Cancel").clicked(){ui.close()}
-                submit=ui.add_enabled(state.data.is_some() && state.browse.is_none(),egui::Button::new("Import library")).clicked();
+                submit=ui.add_enabled(state.data.is_some() && !state.picker.pending(),egui::Button::new("Import library")).clicked();
             });
         });
         if response.should_close() {

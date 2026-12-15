@@ -19,11 +19,12 @@ impl Desktop {
         });
         let max = self.loader.source().max_zoom;
         self.map_id = Some(r.id);
-        let zoom_box = self.tool() == engine::Tool::Zoom;
+        let zoom_box = !self.split.active && self.tool() == engine::Tool::Zoom;
         let hovered = r.hovered();
         let pointer = r.interact_pointer_pos().or_else(|| r.hover_pos());
         // A fast click on a different item isn't a double-click on the map.
-        let double = r.double_clicked()
+        let double = !self.split.active
+            && r.double_clicked()
             && pointer
                 .zip(self.last_map_click)
                 .is_some_and(|(a, b)| a.distance(b) < t.hit_radius);
@@ -35,6 +36,7 @@ impl Desktop {
         }
         if !self.dialog_active()
             && !self.vectors.typing
+            && !self.split.active
             && self.edit.is_none()
             && (r.has_focus() || ui.memory(|m| m.focused().is_none()))
         {
@@ -92,7 +94,8 @@ impl Desktop {
         if r.drag_started() && zoom_box {
             self.drag_start = ui.input(|s| s.pointer.press_origin())
         }
-        let shaping = self.tool() == engine::Tool::Route
+        let shaping = !self.split.active
+            && self.tool() == engine::Tool::Route
             && self.routing.handle_drag(&r, self.camera, area, t);
         if r.dragged() && !zoom_box && !shaping {
             self.camera.pan(r.drag_delta());
@@ -120,6 +123,7 @@ impl Desktop {
         self.draw_tiles(ui, area, t);
         self.paint_terrain(ui, area, t);
         self.data_layer(ui, t, area, &r, double);
+        self.split_map(ui, t, area, &r);
         let center = self.camera.center();
         let summary = format!(
             "Map, {}. Centre {:.5}, {:.5}. Zoom {:.1}. North at {:.0} degrees. {} items selected.",
@@ -146,7 +150,9 @@ impl Desktop {
         }
         if hovered {
             ui.ctx().set_cursor_icon(
-                if !matches!(self.tool(), engine::Tool::Pan | engine::Tool::Select) {
+                if self.split.active
+                    || !matches!(self.tool(), engine::Tool::Pan | engine::Tool::Select)
+                {
                     egui::CursorIcon::Crosshair
                 } else if r.dragged() {
                     egui::CursorIcon::Grabbing
