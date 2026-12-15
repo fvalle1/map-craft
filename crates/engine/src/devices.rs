@@ -1,7 +1,7 @@
-//! GPX-only transfer to a folder explicitly designated by the user.
+//! Read GPX and FIT, send GPX to a folder explicitly designated by the user.
 //! No volume discovery or automatic writes.
 use crate::OnDuplicate;
-use crate::{Command, Error, ImportGpx, Outcome, exchange::convert, tracks};
+use crate::{Command, Error, ImportFile, Outcome, exchange::convert, tracks};
 use library::{ItemId, Library};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -38,7 +38,7 @@ fn gpx_dir(root: &Path, create: bool) -> Result<PathBuf, Error> {
         return Ok(root.join("GPX"));
     } else {
         return Err(failure(
-            "Choose a folder containing GPX or Garmin. MTP and FIT are unsupported",
+            "Choose a folder containing GPX or Garmin. MTP is unsupported",
         ));
     };
     let dir = parent.join("GPX");
@@ -48,26 +48,60 @@ fn gpx_dir(root: &Path, create: bool) -> Result<PathBuf, Error> {
     Ok(dir)
 }
 
-fn gpx_file(name: &str) -> bool {
+fn safe_file(name: &str, extension: &str) -> bool {
     !name.contains(['/', '\\', ':', '\0'])
         && !name.starts_with('.')
         && Path::new(name)
             .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("gpx"))
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
+}
+
+fn device_path(root: &Path, file: &str) -> Result<PathBuf, Error> {
+    let dir = gpx_dir(root, false)?;
+    let path = if safe_file(file, "gpx") {
+        dir.join(file)
+    } else if let Some((folder, name)) = file.split_once('/')
+        && matches!(folder, "Activities" | "Courses")
+        && safe_file(name, "fit")
+        && let Some(parent) = dir.parent()
+    {
+        let fit_dir = parent.join(folder);
+        if !directory(&fit_dir)? {
+            return Err(failure("Missing activity or course folder"));
+        }
+        fit_dir.join(name)
+    } else {
+        return Err(failure("Choose a GPX file or FIT activity or course"));
+    };
+    if !fs::symlink_metadata(&path).map_err(failure)?.is_file() {
+        return Err(failure("Choose a regular file"));
+    }
+    Ok(path)
 }
 
 /// The file picker and CLI use the same mounted folder layout.
 pub fn device_files(root: &Path) -> Result<Vec<String>, Error> {
     let dir = gpx_dir(root, false)?;
     let mut files = Vec::new();
-    if directory(&dir)? {
+    let parent = dir
+        .parent()
+        .ok_or_else(|| failure("Missing device directory"))?;
+    for (folder, extension) in [("GPX", "gpx"), ("Activities", "fit"), ("Courses", "fit")] {
+        let dir = parent.join(folder);
+        if !directory(&dir)? {
+            continue;
+        }
         for entry in fs::read_dir(dir).map_err(failure)? {
             let entry = entry.map_err(failure)?;
             if entry.file_type().map_err(failure)?.is_file()
                 && let Ok(name) = entry.file_name().into_string()
-                && gpx_file(&name)
+                && safe_file(&name, extension)
             {
-                files.push(name);
+                files.push(if folder == "GPX" {
+                    name
+                } else {
+                    format!("{folder}/{name}")
+                });
             }
         }
     }
@@ -81,7 +115,7 @@ pub(super) struct Receive {
     folder: PathBuf,
     file: String,
     #[serde(skip)]
-    import: Option<ImportGpx>,
+    import: Option<ImportFile>,
     on_duplicate: Option<OnDuplicate>,
     #[serde(default)]
     overrides: BTreeMap<ItemId, OnDuplicate>,
@@ -96,14 +130,8 @@ impl Command for Receive {
     }
     fn apply(&mut self, lib: &Library, now: i64) -> Result<Outcome, Error> {
         if self.import.is_none() {
-            if !gpx_file(&self.file) {
-                return Err(failure("Choose a GPX filename in the device folder"));
-            }
-            let path = gpx_dir(&self.folder, false)?.join(&self.file);
-            if !fs::symlink_metadata(&path).map_err(failure)?.is_file() {
-                return Err(failure("Choose a regular GPX file"));
-            }
-            let mut import = ImportGpx::new(path, None);
+            let path = device_path(&self.folder, &self.file)?;
+            let mut import = ImportFile::new(path, None);
             import.device = true;
             import.on_duplicate = self.on_duplicate;
             import.overrides = std::mem::take(&mut self.overrides);

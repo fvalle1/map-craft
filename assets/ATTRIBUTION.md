@@ -146,3 +146,10 @@ uses the shared GPL-3.0-or-later reader credited above.
 The two-tile network in `crates/gmap/tests/it/fixture.rs` is original
 MapCraft test data. The road records, names and coordinates are synthetic.
 The route, engine, desktop and CLI tests share this generator.
+
+## FIT import
+
+The FIT writer in `crates/fit/tests/it/fixture.rs` generates original synthetic
+records for the parser, engine, desktop and CLI tests. No device files were
+copied. The reader uses [fitparser 0.12.0](https://crates.io/crates/fitparser/0.12.0)
+under the [MIT licence](https://github.com/stadelmanma/fitparse-rs/blob/7980f4599e01109aff3d0fc2dee1ae520cb4b6e5/LICENSE).

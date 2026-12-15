@@ -531,3 +531,5 @@ fn legacy_review_replaces_only_changed_records_and_undo_restores_the_import_date
     assert_eq!(e.library().get_item(north.0).unwrap(), original);
     assert_eq!(snapshot(&e), initial);
 }
+
+mod fit_exchange;

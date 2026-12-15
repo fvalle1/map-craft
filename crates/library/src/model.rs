@@ -106,6 +106,15 @@ impl Geometry {
     }
 }
 
+/// One sample at a track point, in bpm, rpm, degrees Celsius and watts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SensorSample {
+    pub heart_rate: Option<f64>,
+    pub cadence: Option<f64>,
+    pub temperature: Option<f64>,
+    pub power: Option<f64>,
+}
+
 /// A waypoint, route or track with everything the library stores about it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
@@ -123,6 +132,8 @@ pub struct Item {
     /// Data without a column of its own: links, address, legacy symbol name.
     pub extra: serde_json::Value,
     pub geometry: Geometry,
+    /// Segment number to samples in point order. Absent for segments without readings.
+    pub sensors: std::collections::BTreeMap<usize, Vec<SensorSample>>,
 }
 
 impl Item {
@@ -139,6 +150,7 @@ impl Item {
             trashed_at: None,
             extra: serde_json::Value::Object(Default::default()),
             geometry,
+            sensors: Default::default(),
         }
     }
     pub fn kind(&self) -> Kind {

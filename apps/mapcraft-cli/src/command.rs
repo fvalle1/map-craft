@@ -12,9 +12,9 @@ pub const USAGE: &str = "  mapcraft-cli command list [--json]
     Imports and device.receive accept --on-duplicate skip|copy|replace.
     device.preview / device.send  {\"items\":[\"UUID\"],\"max_points\":500,\"routes_as_tracks\":false}
     device.receive  {\"file\":\"walk.gpx\"}
-    Mounted GPX folders only. MTP, FIT and eject are unsupported.
+    Receive GPX files, Activities/ride.fit or Courses/trip.fit. Send GPX only. MTP and eject are unsupported.
     Uses the desktop library by default.
-    library.import  {\"path\":\"walk.gpx\"}  (optional list UUID)
+    library.import  {\"path\":\"walk.gpx\"}  (GPX or FIT, optional list UUID)
     library.export  {\"path\":\"out.gpx\"}   (optional list UUID or items array)";
 
 pub fn main(args: &[String]) -> Result<()> {

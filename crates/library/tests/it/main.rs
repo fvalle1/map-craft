@@ -337,3 +337,39 @@ fn damaged_geometry_is_an_error_not_a_panic() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sensor_migration_preserves_existing_tracks_and_checks_alignment() {
+    let dir = std::env::temp_dir().join(format!("mapcraft-v1-{}", ItemId::new().0));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("old.mapcraft");
+    let mut t = track("walk", 1);
+    Library::open(&path).unwrap().put_item(&t).unwrap();
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch("ALTER TABLE geometry DROP COLUMN sensors; PRAGMA user_version=1;")
+            .unwrap();
+    }
+    assert_eq!(
+        Library::open_for_preview(&path)
+            .unwrap()
+            .get_item(t.id)
+            .unwrap(),
+        t
+    );
+    {
+        let db = Library::open(&path).unwrap();
+        assert_eq!(db.get_item(t.id).unwrap(), t);
+        let sample = SensorSample {
+            cadence: Some(70.),
+            ..Default::default()
+        };
+        t.sensors.insert(1, vec![sample; 2]);
+        db.put_item(&t).unwrap();
+        let mut bad = t.clone();
+        bad.sensors.insert(1, vec![sample]);
+        assert!(db.put_item(&bad).is_err());
+    }
+    assert_eq!(Library::open(&path).unwrap().get_item(t.id).unwrap(), t);
+    std::fs::remove_dir_all(dir).unwrap();
+}

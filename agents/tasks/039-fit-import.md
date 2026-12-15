@@ -1,7 +1,7 @@
 # 039 Import FIT files
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: Codex
+Branch: task/039-fit-import
 Depends on: 014 (GPX import), 036 (duplicate choice; if 036 is not merged yet, use its plan/apply API once it lands, or the current skip behaviour, and say which in the PR)
 Owns: a new `crates/fit` (L1, wraps `fitparser`, no egui), the FIT path in `crates/engine` import (`library.import` accepting `.fit`), sensor-data storage in `crates/library`, GPX export of sensor data in `crates/engine/src/exchange`, the FIT filter in File ▸ Import and drops in `crates/ui`, device receive reading `Garmin/Activities` and `Garmin/Courses`, `mapcraft-cli import`
 

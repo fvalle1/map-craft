@@ -12,7 +12,8 @@ mod store;
 pub mod track_colors;
 
 pub use model::{
-    Folder, FolderId, Geometry, Item, ItemId, Kind, List, ListId, RoutePoint, Segment, Summary,
+    Folder, FolderId, Geometry, Item, ItemId, Kind, List, ListId, RoutePoint, Segment,
+    SensorSample, Summary,
 };
 pub use rule::{Clause, Rule};
 pub use store::{Library, Membership, View};
