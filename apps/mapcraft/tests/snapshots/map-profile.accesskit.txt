@@ -1,4 +1,5 @@
   Button  File
+  Button  Edit
   Button  Find
   Button  Select (V) [selected=true]
   Button  Pan (H) [selected=false]
@@ -7,7 +8,8 @@
   Button  Route (R) [selected=false]
   Button  Track (T) [selected=false]
   Button  Measure (M) [selected=false]
-  Button  Data layers [expanded=false]
+  Button  Maps [expanded=false]
+  Button  Split Track
   Button  Reverse scroll direction [toggled=False]
   Button  Hide sidebar [toggled=True]
   Button  Hide elevation profile [toggled=True]
@@ -17,7 +19,7 @@
   Button  Recently imported · 7 days [selected=false] [toggled=False]
   Button  Unlisted [selected=false] [toggled=False]
   Button  Trash [selected=false] [toggled=False]
-  Button  ▾  Weekend walks [selected=false] [toggled=False] [expanded=true]
+  Button  Weekend walks [selected=false] [toggled=False] [expanded=true]
   Button  North valley [selected=false] [toggled=False]
   Button  + List
   Button  + Folder
@@ -35,8 +37,8 @@
   Button  Reset north up
   Button  Zoom in
   Button  Zoom out
+  Button  MapCraft · Synthetic terrain [expanded=false]
   Label  1 km
-  Label  MapCraft · Synthetic terrain
   Button  Collapse Elevation profile [expanded=true]
   Button  Switch profile between distance and time [toggled=False]
   Button  Play or pause track [toggled=False]
@@ -44,6 +46,7 @@
   Button  Show steep grade bands [toggled=False]
   Button  New track from profile range
   Slider  Elevation profile. 5.45 km · 965 m. Range · 4.13 km  ·  ↑ 98 m  ↓ 19 m  ·  +1.9%  ·  0:40:00. Arrow keys move. Shift and arrows select a range.
+  Button  Split Here at Profile Cursor
   Button  Collapse Inspector [expanded=true]
   TextInput  Name
   Button  Pine
@@ -55,6 +58,9 @@
   TextInput  Activity
   MultilineTextInput  Notes
   Button  Segment 1 · 10 points
+  Button  Split Track on Map
+  SpinButton  Split point · 3.14 km
+  Button  Split at Point
   Button  Save
   Button  Cancel
   Button  Notifications [toggled=False] [expanded=false]

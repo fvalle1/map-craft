@@ -115,7 +115,7 @@ fn named_controls_receive_keyboard_focus_in_panel_order() {
         "Pan (H)",
         "Zoom box (Z)",
         "Measure (M)",
-        "Data layers",
+        "Maps",
         "Reverse scroll direction",
         "Hide sidebar",
         "Hide elevation profile",
@@ -165,7 +165,7 @@ fn only_active_tool_is_selected_in_the_accessibility_tree() {
         let tools: Vec<_> = reading_order(&tree)
             .into_iter()
             .skip_while(|n| n.label() != Some("Select (V)"))
-            .take_while(|n| n.label() != Some("Data layers"))
+            .take_while(|n| n.label() != Some("Maps"))
             .filter(|n| n.role() == egui::accesskit::Role::Button)
             .collect();
         assert!(tools.iter().any(|n| n.label() == Some(expected)));
@@ -485,3 +485,68 @@ fn opt_in_review_and_import_through_the_desktop() {
 }
 
 mod collections_split;
+
+#[test]
+fn long_map_credits_show_one_line_until_hovered_or_clicked() {
+    let credit = "Map data from the contributors of a test project, licensed openly. ".repeat(8);
+    let mut source = Source::local("long-credit".into());
+    source.attribution = credit.trim().into();
+    let mut app = Desktop::new(camera(), Source::local("empty".into()), None, None).unwrap();
+    app.set_base(source).unwrap();
+    let ctx = context();
+    let size = vec2(1070., 700.);
+    let mut run = |events: Vec<egui::Event>| {
+        let output = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                events,
+                ..Default::default()
+            },
+            |ctx| app.show(ctx),
+        );
+        output
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(text) if text.galley.text() == credit.trim() => Some((
+                    text.galley.rows.len(),
+                    Rect::from_min_size(text.pos, text.galley.size()),
+                )),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let (rows, collapsed) = run(vec![]);
+    assert_eq!(rows, 1, "collapsed credit is one line");
+    let away = Pos2::new(size.x / 2., size.y / 2.);
+    let on = collapsed.center();
+    let at = |pos| vec![egui::Event::PointerMoved(pos)];
+
+    // Hover opens it and leaving closes it again.
+    run(at(on));
+    let (rows, expanded) = run(at(on));
+    assert!(rows > 1, "hover shows the whole credit");
+    assert!(expanded.height() > collapsed.height());
+    run(at(away));
+    assert_eq!(run(at(away)).0, 1, "leaving collapses it");
+
+    // A click keeps it open after the pointer leaves; a second click closes it.
+    let click = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    run(at(on));
+    run(vec![click(on, true)]);
+    run(vec![click(on, false)]);
+    run(at(away));
+    assert!(run(at(away)).0 > 1, "a click pins it open");
+    let (_, open) = run(vec![]);
+    let inside = open.center();
+    run(at(inside));
+    run(vec![click(inside, true)]);
+    run(vec![click(inside, false)]);
+    run(at(away));
+    assert_eq!(run(at(away)).0, 1, "a second click closes it");
+}

@@ -161,7 +161,7 @@ Set the attribution variable for local tiles that require credit.
 
 ### Terrain layers
 
-Open **Layers** to display the WGS84 grid, hillshade, contours or steep
+Open **Maps** to display the WGS84 grid, hillshade, contours or steep
 sections. Hillshade and contours use the HGT folder supplied with `--dem`.
 The map credit shows the contour interval in metres and notes missing coverage.
 The grid also works without terrain data.
@@ -198,10 +198,10 @@ MAPCRAFT_SNAPSHOT_DIR="$PWD/apps/mapcraft/tests/snapshots" cargo test -p mapcraf
 
 ### Offline vector maps
 
-Open **Layers → Base map** to see installed `.gmap` products and their coverage.
+Open **Maps → Base map** to see installed `.gmap` products and their coverage.
 MapCraft checks the `Maps` folder beside the default library and the standard
 map folders on macOS and Windows. Use **Add map folder…** to paste or drop
-another folder. Reopen Layers to refresh the list. **Remove** stops scanning
+another folder. Reopen Maps to refresh the list. **Remove** stops scanning
 a folder and leaves its files and the active map alone.
 
 Choose a map to keep your current view. For a map marked **Not here**,

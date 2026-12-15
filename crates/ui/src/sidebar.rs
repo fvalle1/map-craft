@@ -548,7 +548,7 @@ impl Desktop {
         self.update_map_discovery(ctx);
         if self.layers {
             let mut open = self.layers;
-            egui::Window::new("Data layers")
+            egui::Window::new("Maps")
                 .vscroll(true)
                 .max_height(ctx.screen_rect().height() * 0.8)
                 .open(&mut open)

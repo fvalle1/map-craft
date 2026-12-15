@@ -266,3 +266,31 @@ fn road_query_preserves_zero_net_offset_and_skips_decorations_and_distant_tiles(
         .is_err()
     );
 }
+
+/// Puts a credit notice between the TRE header and TRE1, as map builders do.
+fn with_notice(mut tile: Tile, notice: &[u8]) -> Tile {
+    let at = usize::from(u16::from_le_bytes([tile.tre[0], tile.tre[1]]));
+    let mut bytes = notice.to_vec();
+    bytes.push(0);
+    let n = bytes.len() as u32;
+    for field in [0x21, 0x29] {
+        let v = u32::from_le_bytes(tile.tre[field..field + 4].try_into().unwrap());
+        tile.tre[field..field + 4].copy_from_slice(&(v + n).to_le_bytes());
+    }
+    tile.tre.splice(at..at, bytes);
+    tile
+}
+
+#[test]
+fn map_credits_in_the_8_bit_code_page_keep_the_copyright_sign() {
+    let dir = tempfile::tempdir().unwrap();
+    // "© 2026 Test map" in Windows-1252: 0xA9 is not valid UTF-8 on its own.
+    let cp1252 = with_notice(tile(false), b"\xA9 2026 Test map");
+    let map = MapSource::open(&fixture::bundle(dir.path(), "Legacy", &cp1252)).unwrap();
+    assert_eq!(map.credit(), Some("© 2026 Test map"));
+    assert!(!map.credit().unwrap().contains('\u{FFFD}'));
+
+    let utf8 = with_notice(tile(false), "© 2026 Modern map".as_bytes());
+    let map = MapSource::open(&fixture::bundle(dir.path(), "Modern", &utf8)).unwrap();
+    assert_eq!(map.credit(), Some("© 2026 Modern map"));
+}

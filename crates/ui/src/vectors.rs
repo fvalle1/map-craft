@@ -81,7 +81,7 @@ impl Desktop {
                 self.notify(format!("Showing {}", self.loader.source().name));
             }
             Ok(()) => {
-                self.notify("Local map loaded. Use Layers → Show coverage to centre it.".into())
+                self.notify("Local map loaded. Use Maps → Show coverage to centre it.".into())
             }
         }
     }
