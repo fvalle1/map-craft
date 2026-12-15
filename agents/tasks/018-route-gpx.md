@@ -1,5 +1,5 @@
 # 018 Export computed routes as via points with GPX path extensions
-Status: review
+Status: done
 Owner: Codex
 Branch: `task/018-route-gpx`
 Depends on: 014 (merged)

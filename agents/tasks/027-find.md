@@ -1,5 +1,5 @@
 # 027 Offline library search, smart lists and command palette
-Status: review
+Status: done
 Owner: Codex
 Branch: `task/027-find` (PR #66)
 Depends on: 010, 011, 012 and 019 (merged)

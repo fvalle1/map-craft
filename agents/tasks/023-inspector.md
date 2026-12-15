@@ -1,5 +1,5 @@
 # 023 Editable inspector and track statistics
-Status: review
+Status: done
 Owner: Codex
 Branch: `task/023-inspector` (PR #58)
 Depends on: 012 and 019

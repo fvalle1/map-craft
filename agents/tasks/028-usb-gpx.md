@@ -1,5 +1,5 @@
 # 028 GPX transfer through a mounted device folder
-Status: review
+Status: done
 Owner: Codex
 Branch: `task/028-usb-gpx`
 Depends on: 014, 018 and 025 (merged)
