@@ -78,6 +78,7 @@ These items act on the selection. The same actions appear in the context menu.
 | Reverse | | `item.reverse` |
 | Join | ⌘J | `item.join` |
 | Split at Point | | `item.split` |
+| Convert Route to Track | | `item.route_to_track` |
 | Trim to Profile Selection | | `track.trim` |
 | Simplify… | | `track.simplify` |
 | Fill Elevations from Terrain | | `item.fill_elevation` |

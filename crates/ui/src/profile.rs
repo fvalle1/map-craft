@@ -261,6 +261,8 @@ impl Controls {
 #[derive(Default)]
 pub(super) struct Dock {
     dem: Option<Arc<Dem>>,
+    /// Where `dem` was opened from, so engine commands can read heights too.
+    dem_path: Option<std::path::PathBuf>,
     key: Option<(ItemId, i64)>,
     result: Option<Result<Trace, String>>,
     worker: Option<mpsc::Receiver<Result<Trace, String>>>,
@@ -314,8 +316,34 @@ impl Desktop {
         self.profile.dem.clone()
     }
 
+    /// Makes tracks from the given routes (engine `item.route_to_track`), with
+    /// heights when elevation data is loaded, and selects the new tracks.
+    pub(super) fn route_to_track(&mut self, items: Vec<ItemId>) {
+        let mut args = serde_json::json!({ "items": items });
+        if let Some(path) = &self.profile.dem_path {
+            args["dem"] = serde_json::json!(path);
+        }
+        match self.engine.run("item.route_to_track", args) {
+            Ok(outcome) => {
+                self.notify(outcome.message);
+                self.refresh();
+                let made: Vec<ItemId> = outcome
+                    .created
+                    .iter()
+                    .filter_map(|id| id.parse().ok().map(ItemId))
+                    .collect();
+                if let Some(first) = made.first() {
+                    self.select(*first, false, false);
+                    self.browser.reveal = Some(*first);
+                }
+            }
+            Err(e) => self.notify(e.to_string()),
+        }
+    }
+
     pub fn load_dem(&mut self, path: &Path) -> io::Result<()> {
         self.profile.dem = Some(Arc::new(Dem::open(path)?));
+        self.profile.dem_path = Some(path.to_owned());
         self.routing.terrain = self.profile.dem.clone();
         self.profile.close();
         Ok(())

@@ -625,3 +625,55 @@ fn empty_trash_asks_first_and_deletes_only_trashed_items() {
     assert!(library.get_item(kept).is_ok());
     assert!(!harness.state().engine().can_undo());
 }
+
+#[test]
+fn convert_to_track_from_the_inspector_keeps_the_route_and_selects_the_track() {
+    let mut engine = make_engine();
+    let stops = [(44.39, 7.55), (44.40, 7.56), (44.41, 7.55)];
+    let route = Item::new(
+        "Sunday loop",
+        Geometry::Route {
+            points: stops
+                .iter()
+                .map(|&(lat, lon)| library::RoutePoint {
+                    at: Coord::new(lat, lon).unwrap(),
+                    shaping: false,
+                })
+                .collect(),
+            path: vec![],
+        },
+        1,
+    );
+    let id = route.id;
+    engine
+        .execute(Box::new(PutItems {
+            items: vec![route],
+            list: None,
+            provenance: vec![],
+        }))
+        .unwrap();
+    engine.view.selection = vec![id];
+    let mut harness = harness(app(engine));
+    harness.step();
+    harness.get_by_label("Convert to Track").click();
+    harness.step();
+    harness.step();
+
+    let state = harness.state();
+    let all = state.engine().library().summaries(View::All).unwrap();
+    assert!(all.iter().any(|s| s.id == id), "the route stays");
+    let track = all
+        .iter()
+        .find(|s| s.id != id && s.name == "Sunday loop")
+        .expect("a track named after the route");
+    assert!(matches!(
+        state
+            .engine()
+            .library()
+            .get_item(track.id)
+            .unwrap()
+            .geometry,
+        Geometry::Track { .. }
+    ));
+    assert_eq!(state.engine().view.selection, vec![track.id]);
+}

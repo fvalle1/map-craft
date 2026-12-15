@@ -315,6 +315,12 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - A loop route's start and end coincide.
 - Leg failure is reported, not hidden.
 
+- **Convert a route to a track** (user request, 2026-12-15; `item.route_to_track`). It's in the inspector of a selected route, the item's right-click menu and the command palette.
+  - The track follows the route's calculated line. If the route was never calculated, it joins the stops with straight lines, and the message says so.
+  - The route stays. The track takes the route's name, notes, colour and activity, and joins the same lists.
+  - When elevation data is loaded, the track's points get heights.
+  - The new track is selected. Undo removes it in one step.
+
 ---
 
 ## §7 Routing profiles (activities)

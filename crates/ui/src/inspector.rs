@@ -65,6 +65,8 @@ pub(super) struct Inspector {
     error: Option<String>,
     via: Option<(usize, Point)>,
     choice: Option<RouteChoice>,
+    /// Set by the inspector's "Convert to Track" button; handled by the shell.
+    convert: bool,
     calculating: Option<mpsc::Receiver<RouteResult>>,
 }
 
@@ -351,6 +353,11 @@ impl Inspector {
             ui.small("Save or cancel property changes before editing the route.");
             return;
         }
+        let r = ui.button("Convert to Track");
+        let r = r.on_hover_text("Make a new track from this route. The route stays.");
+        if r.clicked() {
+            self.convert = true;
+        }
         ui.strong("Via points");
         ui.small("Straight leg · cumulative");
         let mut previous: Option<Coord> = None;
@@ -609,6 +616,10 @@ impl Desktop {
         if let Some((id, point)) = split {
             self.split_at(id, point);
             return;
+        }
+        if std::mem::take(&mut self.inspector.convert) {
+            let routes = self.inspector.selection.clone();
+            self.route_to_track(routes);
         }
         if let Some(choice) = self.inspector.choice.take()
             && let Some(source) = self
