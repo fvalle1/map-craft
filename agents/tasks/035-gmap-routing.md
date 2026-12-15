@@ -1,11 +1,11 @@
 # 035 Route on the installed .gmap map
-Status: part A done (#94); part B open
+Status: claimed
 Owner: Astra (Codex)
-Branch: task/035-gmap-routing
+Branch: task/035-net-nod-research
 Depends on: 005, 030, 032 (done)
 Owns: a routable-line API in `crates/gmap` (no routing logic there), a graph builder from map lines in `crates/route` (new module; the OSM builder stays), graph-source selection in `crates/engine` routing commands, the planner's source messages in `crates/ui`, `mapcraft-cli route` options
 
-Part A is in PR #94. Part B remains separate research. Real-map and PBF comparisons require the opt-in environment variables.
+Part A merged in PR #94. Part B uses the existing task 035 claim for a separate documentation review of NET1 and NOD Table A.
 
 ## Goal
 Plan routes on the user's installed `.gmap` maps with no download and no extract (`docs/spec/ux.md` §7 "Where the routing graph comes from"; findings in `docs/spec/formats/img-format.md` §8). User decision, 2026-12-15: avoid downloads; the maps already on disk are the source.
