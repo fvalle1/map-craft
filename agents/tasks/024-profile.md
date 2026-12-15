@@ -1,5 +1,5 @@
 # 024 Map-linked elevation dock
-Status: review
+Status: done
 Owner: Codex
 Branch: task/024-profile (PR #54)
 Depends on: 004, 010, 011 milestone B and 012 (merged)

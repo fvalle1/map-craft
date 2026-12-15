@@ -1,5 +1,5 @@
 # 029 Terrain and coordinate layers
-Status: review
+Status: done
 Owner: Codex
 Branch: task/029-terrain (PR #62)
 Depends on: 004, 011 and 024 (merged)

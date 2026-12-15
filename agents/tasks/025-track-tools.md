@@ -1,5 +1,5 @@
 # 025 Edit tracks from the desktop and command line
-Status: review
+Status: done
 Owner: Codex
 Branch: `task/025-track-tools`
 Depends on: 014 and 015 (merged). 024 (review).
