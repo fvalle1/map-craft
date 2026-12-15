@@ -14,6 +14,7 @@ fn exercise(path: &Path) {
         south: LAT - 1.0,
         north: LAT + 1.0,
     };
+    let _ = map.network_lines(view, Limits::default());
     for bits in [10, 18, 22, 24] {
         let _ = map.features(view, bits, Limits::default());
     }

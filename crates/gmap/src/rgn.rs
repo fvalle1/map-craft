@@ -270,9 +270,7 @@ fn decode_poly(b: &[u8], centre: (i32, i32), shift: u32, kind: Kind) -> Option<(
         t & 0x7F
     });
     let lbl = u24_at(b, 1)?;
-    let in_net = lbl & 0x80_0000 != 0;
     let extra_bit = lbl & 0x40_0000 != 0;
-    let off = lbl & 0x3F_FFFF;
     let d_lon = i64::from(i16_at(b, 4)?);
     let d_lat = i64::from(i16_at(b, 6)?);
     let (bs_len, mut p, total) = if two_byte_len {
@@ -288,11 +286,7 @@ fn decode_poly(b: &[u8], centre: (i32, i32), shift: u32, kind: Kind) -> Option<(
     let info = u8_at(b, p)?;
     p += 1;
     let stream = b.get(p..p + bs_len)?;
-    let label = match (off, in_net) {
-        (0, _) => Label::None,
-        (o, true) => Label::Net(o),
-        (o, false) => Label::Lbl(o),
-    };
+    let label = poly_label(lbl);
     let reg = ShiftReg::new(stream, info, extra_bit, false);
     let coords = coords(reg, at(centre, shift, d_lon, d_lat), shift);
     Some((
@@ -304,6 +298,18 @@ fn decode_poly(b: &[u8], centre: (i32, i32), shift: u32, kind: Kind) -> Option<(
         },
         total,
     ))
+}
+
+fn poly_label(raw: u32) -> Label {
+    let offset = raw & 0x3F_FFFF;
+    if raw & 0x80_0000 != 0 {
+        // Unlike LBL, the first NET1 record can start at zero.
+        Label::Net(offset)
+    } else if offset == 0 {
+        Label::None
+    } else {
+        Label::Lbl(offset)
+    }
 }
 
 /// An extended line or polygon.
@@ -336,10 +342,7 @@ fn decode_poly2(
     p += 1;
     let stream = b.get(p..p + bs_len)?;
     let label = if has_label {
-        match u24_at(b, p + bs_len)? & 0x3F_FFFF {
-            0 => Label::None,
-            o => Label::Lbl(o),
-        }
+        poly_label(u24_at(b, p + bs_len)?)
     } else {
         Label::None
     };

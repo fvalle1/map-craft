@@ -6,6 +6,18 @@ use std::{fs, path::Path};
 #[path = "../../../gmap/tests/it/fixture.rs"]
 mod fixture;
 
+#[test]
+fn only_installed_products_with_network_data_are_routing_candidates() {
+    let temp = tempfile::tempdir().unwrap();
+    let plain = fixture::bundle(temp.path(), "Plain", &fixture::tile(false));
+    let network = fixture::network(temp.path());
+    assert!(Map::open(&plain).unwrap().network_path().is_none());
+    assert_eq!(
+        Map::open(&network).unwrap().network_path(),
+        Some(network.as_path())
+    );
+}
+
 fn products(path: &Path) -> Vec<std::path::PathBuf> {
     let paths = gmap::discover(&[path.into()]);
     assert!(

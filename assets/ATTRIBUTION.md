@@ -133,3 +133,9 @@ above. Graph preparation tests reuse the invented OSM extract generated in
 The render integration tests reuse the synthetic tiles from
 `crates/gmap/tests/it/fixture.rs` with an invented source notice. The desktop
 uses the shared GPL-3.0-or-later reader credited above.
+
+## Installed-map routing
+
+The two-tile network in `crates/gmap/tests/it/fixture.rs` is original
+MapCraft test data. The road records, names and coordinates are synthetic.
+The route, engine, desktop and CLI tests share this generator.

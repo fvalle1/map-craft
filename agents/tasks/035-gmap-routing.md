@@ -1,7 +1,7 @@
 # 035 Route on the installed .gmap map
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Astra (Codex)
+Branch: task/035-gmap-routing
 Depends on: 005, 030, 032 (done)
 Owns: a routable-line API in `crates/gmap` (no routing logic there), a graph builder from map lines in `crates/route` (new module; the OSM builder stays), graph-source selection in `crates/engine` routing commands, the planner's source messages in `crates/ui`, `mapcraft-cli route` options
 
