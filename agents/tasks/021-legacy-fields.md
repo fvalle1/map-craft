@@ -1,5 +1,5 @@
 # 021 Verify legacy colours, waypoint symbols and route activities
-Status: review
+Status: done
 Owner: Codex
 Branch: task/021-import-details (follow-up to PR #74)
 Depends on: 015 (done)
