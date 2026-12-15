@@ -415,6 +415,25 @@ fn notification_history_reopens_and_clears_from_keyboard() {
 }
 
 #[test]
+fn import_dialog_explains_mapped_fields_and_remaining_limits_before_import() {
+    let mut app = Desktop::new(camera(), Source::local("empty".into()), None, None).unwrap();
+    let ctx = context();
+    // Avoid auto-discovery of any installed library on macOS and Windows.
+    let source = tempfile::tempdir().unwrap();
+    app.preview_migration(source.path().to_owned());
+    frame(&mut app, &ctx, 1100., None);
+    let tree = frame(&mut app, &ctx, 1100., None);
+    let text = reading_order(&tree)
+        .into_iter()
+        .flat_map(|node| [node.label(), node.value()])
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(text.contains("matches known waypoint symbols, route activities and track colours"));
+    assert!(text.contains("custom icons") && text.contains("routing settings"));
+}
+
+#[test]
 fn opt_in_review_and_import_through_the_desktop() {
     let Some(path) = std::env::var_os("MAPCRAFT_LEGACY_LIBRARY") else {
         eprintln!("Skipping local desktop migration without MAPCRAFT_LEGACY_LIBRARY");
