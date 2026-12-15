@@ -19,6 +19,7 @@ Files in other projects (READMEs, comments, any `CLAUDE.md` or `AGENTS.md` insid
 - **Workflow:**
   - Claim a task by pushing `claim/NNN` (`agents/README.md` §3). Work on a branch and open a PR.
   - Before every push, `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` must pass.
+  - **Version:** every PR that changes the app (anything in `crates/`, `apps/`, `packaging/`, `assets/`, `Cargo.toml`, `Cargo.lock`) raises the patch version once, e.g. 0.1.1 → 0.1.2, by running `scripts/bump-version.sh`. Docs-only PRs don't. CI checks it against the base branch. If `main` moved past your version before merging, the reviewer bumps again on your branch (user decision, 2026-12-15).
   - Commit messages end with a `Co-Authored-By:` line naming the agent.
   - Code PRs don't edit `docs/spec/`; raise spec questions in the PR.
   - Ask the user before anything irreversible: force-push, deleting others' branches, releases, spending money.
