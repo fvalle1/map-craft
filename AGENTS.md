@@ -25,7 +25,7 @@ Files in other projects (READMEs, comments, any `CLAUDE.md` or `AGENTS.md` insid
 - **Merging** follows `agents/README.md` §3.4. While the Claude app agent is away, the user decides who merges. Unless the user says otherwise, open PRs and leave merging to the user.
 
 ## State on 2026-12-15
-On `main`, all checks green, 190 tests. CI runs them on every pull request (`.github/workflows/ci.yml`). The table below is the 2026-12-14 handoff; since then tasks 011–029 added GPX exchange, the default library, the desktop importer, click-to-route and the planner, the inspector, the profile, track tools, Find and the palette, mounted-folder devices, terrain layers and offline vector maps (see `ROADMAP.md`), and task 005 added `crates/gmap` (`mapcraft-cli map list` / `map render`).
+On `main`, all checks green, 190 tests. CI runs them on every pull request (`.github/workflows/ci.yml`). The table below is the 2026-12-14 handoff; since then tasks 011–029 added GPX exchange, the default library, the desktop importer, click-to-route and the planner, the inspector, the profile, track tools, Find and the palette, mounted-folder devices, terrain layers and offline vector maps (see `ROADMAP.md`), and tasks 005 and 030 added `crates/gmap`, used by both the CLI (`mapcraft-cli map list` / `map render`) and the desktop.
 
 | Crate / app | What works |
 |---|---|
@@ -38,17 +38,15 @@ On `main`, all checks green, 190 tests. CI runs them on every pull request (`.gi
 | `assets/` | Original icon set and app mark, used in the toolbar and waypoint symbols |
 
 **In progress:**
-- **030, shared map reader in the desktop app.** Claimed by Codex (`task/030-gmap-render`, PR #71).
 - **006, UX spec.** Owned by the app agent.
 
 ## Backlog, in priority order
 Pick one item, claim it (create a task file for it if none exists), and finish it before starting another. Items 1–8 of the first backlog are done (tasks 011–029).
 
-1. **Desktop use of the shared map reader** (task 030, claimed): one `.gmap` reader for app and CLI; `MAPCRAFT_TEST_GMAP` accepts the Maps folder or one bundle; remove `crates/render/src/loose.rs`.
-2. **Legacy colours, symbols and activities** (task 021): needs before/after library snapshots from the user.
-3. **Settings window** (`docs/spec/ux.md` §10).
-4. **Find along route** (§8).
-5. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
-6. **Devices:** FIT courses, then MTP (pure Rust).
+1. **Legacy colours, symbols and activities** (task 021): needs before/after library snapshots from the user.
+2. **Settings window** (`docs/spec/ux.md` §10).
+3. **Find along route** (§8).
+4. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
+5. **Devices:** FIT courses, then MTP (pure Rust).
 
 Open questions for the user live in `docs/spec/formats/legacy-library.md` ("Still open").
