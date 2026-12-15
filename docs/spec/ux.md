@@ -64,7 +64,7 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
 - The status bar summary for a selected track shows distance, moving time, elapsed time, ascent and descent.
 
 - **System file dialogs** (user feedback, 2026-12-15). Wherever the user picks a file or folder, MapCraft opens the operating system's own open/save panel (on macOS the standard Finder panel, with its sidebar, recent places and search), filtered to the relevant types:
-  - Import (GPX; later KML, FIT, TCX, CSV) and Export (save panel with a proposed file name: a list's name; for a selection, the item's name or "First item and N more"; for the whole library, "MapCraft library" and the date; never a generic word);
+  - Import (GPX and FIT, see `formats/fit.md`; later KML, TCX, CSV) and Export (save panel with a proposed file name: a list's name; for a selection, the item's name or "First item and N more"; for the whole library, "MapCraft library" and the date; never a generic word);
   - Import from the reference app: a folder panel starting at its default library folder; a `.bclibrary` package is accepted as a library;
   - opening a map (`.gmap` bundle or `.img` file), choosing a device folder, the library location, backups and restore, routing extracts (`.osm.pbf`) and DEM folders.
 
