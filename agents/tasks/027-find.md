@@ -1,7 +1,7 @@
 # 027 Offline library search, smart lists and command palette
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: Codex
+Branch: `task/027-find` (PR #66)
 Depends on: 010, 011, 012 and 019 (merged)
 Owns: `crates/ui/src/search.rs`, Find menu, search shortcuts and pins, smart list creation command in the engine, coordinate parsing in geo, related tests and desktop documentation
 

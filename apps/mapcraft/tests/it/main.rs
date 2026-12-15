@@ -158,6 +158,8 @@ fn offline_snapshot() -> Result<()> {
     for mode in [
         "light",
         "dark",
+        "find",
+        "palette",
         "inspector",
         "gpx-import",
         "notifications",
@@ -207,6 +209,9 @@ fn offline_snapshot() -> Result<()> {
         if mode == "gpx-import" {
             cmd.env("MAPCRAFT_SNAPSHOT_GPX_IMPORT", "1");
         }
+        if matches!(mode, "find" | "palette") {
+            cmd.env("MAPCRAFT_SNAPSHOT_FIND", mode);
+        }
         if mode == "inspector" {
             cmd.env("MAPCRAFT_SNAPSHOT_INSPECTOR", "1");
         }
@@ -250,6 +255,19 @@ fn offline_snapshot() -> Result<()> {
                 assert!(tree.contains(label), "{label} missing in {tree}");
             }
             continue;
+        }
+        if mode == "find" {
+            assert!(
+                tree.contains("Name, notes or coordinates")
+                    && tree.contains("Save filters as a smart list"),
+                "{tree}"
+            );
+        }
+        if mode == "palette" {
+            assert!(
+                tree.contains("Search commands") && tree.contains("tool.measure"),
+                "{tree}"
+            );
         }
         if mode == "terrain" {
             for label in [

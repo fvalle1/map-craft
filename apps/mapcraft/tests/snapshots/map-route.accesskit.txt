@@ -1,4 +1,5 @@
   Button  File
+  Button  Find
   Button  Select (V) [selected=false]
   Button  Pan (H) [selected=false]
   Button  Zoom box (Z) [selected=false]

@@ -66,6 +66,52 @@ impl Command for NewList {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewSmartList {
+    name: String,
+    folder: Option<FolderId>,
+    rule: library::Rule,
+    #[serde(skip)]
+    created: Option<List>,
+}
+
+impl Command for NewSmartList {
+    fn id(&self) -> &'static str {
+        "library.new_smart_list"
+    }
+
+    fn apply(&mut self, lib: &Library, _now: i64) -> Result<Outcome, Error> {
+        let name = self.name.trim();
+        if name.is_empty() || self.rule.all.is_empty() {
+            return Err(Error::BadArgs {
+                id: self.id().into(),
+                reason: "Enter a list name and at least one filter".into(),
+            });
+        }
+        let id = if let Some(list) = &self.created {
+            lib.put_list(list)?;
+            list.id
+        } else {
+            let list = lib.new_list(name, self.folder, Some(self.rule.clone()))?;
+            let id = list.id;
+            self.created = Some(list);
+            id
+        };
+        Ok(Outcome {
+            message: format!("Created smart list “{name}”"),
+            created: vec![id.0.to_string()],
+        })
+    }
+
+    fn undo(&mut self, lib: &Library) -> Result<(), Error> {
+        if let Some(list) = &self.created {
+            lib.delete_list(list.id)?;
+        }
+        Ok(())
+    }
+}
+
 // ---- library.new_folder ----------------------------------------------------------------
 
 #[derive(Deserialize)]

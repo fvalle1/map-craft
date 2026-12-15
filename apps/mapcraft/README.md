@@ -22,6 +22,27 @@ plain lists, existing smart lists, recent imports, Unlisted and Trash. The
 items pane sorts by name, type, date, distance and ascent. A route without
 a calculated path shows only its control points.
 
+## Find
+
+Open Find with Command-F (Control-F on Linux and Windows). Search library
+names or notes and filter by item type. Press Enter to select the first
+match across all lists. The map shows pins for the first 100 filtered
+results. Spatial filters use each item's bounding-box centre. The radius
+is in kilometres and can start at the map centre or the first selected item.
+
+Enter coordinates such as `44.5, 7.25`, `44°30′N 7°15′E` or
+`44°30′00″N, 7°15′00″E` to jump to a position or save a waypoint.
+Command-L opens the same field. Search works offline. An external
+address or place index is unavailable.
+
+Choose **Save filters as a smart list** or press Option-Command-N to save
+text and type filters. Use the Anywhere scope for these live lists.
+Undo removes the list and keeps its items.
+
+Open the command palette with Command-K. Type part of a command ID or
+an abbreviation and press Enter to choose the first result. Some commands
+ask for JSON arguments before they run. Escape closes either window.
+
 ## Inspector
 
 Select an item on the map or in the sidebar. Edit its details on the right

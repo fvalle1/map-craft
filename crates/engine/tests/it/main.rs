@@ -430,4 +430,41 @@ fn reviewed_snapshot_can_skip_lists_and_undo() {
     e.undo().unwrap();
     assert_eq!(snapshot(&e), before);
 }
+
+#[test]
+fn smart_list_follows_edits_and_survives_undo_and_redo() -> Result<(), Box<dyn std::error::Error>> {
+    let mut e = engine();
+    let item = wpt("River", 0);
+    e.library().put_item(&item)?;
+    let rule = library::Rule {
+        all: vec![
+            library::Clause::Text {
+                contains: "hut".to_owned(),
+            },
+            library::Clause::Kind {
+                any_of: vec![library::Kind::Waypoint],
+            },
+        ],
+    };
+    let create = json!({"name":"Huts","rule":rule});
+    e.run("library.new_smart_list", create)?;
+    let list = e.library().lists()?.first().ok_or("list missing")?.id;
+    assert!(e.library().summaries(View::List(list))?.is_empty());
+    e.run("item.rename", json!({"item":item.id,"name":"Hut"}))?;
+    assert_eq!(
+        e.library()
+            .summaries(View::List(list))?
+            .first()
+            .map(|s| s.id),
+        Some(item.id)
+    );
+    e.undo()?;
+    assert!(e.library().summaries(View::List(list))?.is_empty());
+    e.undo()?;
+    assert!(e.library().lists()?.is_empty());
+    e.redo()?;
+    assert_eq!(e.library().list(list)?.rule, Some(rule));
+    assert!(e.library().add_to_list(list, &[item.id]).is_err());
+    Ok(())
+}
 mod devices;

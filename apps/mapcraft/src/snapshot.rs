@@ -53,6 +53,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
     if planner {
         app.open_planner();
     }
+    let find = std::env::var("MAPCRAFT_SNAPSHOT_FIND").ok();
     if notifications {
         app.notify("Imported 2 waypoints, 1 route and 1 track.".into());
         app.notify("Exported 2 waypoints to GPX.".into());
@@ -68,19 +69,30 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
             time: Some(start.elapsed().as_secs_f64()),
             ..Default::default()
         };
-        if (import_dialog || route) && frames == 1 {
-            if import_dialog {
+        if (import_dialog || route || find.is_some()) && frames == 1 {
+            if import_dialog || find.is_some() {
                 input.modifiers = egui::Modifiers::COMMAND;
             }
             for pressed in [true, false] {
                 input.events.push(egui::Event::Key {
-                    key: if route { egui::Key::R } else { egui::Key::O },
+                    key: match find.as_deref() {
+                        Some("palette") => egui::Key::K,
+                        Some(_) => egui::Key::F,
+                        None if route => egui::Key::R,
+                        None => egui::Key::O,
+                    },
                     physical_key: None,
                     pressed,
                     repeat: false,
                     modifiers: input.modifiers,
                 });
             }
+        }
+        if let Some(mode) = &find
+            && frames == 3
+        {
+            let query = if mode == "palette" { "tool" } else { "spring" };
+            input.events.push(egui::Event::Text(query.to_owned()));
         }
         if waypoint && (1..=3).contains(&frames) {
             let pos = egui::pos2(706., 292.);
@@ -167,6 +179,7 @@ pub fn save(mut app: Desktop, path: &Path, dark: bool) -> Result<()> {
         if app.settled()
             && (!planner || frames >= 5)
             && (!waypoint || frames >= 6)
+            && (find.is_none() || frames >= 8)
             && (!import_dialog || frames >= 5)
             && (!route || frames >= 9)
             && (!profile || frames >= 10)
