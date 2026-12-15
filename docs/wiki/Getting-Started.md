@@ -4,7 +4,7 @@
 
 ## Install the Mac preview
 
-[Download the Apple silicon preview](https://nightly.link/fvalle1/map-craft/actions/runs/49515653188/MapCraft-0.1.0-macOS-arm64-preview.zip) without signing in. Unzip the file, open the DMG and drag **MapCraft** into **Applications**. The preview has no Developer ID signature or Apple notarization. macOS may block it.
+[Download the Apple silicon preview](https://github.com/fvalle1/map-craft/releases) without signing in: take the DMG from the newest preview, open it and drag **MapCraft** into **Applications**. The preview has no Developer ID signature or Apple notarization. macOS may block it.
 
 ## Sketch a route
 
