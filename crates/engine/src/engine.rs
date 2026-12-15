@@ -204,6 +204,7 @@ impl Engine {
             if let Some(t) = self.running.iter_mut().find(|t| t.id == id) {
                 t.state = match &outcome {
                     Ok(o) => TaskState::Done(o.message.clone()),
+                    Err(Error::Duplicates(_)) => TaskState::AwaitingChoice,
                     Err(Error::Cancelled) => TaskState::Cancelled,
                     Err(e) => TaskState::Failed(e.to_string()),
                 };
@@ -212,6 +213,21 @@ impl Engine {
             done.push((id, outcome));
         }
         done
+    }
+
+    /// Finish a paused import's task history without starting a second worker.
+    pub fn finish_review(&mut self, id: TaskId, result: &Result<Outcome, Error>) {
+        if let Some(task) = self
+            .running
+            .iter_mut()
+            .find(|t| t.id == id && t.state == TaskState::AwaitingChoice)
+        {
+            task.state = match result {
+                Ok(o) => TaskState::Done(o.message.clone()),
+                Err(Error::Cancelled) => TaskState::Cancelled,
+                Err(e) => TaskState::Failed(e.to_string()),
+            };
+        }
     }
 
     /// Every task started in this session, for the status bar and notifications.

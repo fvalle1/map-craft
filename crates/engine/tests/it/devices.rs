@@ -81,7 +81,13 @@ fn receive_is_idempotent_undoable_and_does_not_need_the_volume_for_redo() {
     let mut e = engine();
     let args = json!({"folder":dir.path(),"file":file});
     let first = e.run("device.receive", args.clone()).unwrap();
-    assert!(e.run("device.receive", args).unwrap().created.is_empty());
+    assert!(matches!(
+        e.run("device.receive", args.clone()),
+        Err(engine::Error::Duplicates(_))
+    ));
+    let mut skip = args;
+    skip["on_duplicate"] = json!("skip");
+    assert!(e.run("device.receive", skip).unwrap().created.is_empty());
     let list = e.library().lists().unwrap().remove(0);
     assert_eq!(list.name, "From device");
     let id = e.library().summaries(View::List(list.id)).unwrap()[0].id;

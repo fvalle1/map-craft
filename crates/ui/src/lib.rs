@@ -4,6 +4,7 @@ mod browser;
 mod camera;
 mod collections_ui;
 mod devices;
+mod duplicates;
 mod file_picker;
 mod files;
 mod icons;
@@ -69,6 +70,7 @@ pub struct Desktop {
     browser: browser::Browser,
     collection_ui: collections_ui::CollectionsUi,
     files: files::Files,
+    reviews: std::collections::VecDeque<duplicates::Review>,
     native_file_dialogs: bool,
     library_files: library_files::LibraryFiles,
     find: Option<search::Find>,
@@ -146,6 +148,7 @@ impl Desktop {
             browser,
             collection_ui: Default::default(),
             files: Default::default(),
+            reviews: Default::default(),
             native_file_dialogs: false,
             library_files: Default::default(),
             find: None,
@@ -203,12 +206,13 @@ impl Desktop {
         if !split_key && !self.dialog_active() && !self.vectors.typing && !self.inspector.typing {
             self.shortcuts(ctx);
         }
-        for (_, outcome) in self.engine.poll() {
+        for (task, outcome) in self.engine.poll() {
             match outcome {
                 Ok(o) => {
                     self.notify(o.message);
                     self.refresh();
                 }
+                Err(engine::Error::Duplicates(plan)) => self.review_import(plan, Some(task)),
                 Err(e) => self.notify(e.to_string()),
             }
         }
@@ -333,6 +337,7 @@ impl Desktop {
         self.notification_panel(ctx, &t);
         self.migration_sheet(ctx);
         self.find_window(ctx, map_area, &t);
+        self.duplicate_sheet(ctx, &t);
         let center = self.camera.center();
         self.engine.view.camera = engine::Camera {
             lat: center.lat(),

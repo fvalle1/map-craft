@@ -3,9 +3,14 @@
 
 use crate::{CancelToken, Progress, Task};
 use crate::{Command, Error, Outcome};
-use legacy::{LegacyData, Prepared};
+use crate::{
+    ImportPlan, OnDuplicate, PutItems,
+    imports::{Changes, Destination},
+};
+use legacy::LegacyData;
 use library::Library;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 #[derive(Deserialize)]
@@ -20,10 +25,10 @@ pub struct ImportLegacy {
     data: Option<LegacyData>,
     /// What the first apply wrote, so undo removes it and redo writes it again.
     #[serde(skip)]
-    prepared: Option<Prepared>,
-    /// Records skipped or only partly imported, for the outcome message.
-    #[serde(skip)]
-    incomplete: usize,
+    prepared: Option<Changes>,
+    pub on_duplicate: Option<OnDuplicate>,
+    #[serde(default)]
+    pub overrides: BTreeMap<library::ItemId, OnDuplicate>,
 }
 
 fn keep_lists() -> bool {
@@ -38,72 +43,77 @@ impl ImportLegacy {
             keep_lists: true,
             data: Some(data),
             prepared: None,
-            incomplete: 0,
+            on_duplicate: None,
+            overrides: BTreeMap::new(),
         }
     }
-}
 
+    pub fn plan(&mut self, lib: &Library, now_ms: i64) -> Result<ImportPlan, Error> {
+        let data = match self.data.take() {
+            Some(d) => d,
+            None => legacy::read_library(&self.path).map_err(|e| Error::Task(e.to_string()))?,
+        };
+        let mut prepared = legacy::candidates(&data, lib, now_ms)?;
+        if !self.keep_lists {
+            prepared.members.clear();
+            prepared.lists.clear();
+            prepared.folders.clear();
+        }
+        let incomplete = data
+            .issues
+            .iter()
+            .chain(&prepared.issues)
+            .filter(|i| {
+                matches!(
+                    i.severity,
+                    legacy::Severity::Skipped | legacy::Severity::Partial
+                )
+            })
+            .count();
+        let incoming = PutItems {
+            items: std::mem::take(&mut prepared.items),
+            list: None,
+            provenance: std::mem::take(&mut prepared.keys)
+                .into_iter()
+                .map(|k| (legacy::SOURCE.to_owned(), k))
+                .collect(),
+        };
+        ImportPlan::inspect(
+            lib,
+            incoming,
+            Destination::Legacy {
+                tree: Box::new(prepared),
+                incomplete,
+            },
+        )
+    }
+}
 impl Command for ImportLegacy {
     fn id(&self) -> &'static str {
         "library.import_legacy"
     }
-
+    fn changed(&self) -> bool {
+        self.prepared.as_ref().is_some_and(Changes::changed)
+    }
     fn apply(&mut self, lib: &Library, now_ms: i64) -> Result<Outcome, Error> {
         if self.prepared.is_none() {
-            let data = match self.data.take() {
-                Some(d) => d,
-                None => legacy::read_library(&self.path).map_err(|e| Error::Task(e.to_string()))?,
-            };
-            let mut prepared = legacy::prepare(&data, lib, now_ms)?;
-            if !self.keep_lists {
-                prepared.members.clear();
-                prepared.lists.clear();
-                prepared.folders.clear();
-            }
-            self.incomplete = data
-                .issues
-                .iter()
-                .chain(&prepared.issues)
-                .filter(|i| {
-                    matches!(
-                        i.severity,
-                        legacy::Severity::Skipped | legacy::Severity::Partial
-                    )
-                })
-                .count();
-            self.prepared = Some(prepared);
+            self.prepared = Some(self.plan(lib, now_ms)?.decide(
+                lib,
+                self.on_duplicate,
+                &self.overrides,
+            )?);
         }
-        let p = self
-            .prepared
-            .as_ref()
-            .ok_or_else(|| Error::Task("the import was not prepared".into()))?;
-        p.apply(lib, now_ms)?;
-        Ok(outcome(p, self.incomplete))
+        self.prepared
+            .as_mut()
+            .ok_or_else(|| Error::Task("Missing applied import".into()))?
+            .apply(lib, now_ms)
     }
-
     fn undo(&mut self, lib: &Library) -> Result<(), Error> {
-        if let Some(p) = &self.prepared {
-            p.undo(lib)?;
+        if let Some(changes) = &mut self.prepared {
+            changes.undo(lib)?;
         }
         Ok(())
     }
-}
-
-fn outcome(p: &Prepared, incomplete: usize) -> Outcome {
-    let mut message = p.summary();
-    if incomplete > 0 {
-        let what = if incomplete == 1 {
-            "1 item was".to_owned()
-        } else {
-            format!("{incomplete} items were")
-        };
-        message += &format!(
-            ". Not complete: {what} skipped or only partly imported; see the import report"
-        );
-    }
-    let mut created: Vec<String> = p.items.iter().map(|i| i.id.0.to_string()).collect();
-    created.extend(p.folders.first().map(|f| f.id.0.to_string()));
-    Outcome { message, created }
 }
 
 /// Reads a library off the main thread; the engine then applies the import.

@@ -161,33 +161,50 @@ fn segment_times(
     Vec::new()
 }
 
-/// Looks up `key` among earlier imports; if absent, queues a new item made by `make`.
+/// Preview filters earlier imports. The engine needs every candidate, including its geometry.
 fn add(
-    lib: &Library,
+    previous: Option<&Library>,
     out: &mut Prepared,
     ty: ItemType,
     key: &str,
     make: &dyn Fn() -> Item,
 ) -> Result<ItemId, library::Error> {
-    Ok(match lib.imported_item(SOURCE, key)? {
-        Some(id) => {
-            out.already.add(ty);
-            id
-        }
-        None => {
-            let item = make();
-            let id = item.id;
-            out.items.push(item);
-            out.keys.push(key.to_owned());
-            out.new.add(ty);
-            id
-        }
-    })
+    if let Some(lib) = previous
+        && let Some(id) = lib.imported_item(SOURCE, key)?
+    {
+        out.already.add(ty);
+        return Ok(id);
+    }
+    let item = make();
+    let id = item.id;
+    out.items.push(item);
+    out.keys.push(key.to_owned());
+    out.new.add(ty);
+    Ok(id)
 }
 
 /// Maps `data` onto library objects, skipping items an earlier import already added.
 /// Reads `lib` but does not change it.
 pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared, library::Error> {
+    map_data(data, lib, now_ms, Some(lib))
+}
+
+/// Map all records, including previous imports, without writing to the destination.
+/// Memberships refer to the provisional IDs until duplicate choices are resolved.
+pub fn candidates(
+    data: &LegacyData,
+    lib: &Library,
+    now_ms: i64,
+) -> Result<Prepared, library::Error> {
+    map_data(data, lib, now_ms, None)
+}
+
+fn map_data(
+    data: &LegacyData,
+    lib: &Library,
+    now_ms: i64,
+    previous: Option<&Library>,
+) -> Result<Prepared, library::Error> {
     let mut out = Prepared::default();
     // (type, name) → library ids, for list membership. Names are all the file has.
     let mut by_name: HashMap<(ItemType, &str), Vec<ItemId>> = HashMap::new();
@@ -214,7 +231,7 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
             item.extra = legacy_extra(fields);
             item
         };
-        let id = add(lib, &mut out, ItemType::Waypoint, &w.key, &make)?;
+        let id = add(previous, &mut out, ItemType::Waypoint, &w.key, &make)?;
         let name = w.name.as_str();
         by_name
             .entry((ItemType::Waypoint, name))
@@ -246,7 +263,7 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
             }
             item
         };
-        let id = add(lib, &mut out, ItemType::Route, &r.key, &make)?;
+        let id = add(previous, &mut out, ItemType::Route, &r.key, &make)?;
         let name = r.name.as_str();
         by_name.entry((ItemType::Route, name)).or_default().push(id);
         all_ids.push(id);
@@ -284,7 +301,7 @@ pub fn prepare(data: &LegacyData, lib: &Library, now_ms: i64) -> Result<Prepared
             }
             item
         };
-        let id = add(lib, &mut out, ItemType::Track, &t.key, &make)?;
+        let id = add(previous, &mut out, ItemType::Track, &t.key, &make)?;
         let name = t.name.as_str();
         by_name.entry((ItemType::Track, name)).or_default().push(id);
         all_ids.push(id);

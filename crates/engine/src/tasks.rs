@@ -47,6 +47,7 @@ pub struct TaskId(pub u64);
 #[derive(Clone, Debug, PartialEq)]
 pub enum TaskState {
     Running,
+    AwaitingChoice,
     Done(String),
     Failed(String),
     Cancelled,

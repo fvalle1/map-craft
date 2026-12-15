@@ -51,7 +51,8 @@ impl Migration {
 
 impl Desktop {
     pub(super) fn dialog_active(&self) -> bool {
-        self.files.editing()
+        !self.reviews.is_empty()
+            || self.files.editing()
             || self.collection_ui.modal()
             || self.library_files.active()
             || self.migration.open
