@@ -5,6 +5,15 @@ Open [Build Mac DMG](https://github.com/fvalle1/map-craft/actions/workflows/dmg.
 - **Preview** is the default. It needs no secrets. The app has an ad hoc signature and macOS may block it on another Mac. Pull requests that change the packaging or app icon also build a preview.
 - **Distribution** requires the secrets below. Check **Sign with Developer ID and notarize for distribution** to sign the app and disk image, submit the DMG to Apple and staple the ticket. This option only runs on `main`. A signing or notarization failure stops the build.
 
+## Weekly preview releases
+
+Every Monday at 06:00 UTC the workflow builds a preview from `main` and publishes it as a GitHub **pre-release** named `preview-YYYY-MM-DD`. The release holds the DMG, its SHA-256 file, and notes listing the merged pull requests.
+- **Skipped weeks:** if `main` has not changed since the last preview, the week is skipped.
+- **Publishing by hand:** choose **Run workflow** on `main` and tick **Publish this build as a preview pre-release**.
+- **Pull requests:** these never publish.
+
+Previews are unsigned, like the artifact builds. Old previews are not deleted automatically.
+
 ## Refresh the preview link
 
 GitHub [expires workflow artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts). Before the linked preview expires, run a new preview build on `main`. Check that the mounted app verification passed and that the artifact name ends in `-preview`.
