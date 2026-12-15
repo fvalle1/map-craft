@@ -101,6 +101,7 @@ These items act on the selection. The same actions appear in the context menu.
 | Item | Shortcut | Command |
 |---|---|---|
 | Maps… | ⌘⌥L | `map.layers` |
+| Send Map to Device… | — | `device.send_map` |
 | Base Map ▸ (installed maps) | | `map.set_base` |
 | Hillshade / Contours / Grid / Coverage / Steep Sections | | `map.toggle_overlay` |
 | Labels | | `map.toggle_labels` |

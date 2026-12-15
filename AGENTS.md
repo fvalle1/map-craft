@@ -45,9 +45,11 @@ Pick one item, claim it (create a task file for it if none exists), and finish i
 
 1. **Ask about items already imported** (task 036): never skip silently on re-import. Requested by the user.
 2. **Route on the installed .gmap map** (task 035, part B): no downloads; graph from the map's own lines, then NET/NOD research. Requested by the user.
-3. **Settings window** (`docs/spec/ux.md` §10).
-4. **Find along route** (§8).
-5. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
-6. **Devices:** FIT courses, then MTP (pure Rust).
+3. **MTP devices** (task 037): recent units over MTP with `mtp-rs`. Requested by the user.
+4. **Send a map to a device** (task 038): cut an installed `.gmap` to an `.img` on the unit. Requested by the user.
+5. **Settings window** (`docs/spec/ux.md` §10).
+6. **Find along route** (§8).
+7. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
+8. **FIT courses.**
 
 Open questions for the user live in `docs/spec/formats/legacy-library.md` ("Still open").
