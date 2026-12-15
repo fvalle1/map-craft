@@ -90,7 +90,22 @@ The user's routable maps (Freizeitkarte Alps West, OpenStreetMap Italy Topo) car
 - The same road can appear twice, as a base line and an overlay line of another type with the same name and vertices (e.g. `0x08` and `0x11f19` on the Alps map). Duplicates must be merged, not doubled.
 - Lines whose label goes through NET (RGN label bit 0x800000, already decoded in `rgn.rs`) are the map builder's routable roads. This is the authoritative "routable" flag; line types alone vary between map styles.
 
-**What NET and NOD would add, and what is documented.** The OpenStreetMap wiki's NOD page (CC BY-SA 2.0) documents the NOD header and NOD1 nodes and a per-segment "Table A" with one-way, road class, speed and an access byte including *no foot* and *no bicycle*. It does not document NOD2, NOD3, NET1, arc lengths or the link from NOD nodes to RGN points. Herbert Oppmann's "Garmin IMG Subfiles Format" and the Pinns notes go further; mkgmap's source has mixed GPL-2-only/GPL-3 files and MUST NOT be read or ported (CLAUDE.md rule 5). A NET/NOD reader is a later research step (task 035 part B), not needed for a first working graph.
+**What NET and NOD would add: research result (task 035 part B, PR #113, 2026-12-15).** One-way and access stay **unknown** when routing on a map. The public sources do not agree well enough to enforce anything.
+- **Path from a line to its routing record:** an RGN line's NET label leads to a NET1 road record. NET1 records are variable length: up to four labels, a road-data byte, references back into RGN, optional address data, then a two- or three-byte NOD2 offset. NOD2 then leads to NOD1 nodes and their "Table A" rows. There is no fixed stride or absolute pointer to rely on.
+- **NOD header:** NOD1 and NOD2 offset/length pairs at `0x15/0x19` and `0x25/0x29`, an alignment field at `0x21` with several observed values, and a 16-bit Table A row size at `0x23`, observed as 5 bytes.
+- **Table A, five bytes: candidate meanings, all unverified.**
+  - **+0…+2:** a reference into NET. The sources pack 32 bits into 24, so the mask is unresolved.
+  - **+3:** speed `0x0F`, one-way `0x10`, class `0x60`. A one-way bit would also need an orientation relative to the line's direction.
+  - **+4:** `0x10` = no pedestrians and `0x20` = no bicycles in one source; another reads this byte as a road identifier. A clear bit could never prove access.
+- **Before enforcing any flag:**
+  - check alignment and row size;
+  - require a unique round trip RGN line ↔ NET1 road ↔ Table A row;
+  - compare against known pedestrian-only, bicycle-only, shared and one-way roads, in both directions and on each map style, reporting aggregate counts only;
+  - keep the line's original orientation through overlay merging and splitting;
+  - bump the graph-cache version.
+
+  Ambiguous matches stay unknown.
+- mkgmap's source has mixed GPL-2-only and GPL-3 files and MUST NOT be read or ported (CLAUDE.md rule 5).
 
 ## 9. Not read yet
 
@@ -99,5 +114,7 @@ TYP styles, NET road records, NOD (see §8), DEM, MDR/MDX search index, TDB prod
 ## Sources
 
 - QMapShack, `src/qmapshack/map/garmin/CGarminImg.cpp/.h`, `CGarminPolygon.cpp/.h`, `CGarminPoint.cpp/.h`, `IGarminStrTbl.cpp/.h`, `CGarminStrTbl6.cpp`, `CGarminStrTbl8.cpp`, `CGarminStrTblUtf8.cpp`, `Garmin.h` (https://github.com/Maproom/qmapshack, branch `dev`, commit 6e8a484287f6356d2e7023eee99c3ed387d19016). GPL-3.0-or-later, © 2006–2014 Oliver Eichler. Ported: sections 2, 4, 5 and 6.
-- OpenStreetMap wiki, "OSM Map On Garmin/NOD Subfile Format" and "NET Subfile Format" (CC BY-SA 2.0): NOD header, NOD1 and Table A fields (§8). Read for the format only; nothing copied.
+- OpenStreetMap wiki, "OSM Map On Garmin/NOD Subfile Format" (revision 698792) and "NET Subfile Format" (revision 1459011), CC BY-SA 2.0: NOD header, NOD1 and Table A candidates (§8). Read for the format only; nothing copied.
+- Willink (pinns.co.uk), *Exploring Garmin's IMG Format* (revision 02/03/2015), pp. 20 and 42–47, and the Pinns NET notes (pinns.co.uk/osm): NET1 records, NOD2 references and Table A (§8). Documentation only.
+- Herbert Oppmann, *Garmin Image (IMG) Subfiles File Format* (2019-11-16), pp. 21–23: NOD header fields (§8). Documentation only.
 - The user's own maps, read in place: header fields, level tables, label coding and type use (sections 1, 4–7). No bytes were copied.

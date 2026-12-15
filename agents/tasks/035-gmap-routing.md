@@ -1,5 +1,5 @@
 # 035 Route on the installed .gmap map
-Status: review
+Status: done — part A (#94); part B research (#113): one-way and access stay unknown until verified on real maps
 Owner: Astra (Codex)
 Branch: task/035-net-nod-research
 Depends on: 005, 030, 032 (done)
