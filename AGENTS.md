@@ -43,14 +43,13 @@ On `main`, all checks green, 190 tests. CI runs them on every pull request (`.gi
 ## Backlog, in priority order
 Pick one item, claim it (create a task file for it if none exists), and finish it before starting another. Items 1–8 of the first backlog are done (tasks 011–029).
 
-1. **Route on the installed .gmap map** (task 035, part B): no downloads; graph from the map's own lines, then NET/NOD research. Requested by the user.
-2. **Send a map to a device** (task 038): cut an installed `.gmap` to an `.img` on the unit. Requested by the user. **Never write to a real device in tests.**
-3. **Import FIT files** (task 039): activities and courses as tracks and waypoints, with sensor data. Requested by the user.
-4. **MTP devices** (task 037): recent units over MTP with `mtp-rs`. Requested by the user.
-5. **BirdsEye imagery** (task 040): show the user's `.jnx` coverage and, opt-in, the imagery; read only, **never to a device**. Requested by the user.
-6. **Settings window** (`docs/spec/ux.md` §10).
-7. **Find along route** (§8).
-8. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
-9. **Export FIT courses.**
+1. **Send a map to a device** (task 038): cut an installed `.gmap` to an `.img` on the unit. Requested by the user. **Never write to a real device in tests.**
+2. **Import FIT files** (task 039): activities and courses as tracks and waypoints, with sensor data. Requested by the user.
+3. **MTP devices** (task 037): recent units over MTP with `mtp-rs`. Requested by the user.
+4. **BirdsEye imagery** (task 040): show the user's `.jnx` coverage and, opt-in, the imagery; read only, **never to a device**. Requested by the user.
+5. **Settings window** (`docs/spec/ux.md` §10).
+6. **Find along route** (§8).
+7. **Maps:** several maps at once, map info sheet, TYP styles and point symbols, hillshade from map heights.
+8. **Export FIT courses.**
 
 Open questions for the user live in `docs/spec/formats/legacy-library.md` ("Still open").
