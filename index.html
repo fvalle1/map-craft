@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>MapCraft · Watch the tour</title>
+  <meta name="description" content="A 35-second look at offline trip planning, elevation profiles and GPX export on the Mac.">
+  <link rel="icon" href="MapCraft.svg">
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0; min-height: 100vh; min-height: 100svh; padding: 1.4rem 5vw;
+      font: 1rem/1.5 system-ui, sans-serif; color: #fff3da; background: #063933;
+      display: grid; place-items: center;
+      background-image: radial-gradient(ellipse at 85% 5%, #17574a, transparent 57%),
+                        radial-gradient(ellipse at 9% 100%, #0c483e, transparent 60%);
+    }
+    main { width: min(100%, 74rem, max(50rem, (100svh - 13rem) * 16 / 9)); min-width: 0 }
+    header, footer, h1, a { display: flex; align-items: center }
+    header, footer { justify-content: space-between; gap: 1rem; flex-wrap: wrap }
+    header { margin-bottom: 1.25rem }
+    footer { margin-top: 1.25rem }
+    a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .27em }
+    a:hover { color: #ffba47 }
+    :focus-visible { outline: 3px solid #ffc15b; outline-offset: 5px }
+    h1 { font: bold clamp(1.6rem, 3.2vw, 2.15rem)/1 Georgia,serif; margin: 0; gap: .65rem }
+    h1 img { width: 1.18em; border-radius: 22% }
+    video {
+      display: block; width: 100%; aspect-ratio: 16/9; border-radius: 1rem;
+      background: #032420; box-shadow: 0 1.3rem 3rem #001f1740;
+    }
+    p { margin: 0; max-width: 52ch; color: #e2efe2; text-wrap: pretty }
+    strong { display: block; color: #ffc058; font-weight: 650; margin-bottom: .15rem }
+    footer a { font-weight: 650; text-decoration: none; gap: .55rem; background: #fff0cd; color: #063933; padding: .67rem 1.25rem; border-radius: 2rem }
+    footer a:hover { background: #ffc058; color: #063933 }
+    @media (max-width: 690px) {
+      body { align-items: start; padding: 8vw 4vw }
+      header { font-size: .91rem }
+      video { border-radius: .6rem }
+      footer { gap: 1.5rem }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      body { padding: .5rem 2vw }
+      main { width: min(100%, 145svh) }
+      header, footer { margin: .55rem 0 }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><img src="MapCraft.svg" alt="">MapCraft</h1>
+      <a href="https://github.com/fvalle1/map-craft/wiki">Field guide</a>
+    </header>
+    <video aria-label="MapCraft video tour" controls playsinline preload="metadata"
+           poster="MapCraft-Cover.jpg" src="MapCraft-Intro.mp4">
+      <a href="MapCraft-Intro.mp4">Open the MapCraft video tour</a>
+    </video>
+    <footer>
+      <p><strong>MapCraft in 35 seconds</strong>Plan a route offline, check the climb and send the trip to your GPS.</p>
+      <a href="https://github.com/fvalle1/map-craft/wiki/Getting-Started">Try MapCraft <span aria-hidden="true">→</span></a>
+    </footer>
+  </main>
+</body>
+</html>
