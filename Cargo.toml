@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/mapcraft", "apps/mapcraft-cli", "crates/dem", "crates/engine", "crates/geo", "crates/gpx", "crates/legacy", "crates/library", "crates/osm", "crates/render", "crates/route", "crates/tiles", "crates/ui"]
+members = ["apps/mapcraft", "apps/mapcraft-cli", "crates/dem", "crates/engine", "crates/geo", "crates/gmap", "crates/gpx", "crates/legacy", "crates/library", "crates/osm", "crates/render", "crates/route", "crates/tiles", "crates/ui"]
 resolver = "3"
 
 [workspace.package]
@@ -14,6 +14,7 @@ dem = { path = "crates/dem" }
 eframe = { version = "0.32.3", default-features = false, features = ["accesskit", "wgpu", "x11", "wayland"] }
 engine = { path = "crates/engine" }
 geo = { path = "crates/geo" }
+gmap = { path = "crates/gmap" }
 gpx = { path = "crates/gpx" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 legacy = { path = "crates/legacy" }

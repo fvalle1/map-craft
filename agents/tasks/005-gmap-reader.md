@@ -1,7 +1,7 @@
 # 005 `.gmap` / `.img` map reader (port from QMapShack)
-Status: open
-Owner: —
-Branch: —
+Status: review
+Owner: gmap reader agent (Claude)
+Branch: task/005-gmap-reader
 Depends on: — (the map widget from 011 is needed only to *show* the result; the reader and the snapshot tool don't depend on it)
 Owns: `crates/gmap`, `docs/spec/formats/img-format.md`
 

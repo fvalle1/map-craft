@@ -1,0 +1,212 @@
+mod fixture;
+mod hostile;
+mod local;
+
+use fixture::*;
+use gmap::{FeatureKind, Limits, MapSource, Rect, Theme, TileCache, View};
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::path::Path;
+
+fn around(half: f64) -> Rect {
+    Rect {
+        west: LON - half,
+        east: LON + half,
+        south: LAT - half,
+        north: LAT + half,
+    }
+}
+
+fn labels(map: &MapSource, bits: u8) -> Vec<String> {
+    map.features(around(HALF), bits, Limits::default())
+        .unwrap()
+        .items
+        .into_iter()
+        .filter_map(|f| f.label)
+        .collect()
+}
+
+fn write(dir: &Path, name: &str, bytes: &[u8]) -> std::path::PathBuf {
+    let p = dir.join(name);
+    std::fs::write(&p, bytes).unwrap();
+    p
+}
+
+#[test]
+fn an_img_file_opens_with_its_tile_bounds_and_objects() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(dir.path(), "t.img", &img(&tile(false), 0));
+    let map = MapSource::open(&path).unwrap();
+    let cov = map.coverage().unwrap();
+    assert!(cov.west < LON && LON < cov.east && cov.south < LAT && LAT < cov.north);
+    let f = map.features(around(HALF), 22, Limits::default()).unwrap();
+    let kinds: Vec<FeatureKind> = f.items.iter().map(|i| i.kind).collect();
+    for k in [FeatureKind::Point, FeatureKind::Line, FeatureKind::Area] {
+        assert!(kinds.contains(&k), "{k:?} missing");
+    }
+    let names = labels(&map, 22);
+    for want in [PEAK, TRAIL, LAKE] {
+        assert!(names.iter().any(|n| n == want), "{want} not in {names:?}");
+    }
+}
+
+#[test]
+fn a_masked_img_reads_the_same_as_a_plain_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let plain = MapSource::open(&write(dir.path(), "a.img", &img(&tile(false), 0))).unwrap();
+    let masked = MapSource::open(&write(dir.path(), "b.img", &img(&tile(false), 0x5A))).unwrap();
+    let a = plain.features(around(HALF), 22, Limits::default()).unwrap();
+    let b = masked
+        .features(around(HALF), 22, Limits::default())
+        .unwrap();
+    assert_eq!(a.items, b.items);
+}
+
+#[test]
+fn six_bit_labels_decode_to_their_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = MapSource::open(&write(dir.path(), "t.img", &img(&tile(true), 0))).unwrap();
+    let names = labels(&map, 22);
+    assert!(names.contains(&six_text(TRAIL)), "{names:?}");
+    assert!(names.contains(&six_text(LAKE)), "{names:?}");
+}
+
+#[test]
+fn a_bundle_is_found_and_reads_like_the_img() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = tile(false);
+    let bundle = bundle(dir.path(), "Test Topo", &t);
+    // a map inside an application bundle is never used
+    let app = dir.path().join("Some.app");
+    fixture::bundle(&app, "Hidden", &t);
+    assert_eq!(
+        gmap::discover(&[dir.path().to_path_buf(), app.clone()]),
+        vec![bundle.clone()]
+    );
+    assert!(MapSource::open(&app.join("Hidden.gmap")).is_err());
+
+    let map = MapSource::open(&bundle).unwrap();
+    assert_eq!(map.name(), "Test Topo");
+    assert_eq!(map.info().id, Some(4242));
+    assert_eq!(map.tile_count(), 1);
+    let from_img = MapSource::open(&write(dir.path(), "t.img", &img(&t, 0))).unwrap();
+    assert_eq!(
+        map.features(around(HALF), 22, Limits::default())
+            .unwrap()
+            .items,
+        from_img
+            .features(around(HALF), 22, Limits::default())
+            .unwrap()
+            .items
+    );
+}
+
+#[test]
+fn zooming_in_never_shows_fewer_details_in_the_same_area() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = MapSource::open(&write(dir.path(), "t.img", &img(&tile(false), 0))).unwrap();
+    let mut last = 0;
+    for bits in [18, 20, 22, 24] {
+        let f = map.features(around(HALF), bits, Limits::default()).unwrap();
+        assert!(f.vertices >= last, "{bits} bits: {} < {last}", f.vertices);
+        last = f.vertices;
+    }
+    assert!(last > 0);
+}
+
+#[test]
+fn a_view_outside_coverage_draws_nothing_and_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = MapSource::open(&write(dir.path(), "t.img", &img(&tile(false), 0))).unwrap();
+    let view = View {
+        lat: -30.0,
+        lon: 120.0,
+        zoom: 14,
+        width: 64,
+        height: 64,
+    };
+    let r = gmap::render_view(&map, view, &Theme::default(), None).unwrap();
+    assert!(!r.stats.in_coverage);
+    assert!(!r.stats.drew_anything());
+}
+
+#[test]
+fn a_view_inside_coverage_draws_areas_lines_and_labels() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = MapSource::open(&write(dir.path(), "t.img", &img(&tile(false), 0))).unwrap();
+    let view = View {
+        lat: LAT,
+        lon: LON,
+        zoom: 13,
+        width: 2048,
+        height: 2048,
+    };
+    let font = gmap::find_system_font().map(|p| gmap::Font::load(&p).unwrap());
+    let r = gmap::render_view(&map, view, &Theme::default(), font.as_ref()).unwrap();
+    assert!(r.stats.in_coverage);
+    assert!(
+        r.stats.areas > 0 && r.stats.lines > 0 && r.stats.points > 0,
+        "{:?}",
+        r.stats
+    );
+    if font.is_some() {
+        assert!(r.stats.labels > 0);
+    } else {
+        assert!(r.stats.labels_skipped_no_font);
+    }
+    // something other than the background was painted
+    let first = r.rgba().get(..4).unwrap().to_vec();
+    assert!(r.rgba().chunks(4).any(|p| p != first.as_slice()));
+}
+
+fn hash_files(map: &MapSource) -> u64 {
+    let mut h = DefaultHasher::new();
+    for f in map.files() {
+        std::fs::read(&f).unwrap().hash(&mut h);
+    }
+    h.finish()
+}
+
+#[test]
+fn a_second_render_of_a_tile_comes_from_the_cache_and_sources_stay_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = bundle(dir.path(), "Cached", &tile(false));
+    let map = MapSource::open(&bundle).unwrap();
+    let before = hash_files(&map);
+    let cache = TileCache::new(dir.path().join("cache"), 1 << 20).unwrap();
+    // the z13 tile holding the fixture's centre
+    let n = 2f64.powi(13);
+    let x = ((LON + 180.0) / 360.0 * n) as u32;
+    let lat = LAT.to_radians();
+    let y = ((1.0 - (lat.tan() + 1.0 / lat.cos()).ln() / std::f64::consts::PI) / 2.0 * n) as u32;
+    let (a, s1) = gmap::render_tile(&map, 13, x, y, &Theme::default(), None, Some(&cache)).unwrap();
+    let (b, s2) = gmap::render_tile(&map, 13, x, y, &Theme::default(), None, Some(&cache)).unwrap();
+    assert!(!s1.from_cache && s2.from_cache);
+    assert_eq!(a, b);
+    assert!(cache.size() > 0);
+    assert_eq!(cache.clear().unwrap(), 1);
+    assert_eq!(cache.size(), 0);
+    assert_eq!(hash_files(&map), before, "a source file changed");
+}
+
+#[test]
+fn the_cache_stays_within_its_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = TileCache::new(dir.path(), 3000).unwrap();
+    for i in 0..10 {
+        cache.put(&format!("k{i}"), &[0u8; 1000]).unwrap();
+    }
+    assert!(cache.size() <= 3000);
+}
+
+#[test]
+fn query_limits_bound_what_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let map = MapSource::open(&write(dir.path(), "t.img", &img(&tile(false), 0))).unwrap();
+    let limits = Limits {
+        max_features: 1,
+        max_vertices: 1000,
+    };
+    let f = map.features(around(HALF), 22, limits).unwrap();
+    assert!(f.items.len() <= 1 && f.truncated);
+}

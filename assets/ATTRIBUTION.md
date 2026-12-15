@@ -108,3 +108,22 @@ elevation data or map files are distributed.
 MapCraft generated the planner screenshot with the synthetic map and library
 above. Graph preparation tests reuse the invented OSM extract generated in
 `crates/osm/tests/it/fixture.rs`.
+
+# `.gmap` / `.img` reader (`crates/gmap`)
+
+- **Ported code.** QMapShack, https://github.com/Maproom/qmapshack, branch `dev`, commit
+  6e8a484287f6356d2e7023eee99c3ed387d19016. Licence: GPL-3.0-or-later (checked in each file
+  header). © 2006–2014 Oliver Eichler.
+  - `CGarminImg.cpp/.h` → `crates/gmap/src/img.rs`, `tre.rs`, `part.rs`, parts of `rgn.rs`
+    and `lbl.rs`: the `.img` directory, TRE levels and subdivisions, RGN section offsets,
+    LBL/NET header fields.
+  - `CGarminPolygon.cpp`, `CGarminPoint.cpp`, `Garmin.h` → `crates/gmap/src/rgn.rs`: point,
+    line and area decoding, the delta bitstream, extra-data sizes.
+  - `IGarminStrTbl.cpp`, `CGarminStrTbl6.cpp`, `CGarminStrTbl8.cpp`, `CGarminStrTblUtf8.cpp`
+    → `crates/gmap/src/lbl.rs`: string tables, 6-bit coding, NET1 and LBL6 indirection.
+  - What changed: rewritten in Rust; bounds-checked reads instead of pointer casts; errors
+    instead of exceptions; lazy per-subdivision reads instead of whole-subfile reads; code
+    pages through `encoding_rs`; QMapShack's drawing, TYP and marine code were not ported.
+- **Test tiles.** `crates/gmap/tests/it/fixture.rs` builds tiny tiles in the documented layout.
+  Names and coordinates are invented; no bytes come from any real map.
+- **Fonts.** None bundled. Labels use a font found on the system at run time.
