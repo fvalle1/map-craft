@@ -165,7 +165,7 @@ The descriptions below are ours. They say what each icon shows and are not the r
 
 | Value | Activity | Seen in |
 |---|---|---|
-| 7 | the route's first activity, before step 5 (name to confirm with the user) | steps 3–4 |
+| 7 | hiking ✅ (the user's default; set again in step 9) | steps 3–4, step 9 |
 | 8 | mountaineering | steps 5–6, and the copy in step 7 |
 | 1 | driving (car icon in the list) ✅ | the renamed route in step 7 |
 
@@ -186,8 +186,21 @@ Changing the activity recalculates the route, so the path, the bounding box and 
 Snapshot `legacy-snapshots/step8-track-colour/`. The user changed only the colour of the track "test waypoint renamed to Via Porta Mondovì" and the reference app saved it.
 
 - **Colour field.** In a `T` payload, right after the name come a `u32` (zero so far), a `01` present byte and a `u32` LE colour index. It changed from 9 to 10. The other track, untouched, keeps 9. All tracks in steps 3–7 have 9.
-- **Likely palette.** Read as the public 16-colour device palette that `crates/gpx` already uses for `DisplayColor` (Black 0, DarkRed 1, … DarkGray 8, Red 9, Green 10, Yellow 11, Blue 12, Magenta 13, Cyan 14, White 15), 9 is Red and 10 is Green. **To confirm with the user** which colour they picked. Until then an importer keeps the raw index.
-- **Real library (read-only, counts only).** All 89 tracks have the present byte set. Their indices are 3 (1), 6 (1), 9 (43), 10 (7), 11 (1), 12 (2), 13 (33) and 15 (1), all within the 16-colour palette.
+- **Palette ✅ (step 9, same day).** The user reported the track's colours: grey before, red in step 8, green in step 9 (`legacy-snapshots/step9-green-hiking/`). The index went 9 → 10 → 11. So the reference app's index is the public 16-colour device palette that `crates/gpx` uses for `DisplayColor`, **shifted by one**: index = palette position + 1.
+
+  | Index | Colour | | Index | Colour |
+  |---|---|---|---|---|
+  | 1 | Black | | 9 | DarkGray ✅ (the grey default) |
+  | 2 | DarkRed | | 10 | Red ✅ |
+  | 3 | DarkGreen | | 11 | Green ✅ |
+  | 4 | DarkYellow | | 12 | Yellow |
+  | 5 | DarkBlue | | 13 | Blue |
+  | 6 | DarkMagenta | | 14 | Magenta |
+  | 7 | DarkCyan | | 15 | Cyan |
+  | 8 | LightGray | | 16 | White |
+
+  Three points (9, 10, 11) confirm the shift. The other rows follow from it and are not yet observed. Index 0 and anything above 16 are unknown: keep the raw index and report it.
+- **Real library (read-only, counts only).** All 89 tracks have the present byte set. Their indices are 3 (1), 6 (1), 9 (43), 10 (7), 11 (1), 12 (2), 13 (33) and 15 (1), all within 1–16: by the table, mostly grey (43) and blue (33).
 - **Side change.** The same save also turned an optional field after the bounding box from absent (`00`) into present (`01` + `f64` 0.0), making the record 8 bytes longer. Its meaning is unknown; readers must handle both forms.
 - Segment files did not change. `FolderData.gfi` changed only in list membership, unrelated to colour.
 
@@ -275,15 +288,16 @@ Building the reader confirmed the structure below. These facts hold on every rec
 |---|---|
 | Sizes of segment fields 2–4 and 8–16 | Record a track with a device that logs depth, power or other sensors, then diff |
 | Tracks with several segments: is the leading `u32` the segment count, with one (blocks, total, UUID) group per segment? | Not reachable with Split, which makes two tracks. Import a GPX file whose track has two `trkseg`, then diff |
-| Route activity names beyond driving (1) and mountaineering (8); the name of 7 | Set the same route to each activity in turn, one snapshot per activity |
-| Track colour names: is index 10 green? | The user says which colour they chose in step 8 |
+| Route activity codes other than 1 driving, 7 hiking, 8 mountaineering | Set the same route to each activity in turn, one snapshot per activity |
+| Track colours other than grey, red and green | Set one track to blue (13), then snapshot |
+| Route activity 3 (one route in the real library; the user recalls a driving route, but test driving is 1) | Open that route in the reference app and read its activity |
 | List kinds 4 and 5 | Rename the "recently imported" list, then diff |
 
 Until these are settled, the importer reports the affected data as "not imported yet".
 
 ## Method (how to extend this doc)
 
-Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**, **4 (folder, smart list)**, **5 (shaping point, mountaineering)**, **6 (split track, waypoint with elevation and proximity)**, **7 (symbols, driving, route copy)**, **8 (track colour)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
+Snapshots are kept in `legacy-snapshots/stepN-*/`, which is gitignored. Steps done: **1 (one waypoint)**, **2 (rename)**, **3 (route, track, list)**, **4 (folder, smart list)**, **5 (shaping point, mountaineering)**, **6 (split track, waypoint with elevation and proximity)**, **7 (symbols, driving, route copy)**, **8 (track colour)**, **9 (green track, route back to hiking)**. The test library sits near Cuneo; every decoded position lies within a few hundred metres of the step-1 waypoint.
 
 1. **Use the free before/after pair:** `AllData.gdb` and `.bak` are the same size in the current library and differ in a few bytes. `cmp -l` shows which fields change on an ordinary save.
 2. **Differential observation**, which the user does in the reference app on a throwaway library (Settings ▸ Library ▸ New Library):
