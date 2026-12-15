@@ -42,9 +42,9 @@ MapCraft works fully offline, on the Garmin maps you already have, and is free a
 
 ## Try MapCraft
 
-**[Download the Mac preview](https://nightly.link/fvalle1/map-craft/actions/runs/49515653188/MapCraft-0.1.0-macOS-arm64-preview.zip)** · Apple silicon · No sign-in needed · [Weekly previews](https://github.com/fvalle1/map-craft/releases)
+**[Download the Mac preview](https://github.com/fvalle1/map-craft/releases)** · Apple silicon · No sign-in needed · Updated weekly
 
-Unzip the download, open the DMG and drag **MapCraft** to **Applications**. This preview has no Developer ID signature or Apple notarization, so macOS may block it.
+Download the DMG from the newest preview, open it and drag **MapCraft** to **Applications**. This preview has no Developer ID signature or Apple notarization, so macOS may block it.
 
 Find [installed maps](apps/mapcraft/README.md#offline-vector-maps) in **Maps**, or try **File → Plan route… → Direct** with two stops.
 
