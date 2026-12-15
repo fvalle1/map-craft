@@ -111,6 +111,8 @@ The reference app also serves drivers, boaters, pilots, geocachers and its vendo
   - **New List** and **New Folder** are created inside the selected folder, if one is selected.
   - **Drop feedback:** while dragging, valid targets highlight and a label says what will happen ("Add 3 items to Weekend walks", "Move list into Alps"). Invalid targets show no highlight.
   - Every action has a keyboard path (context menu key / ⇧F10, the palette), and its result is announced to assistive technology.
+  - **Rename and delete lists and folders** (user feedback, 2026-12-15: there was no way to delete a list). Their context menu has *Rename*, *Delete List* / *Delete Folder*; ⌫ on a selected list or folder in the tree does the same, and ↩ renames. Deleting a list never deletes items: they stay in the library and in their other lists (an item left in no list shows in *Unlisted*). Deleting a folder deletes its lists and subfolders after a confirmation that names how many lists it holds; items stay. Both are one undoable step and say so ("List deleted. ⌘Z to undo").
+  - **Drag feel** (user feedback, 2026-12-15). Dragging items shows a small card under the pointer: the first item's icon and name, a count badge when there are several ("+2"), and a soft shadow, slightly lifted. Valid targets highlight as the card passes over them. On drop the card shrinks into the target row (about 150 ms, ease-out) and the row's item count pulses once; a rejected drop slides the card back to where it came from. With the system's *Reduce motion* setting on, there is no movement: only the highlight and the count change.
 - **Drag and drop:**
   - Dragging items onto a list adds them. ⌥-drag copies.
   - Dropping a GPX/KML/FIT/TCX file on a list imports into that list.

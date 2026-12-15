@@ -44,6 +44,8 @@ Legend: ⌘ Command, ⇧ Shift, ⌥ Option, ⌃ Control, ⌫ Delete.
 | Duplicate | ⌘D | `edit.duplicate` |
 | Add to List ▸ / Choose List… | ⌘L | `library.add_to_list` |
 | Move to Folder ▸ | | `library.move_to_folder` |
+| Rename List or Folder | ↩ (in the tree) | `library.rename_collection` |
+| Delete List or Folder | ⌫ (in the tree) | `library.delete_collection` |
 | Remove from List | ⌫ | `library.remove_from_list` |
 | Move to Trash | ⌘⌫ | `library.delete` |
 | Select All | ⌘A | `edit.select_all` |
