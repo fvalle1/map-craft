@@ -75,7 +75,14 @@ fn repeated_import_is_one_undo_step_and_redo_needs_no_source() {
         result.created.len()
     );
     let imported = snapshot(&e);
-    assert!(e.run("library.import", args).unwrap().created.is_empty());
+    assert!(matches!(
+        e.run("library.import", args.clone()),
+        Err(engine::Error::Duplicates(_))
+    ));
+    assert_eq!(snapshot(&e), imported);
+    let mut skip = args;
+    skip["on_duplicate"] = json!("skip");
+    assert!(e.run("library.import", skip).unwrap().created.is_empty());
     fs::remove_file(input).unwrap();
     e.undo().unwrap();
     assert_eq!(snapshot(&e), before);
@@ -224,4 +231,121 @@ fn snapped_legs_use_the_nearest_path_vertex_and_unrouted_points_stay_explicit() 
     });
     assert_eq!(route.points[0].path, path[..3]);
     assert_eq!(route.points[1].path, path[3..]);
+}
+
+#[test]
+fn review_copy_replace_and_undo_preserve_original_identity_and_history() {
+    use engine::{DuplicateState, Error, OnDuplicate};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("day.gpx");
+    fs::write(&path, MIXED).unwrap();
+    let mut e = engine();
+    e.run("library.new_list", json!({"name":"Walk"})).unwrap();
+    let list = e.library().lists().unwrap()[0].id;
+    let args = json!({"path":path,"list":list});
+    e.run("library.import", args.clone()).unwrap();
+    let original = items(&e);
+    let members = e.library().list_members(list).unwrap();
+    let crag = original.iter().find(|i| i.name == "Crag").unwrap();
+    let route = original.iter().find(|i| i.name == "Traverse").unwrap();
+    let replace = json!({"path":path,"list":list,"on_duplicate":"replace"});
+    let out = e.run("library.import", replace).unwrap();
+    assert_eq!(
+        out.message,
+        "Imported 0 new, 0 skipped, 0 copied, 3 replaced"
+    );
+    assert_eq!(items(&e), original);
+    assert_eq!(e.library().list_members(list).unwrap(), members);
+    e.undo().unwrap();
+    assert_eq!(items(&e), original);
+    let copy = json!({"path":path,"list":list,"on_duplicate":"copy"});
+    for suffix in [2, 3] {
+        let out = e.run("library.import", copy.clone()).unwrap();
+        assert_eq!(
+            out.message,
+            "Imported 0 new, 0 skipped, 3 copied, 0 replaced"
+        );
+        assert!(
+            items(&e)
+                .iter()
+                .any(|i| i.name == format!("Crag ({suffix})"))
+        );
+        assert_eq!(e.library().get_item(crag.id).unwrap(), *crag);
+    }
+    e.undo().unwrap();
+    e.undo().unwrap();
+    assert_eq!(items(&e), original);
+    e.run("item.rename", json!({"item":crag.id,"name":"Edited peak"}))
+        .unwrap();
+    let edited = items(&e);
+    let Err(Error::Duplicates(plan)) = e.run("library.import", args.clone()) else {
+        panic!("expected a review")
+    };
+    assert_eq!(plan.new_items().count(), 0);
+    assert_eq!(plan.duplicates().len(), 3);
+    let m = plan
+        .duplicates()
+        .iter()
+        .find(|d| d.existing == crag.id)
+        .unwrap();
+    assert_eq!(m.state, DuplicateState::Edited);
+    let date = m.imported_at;
+    assert_eq!(items(&e), edited);
+    fs::remove_file(&path).unwrap();
+    let outcome = e
+        .execute(
+            plan.resolve(
+                OnDuplicate::Skip,
+                [
+                    (crag.id, OnDuplicate::Replace),
+                    (route.id, OnDuplicate::Copy),
+                ]
+                .into(),
+            ),
+        )
+        .unwrap();
+    assert_eq!(
+        outcome.message,
+        "Imported 0 new, 1 skipped, 1 copied, 1 replaced"
+    );
+    assert_eq!(e.library().get_item(crag.id).unwrap(), *crag);
+    assert!(items(&e).iter().any(|i| i.name == "Traverse (2)"));
+    assert_eq!(
+        e.library().list_members(list).unwrap()[..members.len()],
+        members
+    );
+    e.undo().unwrap();
+    assert_eq!(items(&e), edited);
+    assert_eq!(e.library().list_members(list).unwrap(), members);
+    let after = e.redo().unwrap();
+    assert_eq!(after, outcome);
+    e.undo().unwrap();
+    fs::write(&path, MIXED).unwrap();
+    let Err(Error::Duplicates(plan)) = e.run("library.import", args) else {
+        panic!("missing provenance")
+    };
+    assert!(plan.duplicates().iter().any(|d| d.existing == crag.id
+        && d.imported_at == date
+        && d.state == DuplicateState::Edited));
+}
+
+#[test]
+fn a_delayed_replace_cannot_overwrite_a_later_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("trip.gpx");
+    fs::write(&path, MIXED).unwrap();
+    let mut e = engine();
+    let args = json!({"path":path});
+    e.run("library.import", args.clone()).unwrap();
+    let Err(engine::Error::Duplicates(plan)) = e.run("library.import", args) else {
+        panic!("expected duplicates")
+    };
+    let id = plan.duplicates()[0].existing;
+    e.run("item.rename", json!({"item":id,"name":"Changed later"}))
+        .unwrap();
+    assert!(
+        e.execute(plan.resolve(engine::OnDuplicate::Replace, Default::default()))
+            .is_err()
+    );
+    assert_eq!(e.library().get_item(id).unwrap().name, "Changed later");
 }

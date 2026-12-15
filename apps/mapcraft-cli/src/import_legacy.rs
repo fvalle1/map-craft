@@ -10,16 +10,24 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const USAGE: &str =
     "  mapcraft-cli import-legacy [--path <dir>] [--dry-run] [--json] [--library <file>]
+    [--on-duplicate skip|copy|replace]
     --path selects the source folder. Imports go to the desktop library by default.";
 
 pub fn main(args: &[String]) -> Result<()> {
     let (mut path, mut library, mut dry_run, mut json) = (None, None, false, false);
+    let mut duplicate = None;
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--path" => path = Some(PathBuf::from(it.next().ok_or("--path needs a folder")?)),
             "--library" => {
                 library = Some(PathBuf::from(it.next().ok_or("--library needs a file")?))
+            }
+            "--on-duplicate" => {
+                if duplicate.is_some() {
+                    return Err("Supply --on-duplicate only once".into());
+                }
+                duplicate = Some(crate::command::duplicate_choice(it.next())?);
             }
             "--dry-run" => dry_run = true,
             "--json" => json = true,
@@ -50,7 +58,10 @@ pub fn main(args: &[String]) -> Result<()> {
     // Preview against the real library first, so the report matches what is written.
     let plan = legacy::prepare(&data, engine.library(), SystemClock.now_ms())?;
     report(&mut out, &data, &plan, json, false)?;
-    let outcome = engine.execute(Box::new(ImportLegacy::from_data(data)))?;
+    drop(plan);
+    let mut import = ImportLegacy::from_data(data);
+    import.on_duplicate = duplicate;
+    let outcome = engine.execute(Box::new(import))?;
     if json {
         writeln!(out, "{}", serde_json::to_string(&outcome)?)?;
     } else {

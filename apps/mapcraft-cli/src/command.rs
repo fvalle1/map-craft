@@ -9,6 +9,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const USAGE: &str = "  mapcraft-cli command list [--json]
   mapcraft-cli command run <id> [--library <file>] [--args <json>] [--device-folder DIR]
+    Imports and device.receive accept --on-duplicate skip|copy|replace.
     device.preview / device.send  {\"items\":[\"UUID\"],\"max_points\":500,\"routes_as_tracks\":false}
     device.receive  {\"file\":\"walk.gpx\"}
     Mounted GPX folders only. MTP, FIT and eject are unsupported.
@@ -45,9 +46,21 @@ fn list_commands(json: bool) -> Result<()> {
 fn run_command(id: &str, rest: &[String]) -> Result<()> {
     let (mut library, mut args) = (None, serde_json::Value::Object(Default::default()));
     let mut folder = None;
+    let mut duplicate = None;
     let mut it = rest.iter();
     while let Some(flag) = it.next() {
         match flag.as_str() {
+            "--on-duplicate"
+                if matches!(
+                    id,
+                    "library.import" | "library.import_legacy" | "device.receive"
+                ) =>
+            {
+                if duplicate.is_some() {
+                    return Err("Supply --on-duplicate only once".into());
+                }
+                duplicate = Some(duplicate_choice(it.next())?);
+            }
             "--device-folder"
                 if matches!(id, "device.preview" | "device.receive" | "device.send") =>
             {
@@ -56,6 +69,15 @@ fn run_command(id: &str, rest: &[String]) -> Result<()> {
             "--library" => library = Some(it.next().ok_or("--library needs a file")?),
             "--args" => args = serde_json::from_str(it.next().ok_or("--args needs JSON")?)?,
             other => return Err(format!("unknown option {other}\nUsage\n{USAGE}").into()),
+        }
+    }
+    if let Some(choice) = duplicate {
+        let options = args.as_object_mut().ok_or("expected an options object")?;
+        if options
+            .insert("on_duplicate".into(), serde_json::to_value(choice)?)
+            .is_some()
+        {
+            return Err("Supply the duplicate choice only once".into());
         }
     }
     if let Some(folder) = folder {
@@ -80,6 +102,15 @@ fn run_command(id: &str, rest: &[String]) -> Result<()> {
     let outcome = engine.run(id, args)?;
     writeln!(io::stdout().lock(), "{}", serde_json::to_string(&outcome)?)?;
     Ok(())
+}
+
+pub(crate) fn duplicate_choice(value: Option<&String>) -> Result<engine::OnDuplicate> {
+    match value.map(String::as_str) {
+        Some("skip") => Ok(engine::OnDuplicate::Skip),
+        Some("copy") => Ok(engine::OnDuplicate::Copy),
+        Some("replace") => Ok(engine::OnDuplicate::Replace),
+        _ => Err("--on-duplicate needs skip, copy or replace".into()),
+    }
 }
 
 /// Only the implicit destination may require a new application directory.

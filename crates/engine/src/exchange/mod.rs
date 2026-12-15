@@ -3,9 +3,14 @@
 pub(crate) mod convert;
 
 use crate::{CancelToken, Command, Error, Outcome, Progress, PutItems, Task};
+use crate::{
+    ImportPlan, OnDuplicate,
+    imports::{Changes, Destination},
+};
 use library::{ItemId, Library, ListId, View};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::{
     collections::HashSet,
     fs::File,
@@ -23,6 +28,13 @@ pub struct ImportGpx {
     pub list: Option<ListId>,
     #[serde(skip)]
     prepared: Option<PutItems>,
+    pub on_duplicate: Option<OnDuplicate>,
+    #[serde(default)]
+    pub overrides: BTreeMap<ItemId, OnDuplicate>,
+    #[serde(skip)]
+    pub(crate) device: bool,
+    #[serde(skip)]
+    changes: Option<Changes>,
 }
 
 fn failure(e: impl std::fmt::Display) -> Error {
@@ -35,6 +47,10 @@ impl ImportGpx {
             path,
             list,
             prepared: None,
+            on_duplicate: None,
+            overrides: BTreeMap::new(),
+            device: false,
+            changes: None,
         }
     }
 
@@ -96,42 +112,44 @@ impl Command for ImportGpx {
         "library.import"
     }
     fn apply(&mut self, lib: &Library, now: i64) -> Result<Outcome, Error> {
-        self.prepare(&Progress::default(), &CancelToken::default())?;
-        let put = self
-            .prepared
+        if self.changes.is_none() {
+            self.changes = Some(
+                self.plan(lib)?
+                    .decide(lib, self.on_duplicate, &self.overrides)?,
+            );
+        }
+        self.changes
             .as_mut()
-            .ok_or_else(|| failure("Missing import data"))?;
-        if let Some(id) = put.list
-            && lib.list(id)?.rule.is_some()
-        {
-            return Err(failure("Choose a plain list"));
-        }
-
-        // The entire command is transactional. Keep just the new items for undo.
-        let mut keep = Vec::new();
-        for (src, key) in &put.provenance {
-            keep.push(lib.imported_item(src, key)?.is_none());
-        }
-        let mut flags = keep.iter();
-        put.items.retain(|_| flags.next() == Some(&true));
-        let mut flags = keep.iter();
-        put.provenance.retain(|_| flags.next() == Some(&true));
-        let skipped = keep.len() - put.items.len();
-        let mut outcome = put.apply(lib, now)?;
-        outcome.message = format!(
-            "Imported {} GPX items. Skipped {skipped} previously imported.",
-            outcome.created.len()
-        );
-        Ok(outcome)
+            .ok_or_else(|| failure("Missing applied import"))?
+            .apply(lib, now)
     }
     fn undo(&mut self, lib: &Library) -> Result<(), Error> {
-        if let Some(put) = &mut self.prepared {
-            put.undo(lib)?;
+        if let Some(changes) = &mut self.changes {
+            changes.undo(lib)?;
         }
         Ok(())
     }
     fn changed(&self) -> bool {
-        self.prepared.as_ref().is_some_and(|p| !p.items.is_empty())
+        self.changes.as_ref().is_some_and(Changes::changed)
+    }
+}
+
+impl ImportGpx {
+    pub fn plan(&mut self, lib: &Library) -> Result<ImportPlan, Error> {
+        self.prepare(&Progress::default(), &CancelToken::default())?;
+        let put = self
+            .prepared
+            .take()
+            .ok_or_else(|| failure("Missing import data"))?;
+        ImportPlan::inspect(
+            lib,
+            put,
+            if self.device {
+                Destination::Device
+            } else {
+                Destination::File
+            },
+        )
     }
 }
 

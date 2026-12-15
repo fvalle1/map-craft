@@ -226,23 +226,29 @@ impl Desktop {
         }
     }
 
+    pub(super) fn start_gpx_import(
+        &mut self,
+        path: PathBuf,
+        list: Option<library::ListId>,
+    ) -> Result<(), String> {
+        if self.files.pending.is_some() {
+            return Err("An import is already running".into());
+        }
+        let import = ImportGpx::new(path, list);
+        self.files.pending = Some(
+            self.engine
+                .spawn(Box::new(import))
+                .map_err(|e| e.to_string())?,
+        );
+        Ok(())
+    }
+
     fn exchange_file(&mut self, action: Action, path: PathBuf) -> Result<(), String> {
         if path.as_os_str().is_empty() {
             return Err("Enter a GPX file path".into());
         }
         let (id, args) = match action {
-            Action::Import => {
-                if self.files.pending.is_some() {
-                    return Err("An import is already running".into());
-                }
-                let import = ImportGpx::new(path, self.browser.plain());
-                self.files.pending = Some(
-                    self.engine
-                        .spawn(Box::new(import))
-                        .map_err(|e| e.to_string())?,
-                );
-                return Ok(());
-            }
+            Action::Import => return self.start_gpx_import(path, self.browser.plain()),
             Action::Selection => ("library.export_selection", json!({"path":path})),
             Action::List => {
                 let View::List(list) = self.browser.view else {

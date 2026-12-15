@@ -374,6 +374,24 @@ fn legacy_import_creates_default_only_after_preview() -> Result<(), Box<dyn std:
     let report: serde_json::Value = serde_json::from_slice(&again.stdout)?;
     assert_eq!(report["new"]["tracks"], 0);
     assert_eq!(report["already_imported"]["tracks"], 1);
+    let before = fs::read(&file)?;
+    let refused = import().output()?;
+    assert!(!refused.status.success());
+    let message = String::from_utf8(refused.stderr)?;
+    assert!(
+        message.contains("--on-duplicate") && message.contains("unchanged"),
+        "{message}"
+    );
+    assert_eq!(fs::read(&file)?, before);
+    let copies = import().args(["--on-duplicate", "copy"]).output()?;
+    assert!(copies.status.success(), "{copies:?}");
+    assert!(String::from_utf8(copies.stdout)?.contains(" copied, 0 replaced"));
+    assert!(
+        library::Library::open(&file)?
+            .summaries(library::View::All)?
+            .iter()
+            .any(|s| s.name.ends_with(" (2)"))
+    );
     fs::remove_dir_all(root)?;
     Ok(())
 }
@@ -467,4 +485,66 @@ fn map_cache_reuses_an_area_retries_once_and_invalidates_changed_files() {
         assert!(!plan("46.2,7.008").status.success());
         assert_eq!(entries(), 4);
     }
+}
+
+#[test]
+fn duplicate_imports_require_an_explicit_cli_choice_before_writing() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("GPX");
+    fs::create_dir(&folder).unwrap();
+    let gpx = folder.join("day.gpx");
+    fs::write(
+        &gpx,
+        r#"<gpx version="1.1"><wpt lat="47" lon="8"><name>Spring</name></wpt></gpx>"#,
+    )
+    .unwrap();
+    let file = dir.path().join("trips.mapcraft");
+    let run = |id: &str, choice: &[&str]| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_mapcraft-cli"));
+        cmd.args(["command", "run", id, "--library"]).arg(&file);
+        let args = if id == "device.receive" {
+            cmd.arg("--device-folder").arg(dir.path());
+            serde_json::json!({"file":"day.gpx"})
+        } else {
+            serde_json::json!({"path":gpx})
+        };
+        cmd.args(choice)
+            .arg("--args")
+            .arg(args.to_string())
+            .output()
+            .unwrap()
+    };
+    assert!(run("library.import", &[]).status.success());
+    let before = fs::read(&file).unwrap();
+    for id in ["library.import", "device.receive"] {
+        let denied = run(id, &[]);
+        assert!(!denied.status.success());
+        let msg = String::from_utf8_lossy(&denied.stderr);
+        assert!(
+            msg.contains("Spring") && msg.contains("--on-duplicate") && msg.contains("unchanged"),
+            "{msg}"
+        );
+        assert_eq!(fs::read(&file).unwrap(), before);
+        let skip = run(id, &["--on-duplicate", "skip"]);
+        assert!(skip.status.success(), "{skip:?}");
+        assert!(String::from_utf8_lossy(&skip.stdout).contains("1 skipped"));
+    }
+    assert!(
+        library::Library::open(&file)
+            .unwrap()
+            .lists()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        run("device.receive", &["--on-duplicate", "copy"])
+            .status
+            .success()
+    );
+    let lib = library::Library::open(&file).unwrap();
+    let list = lib.lists().unwrap()[0].id;
+    assert_eq!(
+        lib.summaries(library::View::List(list)).unwrap()[0].name,
+        "Spring (2)"
+    );
 }

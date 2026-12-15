@@ -11,6 +11,8 @@ mod engine;
 mod exchange;
 pub use exchange::ImportGpx;
 mod import_legacy;
+mod imports;
+pub use imports::{Duplicate, DuplicateState, ImportPlan, OnDuplicate};
 mod inspector;
 pub use inspector::{TrackStats, waypoint_links};
 pub use library::track_colors::PALETTE as TRACK_COLORS;
@@ -67,6 +69,8 @@ pub enum Error {
     NothingToUndo,
     #[error("nothing to redo")]
     NothingToRedo,
+    #[error("{0}")]
+    Duplicates(Box<ImportPlan>),
     #[error("the task was cancelled")]
     Cancelled,
     #[error("{0}")]

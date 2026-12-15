@@ -327,3 +327,164 @@ fn file_menu_opens_smart_lists_and_the_palette_and_find_only_searches() {
         "{harness:#?}"
     );
 }
+
+fn imported_points(points: &str) -> (tempfile::TempDir, Engine, ListId) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("walk.gpx");
+    std::fs::write(&path, format!(r#"<gpx version="1.1">{points}</gpx>"#)).unwrap();
+    let mut engine = make_engine();
+    let (_, list) = collections(&mut engine);
+    engine.run("library.import", json!({"path":path})).unwrap();
+    (dir, engine, list)
+}
+
+fn imported_spring() -> (tempfile::TempDir, Engine, ListId) {
+    imported_points(r#"<wpt lat="47" lon="8"><name>Spring</name></wpt>"#)
+}
+
+fn drop_for_review(h: &mut Harness<'_, Desktop>, dir: &tempfile::TempDir, list: ListId) {
+    let count = h
+        .state()
+        .engine()
+        .library()
+        .summaries(View::All)
+        .unwrap()
+        .len();
+    let path = dir.path().join("walk.gpx");
+    let to = h
+        .get(
+            egui_kittest::kittest::By::new()
+                .role(egui::accesskit::Role::Button)
+                .label("Weekend"),
+        )
+        .rect()
+        .center();
+    pointer(h, to, None);
+    h.input_mut().dropped_files.push(egui::DroppedFile {
+        path: Some(path),
+        ..Default::default()
+    });
+    let start = std::time::Instant::now();
+    while h.query_by_label("Import as copies").is_none() {
+        h.step();
+        assert!(start.elapsed().as_secs() < 5, "missing duplicate sheet");
+        std::thread::yield_now();
+    }
+    h.step();
+
+    assert_eq!(
+        h.state()
+            .engine()
+            .library()
+            .summaries(View::All)
+            .unwrap()
+            .len(),
+        count
+    );
+    assert!(
+        h.state()
+            .engine()
+            .library()
+            .list_members(list)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn dropped_duplicate_waits_for_review_and_keyboard_cancel_or_copy() {
+    let (dir, engine, list) = imported_spring();
+    let mut h = harness(app(engine));
+    drop_for_review(&mut h, &dir, list);
+    assert!(h.get_by_label("Skip").is_focused());
+    tab_to(&mut h, "Cancel");
+    h.key_press(Key::Enter);
+    h.step();
+    assert!(h.query_by_label("Import as copies").is_none());
+    drop_for_review(&mut h, &dir, list);
+    tab_to(&mut h, "Import as copies");
+    h.key_press(Key::Enter);
+    h.step();
+    let lib = h.state().engine().library();
+    assert_eq!(
+        lib.summaries(View::List(list)).unwrap()[0].name,
+        "Spring (2)"
+    );
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    h.step();
+    assert_eq!(
+        h.state()
+            .engine()
+            .library()
+            .summaries(View::All)
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn dropped_duplicate_with_edits_focuses_cancel_and_honours_keyboard_override() {
+    let (dir, mut engine, list) = imported_spring();
+    let id = engine.library().summaries(View::All).unwrap()[0].id;
+    engine
+        .run("item.rename", json!({"item":id, "name":"My spring"}))
+        .unwrap();
+    let mut h = harness(app(engine));
+    drop_for_review(&mut h, &dir, list);
+    assert!(h.get_by_label("Cancel").is_focused());
+    assert!(
+        h.query_by_label("Replace will overwrite edits made in MapCraft.")
+            .is_some()
+    );
+    tab_to(&mut h, "Replace · My spring");
+    h.key_press(Key::Space);
+    h.step();
+    assert_eq!(
+        h.state().engine().library().get_item(id).unwrap().name,
+        "My spring"
+    );
+    tab_to(&mut h, "Skip");
+    h.key_press(Key::Enter);
+    h.step();
+    assert_eq!(
+        h.state().engine().library().get_item(id).unwrap().name,
+        "Spring"
+    );
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    h.step();
+    assert_eq!(
+        h.state().engine().library().get_item(id).unwrap().name,
+        "My spring"
+    );
+}
+
+#[test]
+fn dropped_duplicate_review_keeps_choices_across_pages() {
+    let points = (1..=26)
+        .map(|i| format!(r#"<wpt lat="47" lon="8"><name>Point {i}</name></wpt>"#))
+        .collect::<String>();
+    let (dir, engine, list) = imported_points(&points);
+    let mut h = harness(app(engine));
+    drop_for_review(&mut h, &dir, list);
+    h.get_by_label("Copy · Point 1").click();
+    h.step();
+    h.get_by_label("Next page").click();
+    h.step();
+    h.step();
+    h.get_by_label("Copy · Point 26").click();
+    h.step();
+    h.get_by_label("Skip").click();
+    h.step();
+    let mut names = h
+        .state()
+        .engine()
+        .library()
+        .summaries(View::List(list))
+        .unwrap()
+        .into_iter()
+        .map(|s| s.name)
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(names, ["Point 1 (2)", "Point 26 (2)"]);
+}

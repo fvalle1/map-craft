@@ -888,15 +888,16 @@ impl Library {
     }
 
     pub fn imported_item(&self, source: &str, key: &str) -> Result<Option<ItemId>, Error> {
-        Ok(self
-            .conn
-            .query_row(
-                "SELECT item_id FROM import_source WHERE source = ?1 AND source_key = ?2",
-                params![source, key],
-                |r| uuid_of(r, 0),
-            )
-            .optional()?
-            .map(ItemId))
+        Ok(self.import_record(source, key)?.map(|(id, _)| id))
+    }
+
+    /// The original destination and Unix millisecond timestamp for a source record.
+    pub fn import_record(&self, source: &str, key: &str) -> Result<Option<(ItemId, i64)>, Error> {
+        Ok(self.conn.query_row(
+            "SELECT item_id, imported_at FROM import_source WHERE source = ?1 AND source_key = ?2",
+            params![source, key],
+            |r| Ok((ItemId(uuid_of(r, 0)?), r.get(1)?)),
+        ).optional()?)
     }
 
     pub fn setting(&self, key: &str) -> Result<Option<serde_json::Value>, Error> {

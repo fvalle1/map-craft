@@ -1,8 +1,10 @@
 //! GPX-only transfer to a folder explicitly designated by the user.
 //! No volume discovery or automatic writes.
+use crate::OnDuplicate;
 use crate::{Command, Error, ImportGpx, Outcome, exchange::convert, tracks};
-use library::{ItemId, Library, List};
+use library::{ItemId, Library};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::{
     collections::HashSet,
     fs,
@@ -80,8 +82,9 @@ pub(super) struct Receive {
     file: String,
     #[serde(skip)]
     import: Option<ImportGpx>,
-    #[serde(skip)]
-    new_list: Option<List>,
+    on_duplicate: Option<OnDuplicate>,
+    #[serde(default)]
+    overrides: BTreeMap<ItemId, OnDuplicate>,
 }
 
 impl Command for Receive {
@@ -100,44 +103,20 @@ impl Command for Receive {
             if !fs::symlink_metadata(&path).map_err(failure)?.is_file() {
                 return Err(failure("Choose a regular GPX file"));
             }
-            let name = "From device";
-            let list = match lib
-                .lists()?
-                .into_iter()
-                .find(|l| l.name == name && l.folder.is_none() && l.rule.is_none())
-            {
-                Some(list) => list.id,
-                None => {
-                    let list = lib.new_list(name, None, None)?;
-                    let id = list.id;
-                    self.new_list = Some(list);
-                    id
-                }
-            };
-            self.import = Some(ImportGpx::new(path, Some(list)));
-        } else if let Some(list) = &self.new_list {
-            lib.put_list(list)?;
+            let mut import = ImportGpx::new(path, None);
+            import.device = true;
+            import.on_duplicate = self.on_duplicate;
+            import.overrides = std::mem::take(&mut self.overrides);
+            self.import = Some(import);
         }
-        let import = self
-            .import
+        self.import
             .as_mut()
-            .ok_or_else(|| failure("Missing device import"))?;
-        let mut outcome = import.apply(lib, now)?;
-        if !import.changed() {
-            if let Some(list) = self.new_list.take() {
-                lib.delete_list(list.id)?;
-            }
-        } else {
-            outcome.message.push_str(" Added to From device.");
-        }
-        Ok(outcome)
+            .ok_or_else(|| failure("Missing device import"))?
+            .apply(lib, now)
     }
     fn undo(&mut self, lib: &Library) -> Result<(), Error> {
         if let Some(import) = &mut self.import {
             import.undo(lib)?;
-        }
-        if let Some(list) = &self.new_list {
-            lib.delete_list(list.id)?;
         }
         Ok(())
     }

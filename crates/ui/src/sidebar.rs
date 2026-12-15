@@ -191,6 +191,26 @@ impl Desktop {
                     let selected = self.browser.folder.is_none() && self.browser.view == view;
                     let response = tree_button(ui, t, &label, depth, selected, true);
                     if !smart {
+                        if !self.dialog_active() && response.contains_pointer() {
+                            let dropped = ui.input(|i| {
+                                i.raw
+                                    .dropped_files
+                                    .iter()
+                                    .filter_map(|f| f.path.clone())
+                                    .collect::<Vec<_>>()
+                            });
+                            if let [path] = dropped.as_slice()
+                                && path
+                                    .extension()
+                                    .is_some_and(|ext| ext.eq_ignore_ascii_case("gpx"))
+                            {
+                                if let Err(e) = self.start_gpx_import(path.clone(), Some(id)) {
+                                    self.notify(e);
+                                }
+                            } else if !dropped.is_empty() {
+                                self.notify("Drop one GPX file on a list.".into());
+                            }
+                        }
                         let amount = self.browser.list_counts.get(&id).copied().unwrap_or(0);
                         let rect = response.rect;
                         let painter = ui.painter_at(rect);

@@ -277,6 +277,10 @@ impl Desktop {
                     }
                     return;
                 }
+                Err(engine::Error::Duplicates(plan)) => {
+                    self.review_import(plan, None);
+                    return;
+                }
                 Err(error) => sheet.error = Some(error.to_string()),
             }
         }

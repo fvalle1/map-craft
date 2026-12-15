@@ -1,7 +1,7 @@
 # 036 Ask what to do with items already imported
-Status: open
-Owner: —
-Branch: —
+Status: claimed
+Owner: Codex
+Branch: task/036-import-duplicates
 Depends on: 014, 015, 022, 028 (done)
 Owns: duplicate detection and the `on_duplicate` choice in `crates/engine` (GPX exchange, `library.import_legacy`, device receive), `crates/legacy` re-import matching, the duplicate sheet in `crates/ui`, `mapcraft-cli` import flags
 

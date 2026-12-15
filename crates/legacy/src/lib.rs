@@ -17,7 +17,9 @@
 //! silently and nothing undecoded is presented as imported.
 
 mod bytes;
+mod compare;
 mod container;
+pub use compare::same_content;
 mod fields;
 pub mod gdb;
 pub mod gfi;
@@ -25,7 +27,7 @@ mod import;
 pub mod segments;
 mod source;
 
-pub use import::{Counts, Prepared, SOURCE, prepare};
+pub use import::{Counts, Prepared, SOURCE, candidates, prepare};
 pub use source::{
     LegacyData, Track, TrackSegment, default_library_dir, locate, preview_library, read_database,
     read_library,

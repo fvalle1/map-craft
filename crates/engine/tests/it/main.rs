@@ -375,17 +375,24 @@ fn legacy_import_is_one_undoable_step_and_does_not_repeat() {
     let imported = snapshot(&e);
     assert_ne!(imported, before);
 
+    let Err(Error::Duplicates(plan)) = e.execute(Box::new(ImportLegacy::from_data(legacy_data())))
+    else {
+        panic!("expected a duplicate plan")
+    };
+    assert_eq!(snapshot(&e), imported);
     let again = e
-        .execute(Box::new(ImportLegacy::from_data(legacy_data())))
+        .execute(plan.resolve(OnDuplicate::Skip, Default::default()))
         .unwrap();
     assert!(
-        again.message.starts_with("Nothing new"),
+        again
+            .message
+            .contains("0 new, 2 skipped, 0 copied, 0 replaced"),
         "{}",
         again.message
     );
     assert_eq!(snapshot(&e), imported);
 
-    e.undo().unwrap();
+    // Skip did not add an undo step.
     e.undo().unwrap();
     assert_eq!(snapshot(&e), before);
     e.redo().unwrap();
@@ -473,3 +480,54 @@ fn smart_list_follows_edits_and_survives_undo_and_redo() -> Result<(), Box<dyn s
 mod devices;
 
 mod collections;
+
+#[test]
+fn legacy_review_replaces_only_changed_records_and_undo_restores_the_import_date() {
+    let mut e = engine();
+    e.execute(Box::new(ImportLegacy::from_data(legacy_data())))
+        .unwrap();
+    let initial = snapshot(&e);
+    let record = |e: &Engine, name: &str| {
+        e.library()
+            .import_record(legacy::SOURCE, &format!("W:{name}"))
+            .unwrap()
+            .unwrap()
+    };
+    let north = record(&e, "north");
+    let south = record(&e, "south");
+    let original = e.library().get_item(north.0).unwrap();
+    let mut data = legacy_data();
+    data.waypoints[0].comment = "From source".into();
+    data.waypoints[0].elevation = Some(407.25);
+    let Err(Error::Duplicates(plan)) = e.execute(Box::new(ImportLegacy::from_data(data.clone())))
+    else {
+        panic!("expected a plan")
+    };
+    assert_eq!(plan.duplicates()[0].state, DuplicateState::Changed);
+    assert_eq!(plan.duplicates()[1].state, DuplicateState::Unchanged);
+    assert_eq!(snapshot(&e), initial);
+    let outcome = e
+        .execute(plan.resolve(OnDuplicate::Replace, Default::default()))
+        .unwrap();
+    assert_eq!(
+        outcome.message,
+        "Imported 0 new, 1 skipped, 0 copied, 1 replaced"
+    );
+    assert_eq!(record(&e, "south"), south);
+    assert_eq!(record(&e, "north").0, north.0);
+    assert_eq!(e.library().get_item(north.0).unwrap().notes, "From source");
+    assert_eq!(snapshot(&e), initial);
+    let fresh = ImportLegacy::from_data(data)
+        .plan(e.library(), 2_000_000_000_000)
+        .unwrap();
+    assert!(
+        fresh
+            .duplicates()
+            .iter()
+            .all(|d| d.state == DuplicateState::Unchanged)
+    );
+    e.undo().unwrap();
+    assert_eq!(record(&e, "north"), north);
+    assert_eq!(e.library().get_item(north.0).unwrap(), original);
+    assert_eq!(snapshot(&e), initial);
+}
