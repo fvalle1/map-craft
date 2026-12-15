@@ -1,5 +1,5 @@
 # 032 Cycle routing engine and Direct mode
-Status: review
+Status: done
 Owner: Codex
 Branch: task/032-cycle-routing
 Depends on: 001, 026 (done); 021 for imported activities (done, #74 and #83)
