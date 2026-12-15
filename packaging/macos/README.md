@@ -5,17 +5,16 @@ Open [Build Mac DMG](https://github.com/fvalle1/map-craft/actions/workflows/dmg.
 - **Preview** is the default. It needs no secrets. The app has an ad hoc signature and macOS may block it on another Mac. Pull requests that change the packaging or app icon also build a preview.
 - **Distribution** requires the secrets below. Check **Sign with Developer ID and notarize for distribution** to sign the app and disk image, submit the DMG to Apple and staple the ticket. This option only runs on `main`. A signing or notarization failure stops the build.
 
-## Preview releases
+## Weekly preview releases
 
-Every merge to `main` that changes the app publishes a GitHub **pre-release** named `preview-YYYY-MM-DD`, with `-<run number>` added for later releases on the same day. User decision, 2026-12-15.
+A GitHub **pre-release** named `preview-YYYY-MM-DD` is published once a week, on Mondays at 06:00 UTC (user decision, 2026-12-15).
 - **Contents:** the DMG, its SHA-256 file, and notes listing the merged pull requests.
-- **Not released:** merges that change only documentation (`docs/`, `agents/`, Markdown files).
-- **Quick successive merges:** a newer merge cancels a build still running for an older one, so only the newest is published.
-- **Weekly safety net:** a run every Monday at 06:00 UTC, skipped when `main` has not changed since the last preview.
-- **Publishing by hand:** choose **Run workflow** on `main` and tick **Publish this build as a preview pre-release**.
+- **Skipped:** the weekly run, when `main` has not changed since the last preview.
+- **Merges to `main`:** these do not publish a release.
+- **Publishing by hand** (only when the user asks): choose **Run workflow** on `main` and tick **Publish this build as a preview pre-release**.
 - **Pull requests:** these never publish.
 
-Previews are unsigned. Old previews are not deleted automatically.
+Previews are unsigned.
 
 ## Refresh the preview link
 

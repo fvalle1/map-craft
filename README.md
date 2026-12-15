@@ -42,7 +42,7 @@ MapCraft works fully offline, on the Garmin maps you already have, and is free a
 
 ## Try MapCraft
 
-**[Download the Mac preview](https://github.com/fvalle1/map-craft/releases)** · Apple silicon · No sign-in needed · Updated with every change
+**[Download the Mac preview](https://github.com/fvalle1/map-craft/releases)** · Apple silicon · No sign-in needed · Updated weekly
 
 Download the DMG from the newest preview, open it and drag **MapCraft** to **Applications**. This preview has no Developer ID signature or Apple notarization, so macOS may block it.
 
