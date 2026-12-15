@@ -121,6 +121,9 @@ Nothing below L4 depends on egui, eframe, winit or rfd. Panels change state only
 
 Replace this list with `cargo xtask ...` entries once they exist. Status and priorities live in `ROADMAP.md`. `plan/` is an optional, gitignored notebook.
 
+
+**Version.** The app has one version, in `[workspace.package]` of the root `Cargo.toml`. Every change to the app raises its patch number (0.1.1 → 0.1.2) with `scripts/bump-version.sh`; docs-only changes don't. Releases stay weekly, on Mondays, and ship whatever version `main` has then (user decision, 2026-12-15).
+
 ## Working with the user
 
 - The user provides screenshots of the reference app and suggestions. Save screenshots under `docs/spec/screens/`, which is gitignored and never committed. Index each one in `docs/spec/README.md`, and describe its behaviour in `docs/spec/ux.md` in our own words. Screens are a reference for behaviour, not for visual copying.

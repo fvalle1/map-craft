@@ -18,6 +18,31 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  version:
+    # A pull request that changes the app must raise the workspace version
+    # (scripts/bump-version.sh). Docs, agent notes and CI files need no bump.
+    name: Version raised
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compare with the base branch
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          version() { sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p'; }
+          app=$(git diff --name-only "$BASE"...HEAD -- crates apps Cargo.toml Cargo.lock packaging assets | head -1)
+          if [ -z "$app" ]; then echo "No app files changed; no bump needed."; exit 0; fi
+          old=$(git show "$BASE":Cargo.toml | version)
+          new=$(version < Cargo.toml)
+          echo "base $old, this PR $new"
+          [ -n "$new" ] || { echo "::error::No version in [workspace.package]"; exit 1; }
+          if [ "$old" = "$new" ] || [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "::error::This PR changes the app, so raise the version above $old: run scripts/bump-version.sh"
+            exit 1
+          fi
   macos:
     name: macOS (Apple Silicon)
     runs-on: macos-latest

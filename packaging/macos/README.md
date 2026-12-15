@@ -14,6 +14,8 @@ A GitHub **pre-release** named `preview-YYYY-MM-DD` is published once a week, on
 - **Publishing by hand** (only when the user asks): choose **Run workflow** on `main` and tick **Publish this build as a preview pre-release**.
 - **Pull requests:** these never publish.
 
+The version in the DMG name and the app's About box is the workspace version, which every app change raises (see `CLAUDE.md`).
+
 Previews are unsigned.
 
 ## Refresh the preview link
