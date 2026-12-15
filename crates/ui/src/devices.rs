@@ -1,5 +1,9 @@
 //! Transfer sheet for a user-designated USB storage folder.
-use crate::{Desktop, Theme, node};
+use crate::{
+    Desktop, Theme,
+    file_picker::{Choice, Picker, starting_directory},
+    node,
+};
 use eframe::egui::{self, RichText, Ui, accesskit::Role};
 use library::ItemId;
 use serde_json::json;
@@ -17,6 +21,7 @@ struct Sheet {
     items: Vec<ItemId>,
     folder: String,
     editing: bool,
+    picker: Picker,
     first: bool,
     limit: usize,
     routes: bool,
@@ -101,6 +106,7 @@ impl Desktop {
         let mut sheet = Sheet {
             send,
             items,
+            picker: Picker::default(),
             editing: folder.is_empty(),
             folder,
             first: true,
@@ -146,6 +152,14 @@ impl Desktop {
         let Some(mut sheet) = self.device.sheet.take() else {
             return;
         };
+        let selected = sheet.picker.poll(ctx).or_else(|| {
+            ctx.input(|i| {
+                i.raw
+                    .dropped_files
+                    .first()
+                    .and_then(|file| file.path.clone())
+            })
+        });
         let mut refresh = false;
         let mut submit = false;
         let modal = egui::Modal::new(egui::Id::new("device-transfer")).show(ctx, |ui| {
@@ -172,8 +186,22 @@ impl Desktop {
                     if sheet.first {
                         field.request_focus();
                     }
+                    sheet.picker.button(
+                        ui,
+                        "Choose Device Folder…",
+                        Choice::Folder,
+                        starting_directory(&sheet.folder),
+                    );
                     refresh = ui.button("Open folder").clicked()
                         || (field.lost_focus() && ctx.input(|i| i.key_pressed(egui::Key::Enter)));
+                    if let Some(path) = selected {
+                        if let Some(path) = path.to_str() {
+                            sheet.folder = path.into();
+                            refresh = true;
+                        } else {
+                            sheet.error = Some("Unsupported device path".into());
+                        }
+                    }
                     if refresh {
                         (sheet.limit, sheet.routes) = self
                             .device

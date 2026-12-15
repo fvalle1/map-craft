@@ -471,3 +471,5 @@ fn smart_list_follows_edits_and_survives_undo_and_redo() -> Result<(), Box<dyn s
     Ok(())
 }
 mod devices;
+
+mod collections;

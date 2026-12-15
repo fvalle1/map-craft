@@ -20,10 +20,16 @@ gmap.workspace = true
 image.workspace = true
 osm.workspace = true
 tempfile = "3"
+# MIT. Use the XDG Desktop Portal on Linux.
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
 rstar = "0.12"
 route.workspace = true
 serde_json = "1"
 tiles.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Zlib, Apache-2.0 or MIT. Read the system Reduce Motion preference.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSAccessibility", "NSWorkspace"] }
 
 [build-dependencies]
 # MIT or Apache-2.0. Only our checked-in vector artwork is rasterised.
@@ -31,5 +37,7 @@ resvg = { version = "0.45.1", default-features = false }
 serde_json = "1"
 
 [dev-dependencies]
+# MIT or Apache-2.0. Exercise the AccessKit tree and keyboard.
+egui_kittest = "0.32.3"
 encoding_rs = "0.8"
 miniz_oxide.workspace = true

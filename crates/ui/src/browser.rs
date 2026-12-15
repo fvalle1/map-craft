@@ -3,7 +3,7 @@ use engine::Engine;
 use geo::Coord;
 use library::{Folder, FolderId, Geometry, Item, ItemId, Kind, List, ListId, View};
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub(super) struct Record {
     pub item: Item,
@@ -74,8 +74,10 @@ pub(super) enum Sort {
 
 pub(super) struct Browser {
     pub view: View,
+    pub folder: Option<FolderId>,
     pub folders: Vec<Folder>,
     pub lists: Vec<List>,
+    pub list_counts: HashMap<ListId, i64>,
     pub collapsed: HashSet<FolderId>,
     pub rows: Vec<Record>,
     pub sort: Sort,
@@ -92,8 +94,10 @@ impl Browser {
     pub fn new(engine: &Engine) -> Result<Self, library::Error> {
         let mut browser = Self {
             view: View::All,
+            folder: None,
             folders: vec![],
             lists: vec![],
+            list_counts: HashMap::new(),
             collapsed: HashSet::new(),
             rows: vec![],
             sort: Sort::Position,
@@ -123,6 +127,7 @@ impl Browser {
             .into_iter()
             .map(|s| db.get_item(s.id).map(Record::new))
             .collect::<Result<Vec<_>, _>>()?;
+        self.list_counts = db.list_member_counts()?.into_iter().collect();
         self.view = view;
         self.folders = folders;
         self.lists = lists;
@@ -174,6 +179,7 @@ impl Desktop {
 
     pub fn open_view(&mut self, view: View) -> Result<(), library::Error> {
         self.browser.load(&self.engine, view)?;
+        self.browser.folder = None;
         self.inspector = Default::default();
         self.engine
             .view
@@ -224,11 +230,15 @@ impl Desktop {
     }
 
     pub(super) fn refresh(&mut self) {
+        let folder = self.browser.folder;
         if let Err(e) = self.open_view(self.browser.view) {
             self.browser.rows.clear();
             self.browser.overlay.invalidate();
             self.engine.view.selection.clear();
             self.notify(format!("Could not refresh library. {e}"));
+        } else {
+            self.browser.folder =
+                folder.filter(|id| self.browser.folders.iter().any(|f| f.id == *id));
         }
     }
 

@@ -180,7 +180,7 @@ impl Overlay {
         );
     }
 
-    fn hit(&self, rows: &[Record], point: Pos2, t: &Theme) -> Option<ItemId> {
+    fn hit(&self, rows: &[Record], point: Pos2, t: &Theme, lines_only: bool) -> Option<ItemId> {
         let radius = t.hit_radius.max(t.symbol / 2.);
         let b = Rect::from_center_size(point, vec2(radius, radius) * 2.);
         self.index
@@ -188,7 +188,7 @@ impl Overlay {
             .filter_map(|entry| {
                 let f = self.features.get(entry.0)?;
                 let item = &rows.get(f.row)?.item;
-                if !self.enabled(item.kind()) {
+                if !self.enabled(item.kind()) || (lines_only && item.kind() == Kind::Waypoint) {
                     return None;
                 }
                 let d = f.distance(point);
@@ -327,16 +327,29 @@ impl Desktop {
         if self.browser.view != View::Trash {
             let overlay = &mut self.browser.overlay;
             overlay.project(self.camera, area, &self.browser.rows);
-            hit = hovered.and_then(|p| overlay.hit(&self.browser.rows, p, t));
+            hit = hovered.and_then(|p| overlay.hit(&self.browser.rows, p, t, false));
         }
         if let Some(id) = hit
             && let Some(row) = self.browser.row(id)
         {
             response.clone().on_hover_text(row.details());
         }
+        let line_hit = response
+            .secondary_clicked()
+            .then(|| {
+                let at = response
+                    .interact_pointer_pos()
+                    .or_else(|| response.hover_pos())?;
+                self.browser.overlay.hit(&self.browser.rows, at, t, true)
+            })
+            .flatten();
+        if self.browser.view != View::Trash {
+            self.split_context(ui, response, area, line_hit);
+        }
         if double && self.tool() == Tool::Route {
             self.finish_route();
-        } else if response.clicked()
+        } else if !self.split.active
+            && response.clicked()
             && !double
             && let Some(p) = response.interact_pointer_pos()
         {

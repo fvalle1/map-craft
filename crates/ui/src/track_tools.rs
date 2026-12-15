@@ -12,7 +12,6 @@ pub(super) struct Dialog {
     minimum: usize,
     first: usize,
     last: usize,
-    split: usize,
     limit: usize,
     error: Option<String>,
     focus: bool,
@@ -71,9 +70,6 @@ impl Desktop {
         let (first, last) = range
             .filter(|(_, a, b)| a < b)
             .map_or((1, count), |(_, a, b)| (a + 1, b + 1));
-        let split = range
-            .filter(|(_, i, _)| *i > 0 && *i < count - 1)
-            .map_or(count / 2 + 1, |(_, i, _)| i + 1);
         self.track_tools = Some(Dialog {
             name: row.item.name.clone(),
             ids,
@@ -81,7 +77,6 @@ impl Desktop {
             minimum,
             first,
             last,
-            split,
             limit: 500.min(count - 1).max(minimum),
             error: None,
             focus: true,
@@ -93,14 +88,30 @@ impl Desktop {
         id: &str,
         args: serde_json::Value,
     ) -> Result<(), String> {
+        let original = if id == "item.split" {
+            args.get("item")
+                .cloned()
+                .and_then(|id| serde_json::from_value::<ItemId>(id).ok())
+        } else {
+            None
+        };
         let outcome = self.engine.run(id, args).map_err(|e| e.to_string())?;
         self.refresh();
-        if let Some(new) = outcome.created.into_iter().next()
-            && let Ok(id) = serde_json::from_value::<ItemId>(serde_json::Value::String(new))
-            && self.browser.row(id).is_some()
-        {
-            self.select(id, false, false);
-            self.browser.reveal = Some(id);
+        let created =
+            outcome.created.into_iter().next().and_then(|new| {
+                serde_json::from_value::<ItemId>(serde_json::Value::String(new)).ok()
+            });
+        if let Some(created) = created {
+            if let Some(original) = original {
+                if self.browser.row(original).is_none() || self.browser.row(created).is_none() {
+                    self.open_view(View::All)
+                        .map_err(|error| error.to_string())?;
+                }
+                self.engine.view.selection = vec![original, created];
+            } else if self.browser.row(created).is_some() {
+                self.select(created, false, false);
+            }
+            self.browser.reveal = Some(created);
         }
         self.notify(outcome.message);
         Ok(())
@@ -161,6 +172,10 @@ impl Desktop {
             return;
         }
         if let Some((id, args)) = action {
+            if id == "split.map" {
+                self.start_split();
+                return;
+            }
             match self.submit_track_change(id, args) {
                 Ok(()) => return,
                 Err(error) => d.error = Some(error),
@@ -212,17 +227,11 @@ impl Dialog {
         egui::Grid::new("track-fields")
             .spacing(egui::vec2(t.gap, t.gap))
             .show(ui, |ui| {
-                number(ui, "Split point", &mut self.split, 1, self.count);
-                let interior = self.split > 1 && self.split < self.count;
                 if ui
-                    .add_enabled(interior, egui::Button::new("Split track"))
-                    .on_disabled_hover_text("Choose a point between the endpoints")
+                    .add_enabled(self.count >= 3, egui::Button::new("Split Track on Map"))
                     .clicked()
                 {
-                    action = Some((
-                        "item.split",
-                        json!({"item":item,"point":self.split.saturating_sub(1)}),
-                    ));
+                    action = Some(("split.map", serde_json::Value::Null));
                 }
                 ui.end_row();
                 number(

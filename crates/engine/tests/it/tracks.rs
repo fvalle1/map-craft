@@ -161,3 +161,63 @@ fn simplification_keeps_endpoints_and_the_bend_and_rejects_impossible_limits() {
     e.undo().unwrap();
     assert!(e.library().summaries(View::All).unwrap().is_empty());
 }
+
+#[test]
+fn split_route_preserves_its_computed_vertices_controls_and_memberships() {
+    use library::RoutePoint;
+
+    let mut e = engine();
+    let path: Vec<_> = (0..5)
+        .map(|i| Coord::new(44. + 0.001 * i as f64, 7. + 0.001 * i as f64).unwrap())
+        .collect();
+    let geometry = Geometry::Route {
+        points: [0, 1, 4]
+            .map(|i| RoutePoint {
+                at: path[i],
+                shaping: i == 1,
+            })
+            .into(),
+        path: path.clone(),
+    };
+    let route = Item::new("Test route", geometry, 1);
+    let id = route.id;
+    e.run("library.new_list", json!({"name":"Routes"})).unwrap();
+    let list = e.library().lists().unwrap()[0].id;
+    e.execute(Box::new(PutItems {
+        items: vec![route],
+        list: Some(list),
+        provenance: vec![],
+    }))
+    .unwrap();
+    let before = e.library().get_item(id).unwrap();
+    let Geometry::Route { path, .. } = &before.geometry else {
+        panic!("expected a route")
+    };
+    let outcome = e.run("item.split", json!({"item":id,"point":2})).unwrap();
+    let second: ItemId = serde_json::from_value(json!(outcome.created[0])).unwrap();
+    let get = |id| e.library().get_item(id).unwrap().geometry;
+    let (
+        Geometry::Route {
+            points: first_stops,
+            path: first,
+        },
+        Geometry::Route {
+            points: second_stops,
+            path: rest,
+        },
+    ) = (get(id), get(second))
+    else {
+        panic!("both halves must remain routes");
+    };
+    assert_eq!(first, path[..=2]);
+    assert_eq!(rest, path[2..]);
+    assert_eq!(first_stops.last().unwrap().at, rest[0]);
+    assert_eq!(second_stops.first().unwrap().at, rest[0]);
+    assert!(first_stops[1].shaping);
+    assert_eq!(e.library().memberships(second).unwrap()[0].list, list);
+    e.undo().unwrap();
+    assert_eq!(e.library().get_item(id).unwrap(), before);
+    assert!(e.library().get_item(second).is_err());
+    e.redo().unwrap();
+    assert_eq!(e.library().summaries(View::List(list)).unwrap().len(), 2);
+}

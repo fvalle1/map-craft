@@ -2,7 +2,7 @@
 //! keeps sparse attributes, sensors and unknown XML attached to their samples.
 use crate::{CancelToken, Command, Error, Outcome, exchange::convert};
 use gpx::{Gpx, Track};
-use library::{Item, ItemId, Kind, Library, ListId};
+use library::{Geometry, Item, ItemId, Kind, Library, ListId, RoutePoint};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cmp::Reverse;
@@ -124,6 +124,20 @@ impl TrackEdit {
             | Edit::Simplify { item, .. } => *item,
         };
         let source = lib.get_item(id)?;
+        if let Edit::Split { point, .. } = self.edit
+            && let Geometry::Route { points, path } = &source.geometry
+            && source.trashed_at.is_none()
+        {
+            let count = if path.is_empty() {
+                points.len()
+            } else {
+                path.len()
+            };
+            if point == 0 || point >= count.saturating_sub(1) {
+                return Err(invalid("Choose an interior point to split the route"));
+            }
+            return split_route(lib, source, point, now);
+        }
         let mut track = as_track(&source)?;
         let count = point_count(&track);
         if count < 2 {
@@ -299,4 +313,165 @@ pub(super) fn simplify(track: &mut Track, limit: usize) -> Option<()> {
         segment.points.retain(|_| keep.next() == Some(true));
     }
     Some(())
+}
+
+fn split_route(lib: &Library, source: Item, index: usize, now: i64) -> Result<Change, Error> {
+    let Geometry::Route { points, path } = &source.geometry else {
+        return Err(Error::Task("Choose a route".into()));
+    };
+    let point_sources = points
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(i, point)| (Some(i), point));
+    let (mut leading, mut trailing): (Vec<_>, Vec<_>) = if path.is_empty() {
+        (
+            point_sources.clone().take(index).collect(),
+            point_sources.clone().skip(index + 1).collect(),
+        )
+    } else {
+        // Match route controls against the remaining line in travel order. A
+        // snapped stop may lie off the stored line, so fall back to proximity.
+        let mut cursor = 0;
+        point_sources.clone().partition(|(_, control)| {
+            if let Some(after) = path.get(cursor..) {
+                cursor += after
+                    .iter()
+                    .position(|&at| at == control.at)
+                    .or_else(|| {
+                        after
+                            .iter()
+                            .enumerate()
+                            .min_by(|(_, a), (_, b)| {
+                                a.distance(control.at).total_cmp(&b.distance(control.at))
+                            })
+                            .map(|(i, _)| i)
+                    })
+                    .unwrap_or_default();
+            }
+            cursor <= index
+        })
+    };
+    let at = if path.is_empty() {
+        points.get(index).map(|p| p.at)
+    } else {
+        path.get(index).copied()
+    }
+    .ok_or_else(|| Error::Task("Invalid route split point".into()))?;
+    let original_control = if path.is_empty() {
+        Some(index)
+    } else if leading.last().is_some_and(|(_, p)| p.at == at) {
+        leading.pop().and_then(|(i, _)| i)
+    } else {
+        None
+    };
+    let boundary = (original_control, RoutePoint { at, shaping: false });
+    leading.push(boundary);
+    trailing.insert(0, boundary);
+    // Older route records may omit controls for one or both path endpoints.
+    if leading.iter().filter(|(_, p)| !p.shaping).count() < 2
+        && let Some(&start) = path.first()
+    {
+        leading.insert(
+            0,
+            (
+                None,
+                RoutePoint {
+                    at: start,
+                    shaping: false,
+                },
+            ),
+        );
+    }
+    if trailing.iter().filter(|(_, p)| !p.shaping).count() < 2
+        && let Some(&end) = path.last()
+    {
+        trailing.push((
+            None,
+            RoutePoint {
+                at: end,
+                shaping: false,
+            },
+        ));
+    }
+
+    // Reuse the original point records where available. Export reassigns the
+    // stored path vertices within each half to the outgoing GPX legs.
+    let mut doc = if let Some(xml) = source.extra.get("gpx").and_then(Value::as_str) {
+        gpx::parse(xml.as_bytes()).map_err(|error| Error::Task(error.to_string()))?
+    } else {
+        Gpx::default()
+    };
+    let prior = doc.routes.pop();
+    let mut half =
+        |controls: Vec<(Option<usize>, RoutePoint)>, path: &[geo::Coord]| -> Result<Item, Error> {
+            let mut item = source.clone();
+            if let Some(prior) = &prior {
+                let mut route = prior.clone();
+                route.points = controls
+                    .iter()
+                    .map(|(index, control)| {
+                        let mut point = index
+                            .and_then(|i| prior.points.get(i))
+                            .cloned()
+                            .unwrap_or_else(|| gpx::RoutePoint {
+                                point: gpx::Point::new(control.at),
+                                role: gpx::Role::Via,
+                                path: vec![],
+                            });
+                        point.role = if control.shaping {
+                            gpx::Role::Shaping
+                        } else {
+                            gpx::Role::Via
+                        };
+                        point.path.clear();
+                        point
+                    })
+                    .collect();
+                doc.routes = vec![route];
+                let fields = item
+                    .extra
+                    .as_object_mut()
+                    .ok_or_else(|| Error::Task("Invalid route metadata".into()))?;
+                fields.insert("gpx".into(), Value::String(gpx::to_string(&doc)));
+            }
+            item.geometry = Geometry::Route {
+                points: controls.into_iter().map(|(_, p)| p).collect(),
+                path: path.to_vec(),
+            };
+            item.modified_at = now;
+            Ok(item)
+        };
+
+    let head_path = if path.is_empty() {
+        path
+    } else {
+        path.get(..=index)
+            .ok_or_else(|| Error::Task("Invalid route split point".into()))?
+    };
+    let tail_path = if path.is_empty() {
+        path
+    } else {
+        path.get(index..)
+            .ok_or_else(|| Error::Task("Invalid route split point".into()))?
+    };
+    let head = half(leading, head_path)?;
+    let mut tail = half(trailing, tail_path)?;
+    tail.id = ItemId::new();
+    tail.name = format!("{} · Part 2", source.name);
+    tail.created_at = now;
+    let created = vec![tail.id.0.to_string()];
+    Ok(Change {
+        lists: lib
+            .memberships(source.id)?
+            .into_iter()
+            .map(|m| m.list)
+            .collect(),
+        before: Some(source),
+        after: vec![head, tail],
+        outcome: Outcome {
+            message: "Split route into two".into(),
+            created,
+        },
+    })
 }

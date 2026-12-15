@@ -327,6 +327,7 @@ fn shortcut(id: &str) -> (bool, &'static str) {
         "search.focus" => (true, "⌘F"),
         "app.palette" => (true, "⌘K"),
         "create.waypoint_at" => (true, "⌘L"),
+        "library.add_to_list" => (true, "⌘L"),
         "view.sidebar" => (true, "⌘⌥S"),
         "view.inspector" => (true, "⌘⌥I"),
         "view.profile" => (true, "⌘⌥P"),
@@ -383,7 +384,11 @@ impl Desktop {
             if !m.command || m.shift {
                 return None;
             }
-            if !m.alt && (i.key_pressed(Key::F) || i.key_pressed(Key::L)) {
+            let coordinates = i.key_pressed(Key::L)
+                && (self.find.is_some()
+                    || self.browser.view == View::Trash
+                    || self.engine.view.selection.is_empty());
+            if !m.alt && (i.key_pressed(Key::F) || coordinates) {
                 Some((false, false))
             } else if !m.alt && i.key_pressed(Key::K) {
                 Some((true, false))
@@ -500,8 +505,15 @@ impl Desktop {
             "search.focus" | "create.waypoint_at" => self.start_find(false, false),
             "app.palette" => self.start_find(true, false),
             "library.new_smart_list" => self.start_find(false, true),
-            "library.new_list" => self.edit = Some((sidebar::Edit::List(None), String::new())),
-            "library.new_folder" => self.edit = Some((sidebar::Edit::Folder(None), String::new())),
+            "library.new_list" => {
+                self.edit = Some((
+                    sidebar::Edit::List(self.browser.folder, vec![]),
+                    String::new(),
+                ))
+            }
+            "library.new_folder" => {
+                self.edit = Some((sidebar::Edit::Folder(self.browser.folder), String::new()))
+            }
             "library.import" => self.open_file(files::Action::Import),
             "library.import_legacy" => self.open_migration(),
             "library.export_selection" => self.open_file(files::Action::Selection),
@@ -537,9 +549,26 @@ impl Desktop {
             "tool.route" => self.activate(Tool::Route),
             "tool.track" => self.activate(Tool::Track),
             "tool.measure" => self.activate(Tool::Measure),
-            "item.split" | "track.trim" | "item.reverse" | "track.simplify" => {
-                self.open_track_tools(false)
+            "library.backup" => self.open_library_file(crate::library_files::Action::Backup),
+            "library.restore" => self.open_library_file(crate::library_files::Action::Restore),
+            "library.add_to_list" => self.open_add_picker(),
+            "library.move_to_folder" => {
+                if let Some(collection) = self.selected_collection() {
+                    self.open_move_picker(collection);
+                }
             }
+            "library.rename_collection" => {
+                if let Some(collection) = self.selected_collection() {
+                    self.rename_collection(collection);
+                }
+            }
+            "library.delete_collection" => {
+                if let Some(collection) = self.selected_collection() {
+                    self.delete_collection(collection);
+                }
+            }
+            "item.split" => self.start_split(),
+            "track.trim" | "item.reverse" | "track.simplify" => self.open_track_tools(false),
             "item.join" => self.open_track_tools(true),
             _ => {
                 find.command = Some(id.to_owned());

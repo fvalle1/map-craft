@@ -553,14 +553,6 @@ impl Desktop {
         if empty || !self.layout.inspector {
             return;
         }
-        let Some(row) = self
-            .inspector
-            .selection
-            .first()
-            .and_then(|id| self.browser.row(*id))
-        else {
-            return;
-        };
         let mut body = area.shrink(t.gap);
         body.min.y += t.control;
         let key = self.inspector.selection.first().copied();
@@ -574,6 +566,7 @@ impl Desktop {
         child.visuals_mut().override_text_color = Some(t.text);
         child.spacing_mut().interact_size.y = t.control - t.gap / 2.;
         let mut save = false;
+        let mut split = None;
         let dem = self.dem();
         let mut cancel = false;
         egui::ScrollArea::vertical()
@@ -589,7 +582,16 @@ impl Desktop {
                     cancel = ui.button("Cancel").clicked();
                     return;
                 }
+                let Some(row) = self
+                    .inspector
+                    .selection
+                    .first()
+                    .and_then(|id| self.browser.row(*id))
+                else {
+                    return;
+                };
                 self.inspector.fields(ui, &row.item, t, dem.as_deref());
+                split = self.split_inspector(ui);
                 if let Some(message) = &self.inspector.error {
                     ui.label(message);
                 }
@@ -604,8 +606,19 @@ impl Desktop {
                     cancel = ui.button("Cancel").clicked();
                 });
             });
-        if let Some(choice) = self.inspector.choice.take() {
-            if let Err(message) = self.start_recalculation(row.item.clone(), choice) {
+        if let Some((id, point)) = split {
+            self.split_at(id, point);
+            return;
+        }
+        if let Some(choice) = self.inspector.choice.take()
+            && let Some(source) = self
+                .inspector
+                .selection
+                .first()
+                .and_then(|id| self.browser.row(*id))
+                .map(|row| row.item.clone())
+        {
+            if let Err(message) = self.start_recalculation(source, choice) {
                 self.inspector.error = Some(message);
             }
             ui.ctx().request_repaint();
