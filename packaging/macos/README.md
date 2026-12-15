@@ -9,7 +9,9 @@ Open [Build Mac DMG](https://github.com/fvalle1/map-craft/actions/workflows/dmg.
 
 GitHub [expires workflow artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts). Before the linked preview expires, run a new preview build on `main`. Check that the mounted app verification passed and that the artifact name ends in `-preview`.
 
-Copy the **Artifact download URL** from the upload step into [Try MapCraft](../../README.md#try-mapcraft). Use the GitHub Actions URL, which includes the run and artifact IDs. The redirected storage URL is temporary. Test the download while signed in and verify the checksum [below](#download-and-verify).
+Paste the public run URL into [nightly.link](https://nightly.link/) and copy the preview’s direct `.zip` link. Test it while signed out. Compare the ZIP’s SHA-256 with the artifact digest from the upload step, then verify the DMG [below](#download-and-verify).
+
+Update [Try MapCraft](../../README.md#try-mapcraft), [Home](../../docs/wiki/Home.md) and [Getting Started](../../docs/wiki/Getting-Started.md). Update the same two pages in the [live wiki](https://github.com/fvalle1/map-craft/wiki). The public link expires with the artifact.
 
 ## Set up distribution
 

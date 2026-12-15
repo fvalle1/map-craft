@@ -2,6 +2,10 @@
 
 # MapCraft field guide
 
+**[Download the Mac preview](https://nightly.link/fvalle1/map-craft/actions/runs/49515653188/MapCraft-0.1.0-macOS-arm64-preview.zip)** · Apple silicon · No sign-in needed
+
+This preview has no Developer ID signature or Apple notarization. macOS may block it. [Installation guide](Getting-Started.md)
+
 **Where did you leave off?** Pick up an old trip or sketch a new one on your Mac.
 
 <img src="../../assets/icons/symbols/start.svg" width="22" alt=""> **[Getting started](Getting-Started.md)**<br>
